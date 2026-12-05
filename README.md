@@ -35,6 +35,47 @@ gs://minibase/keyword_360/chaussures-de-running/20261205-143000/
 - Variables d'environnement possibles à la place des options : `GCS_BUCKET`, `GCS_PREFIX`, `GOOGLE_CLOUD_PROJECT`.
 - Droits nécessaires pour le compte utilisé : rôle **Storage Object User** (ou Creator + Viewer) sur le bucket.
 
+## Chargement dans BigQuery (`keyword_360_bq.py`)
+
+```bash
+pip install -r requirements.txt
+python3 keyword_360_bq.py gs://minibase/keyword_360/avocat-droit-du-travail/20261205-190602/
+```
+
+```bash
+python3 keyword_360_bq.py --all
+```
+
+Charge une ou plusieurs exécutions (dossier GCS ou local) dans le dataset **`test-barometre-juridique.keyword_360`**
+(multi-région US, comme le bucket). Dataset et tables sont créés au premier lancement.
+
+| Table | Grain | Contenu |
+|---|---|---|
+| `runs` | 1 ligne / exécution | mot-clé, paramètres, coût API, totaux, dossier GCS |
+| `keywords` | 1 ligne / mot-clé | volume, CPC, concurrence, KD, intention (en français) + origine (`dataforseo` / `regle`), question, modificateurs, sources, facette |
+| `facets` | 1 ligne / facette | rang, nb de mots-clés, volume cumulé, mot-clé principal |
+| `lexical_terms` | 1 ligne / terme | unigrammes et bigrammes du champ lexical, poids, rang |
+| `serp_results` | 1 ligne / résultat | SERP Google du mot-clé : résultats organiques et pack local (domaine, titre, URL, note) |
+
+- Toutes les tables partagent `run_key` (`<mot-cle>/<horodatage>`), `seed` et `collected_at`. Elles sont
+  partitionnées par jour de collecte et clusterisées par `seed`.
+- Les lignes sont d'abord écrites en NDJSON dans `gs://minibase/keyword_360/<mot-cle>/<horodatage>/bq/`, puis
+  chargées (`LOAD DATA`) et insérées dans une transaction qui supprime d'abord les lignes du même run :
+  **recharger une exécution ne crée jamais de doublons**.
+- `--sql-only` prépare les NDJSON et affiche le SQL sans l'exécuter (à coller dans la console BigQuery).
+- Options : `--dataset`, `--project`, `--location`, `--bucket`, `--prefix` (ou `BQ_DATASET`, `BQ_LOCATION`…).
+- Droits : *BigQuery Data Editor* + *BigQuery Job User* sur le projet, lecture/écriture sur le bucket.
+
+Exemple : les facettes les plus recherchées de la dernière exécution d'un mot-clé
+
+```sql
+SELECT facet, keyword_count, total_search_volume, top_keyword
+FROM `test-barometre-juridique.keyword_360.facets`
+WHERE run_key = (SELECT run_key FROM `test-barometre-juridique.keyword_360.runs`
+                 WHERE seed = 'avocat droit du travail' ORDER BY collected_at DESC LIMIT 1)
+ORDER BY facet_rank;
+```
+
 ## Utilisation
 
 ```bash
