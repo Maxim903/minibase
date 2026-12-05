@@ -400,6 +400,22 @@ CONTENT_TYPES = {".json": "application/json", ".csv": "text/csv; charset=utf-8",
                  ".md": "text/markdown; charset=utf-8"}
 
 
+def gcs_client(project: str | None):
+    """
+    Client GCS avec les identifiants Google par défaut. S'il n'y en a pas (ex. session cloud
+    où un proxy ajoute lui-même l'en-tête Authorization), on passe en mode anonyme.
+    """
+    from google.auth.exceptions import DefaultCredentialsError
+    from google.cloud import storage
+    try:
+        return storage.Client(project=project)
+    except DefaultCredentialsError:
+        from google.auth.credentials import AnonymousCredentials
+        print("  (pas d'identifiants Google locaux : authentification déléguée au proxy)",
+              file=sys.stderr)
+        return storage.Client(project=project, credentials=AnonymousCredentials())
+
+
 class GCSStore:
     """Envoie les fichiers d'une exécution dans gs://<bucket>/<prefix>/<mot-cle>/<horodatage>/."""
 
@@ -410,7 +426,7 @@ class GCSStore:
             sys.exit("Stockage GCS demandé : installez la librairie avec "
                      "`pip install google-cloud-storage`.")
         bucket = bucket.removeprefix("gs://").strip("/")
-        self.bucket = storage.Client(project=project).bucket(bucket)
+        self.bucket = gcs_client(project).bucket(bucket)
         self.base = "/".join(x for x in (prefix.strip("/"), slug, run_id) if x)
         self.uri = f"gs://{bucket}/{self.base}/"
 
@@ -437,7 +453,7 @@ def read_raw(path: str, project: str | None) -> dict:
     except ImportError:
         sys.exit("Lecture gs:// : installez `pip install google-cloud-storage`.")
     bucket, _, name = path.removeprefix("gs://").partition("/")
-    return json.loads(storage.Client(project=project).bucket(bucket).blob(name).download_as_text())
+    return json.loads(gcs_client(project).bucket(bucket).blob(name).download_as_text())
 
 
 # --------------------------------------------------------------------------- #
