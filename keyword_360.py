@@ -21,6 +21,13 @@ Usage :
   python keyword_360.py "chaussures de running"
   python keyword_360.py "crédit immobilier" --depth 2 --expand 10 --out resultats/
   python keyword_360.py "yoga" --from-raw resultats/yoga/raw.json   # retraitement sans appel API
+
+Stockage Google Cloud Storage (optionnel, nécessite `pip install google-cloud-storage`) :
+  python keyword_360.py "yoga" --gcs-bucket mon-bucket
+    -> gs://mon-bucket/keyword_360/yoga/20261205-143000/{raw.json, analysis.json, keywords.csv, report.md}
+  python keyword_360.py "yoga" --from-raw gs://mon-bucket/keyword_360/yoga/20261205-143000/raw.json
+  Authentification : identifiants par défaut de Google (gcloud auth application-default login,
+  ou GOOGLE_APPLICATION_CREDENTIALS=/chemin/cle-compte-de-service.json).
 """
 
 from __future__ import annotations
@@ -37,6 +44,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 API_BASE = "https://api.dataforseo.com/v3"
@@ -380,6 +388,53 @@ def export(out_dir: Path, seed: str, raw: dict, records: list[dict], facets: dic
 
 
 # --------------------------------------------------------------------------- #
+# Google Cloud Storage
+# --------------------------------------------------------------------------- #
+CONTENT_TYPES = {".json": "application/json", ".csv": "text/csv; charset=utf-8",
+                 ".md": "text/markdown; charset=utf-8"}
+
+
+class GCSStore:
+    """Envoie les fichiers d'une exécution dans gs://<bucket>/<prefix>/<mot-cle>/<horodatage>/."""
+
+    def __init__(self, bucket: str, prefix: str, slug: str, run_id: str, project: str | None):
+        try:
+            from google.cloud import storage
+        except ImportError:
+            sys.exit("Stockage GCS demandé : installez la librairie avec "
+                     "`pip install google-cloud-storage`.")
+        bucket = bucket.removeprefix("gs://").strip("/")
+        self.bucket = storage.Client(project=project).bucket(bucket)
+        self.base = "/".join(x for x in (prefix.strip("/"), slug, run_id) if x)
+        self.uri = f"gs://{bucket}/{self.base}/"
+
+    def upload_text(self, name: str, text: str | bytes) -> str:
+        data = text.encode("utf-8") if isinstance(text, str) else text
+        blob = self.bucket.blob(f"{self.base}/{name}")
+        blob.upload_from_string(data,
+                                content_type=CONTENT_TYPES.get(Path(name).suffix, "text/plain"))
+        print(f"  ☁ {self.uri}{name}", file=sys.stderr)
+        return self.uri + name
+
+    def upload_dir(self, folder: Path) -> None:
+        for f in sorted(folder.iterdir()):
+            if f.is_file():
+                self.upload_text(f.name, f.read_bytes())
+
+
+def read_raw(path: str, project: str | None) -> dict:
+    """Lit un raw.json local ou gs://bucket/chemin/raw.json."""
+    if not path.startswith("gs://"):
+        return json.loads(Path(path).read_text())
+    try:
+        from google.cloud import storage
+    except ImportError:
+        sys.exit("Lecture gs:// : installez `pip install google-cloud-storage`.")
+    bucket, _, name = path.removeprefix("gs://").partition("/")
+    return json.loads(storage.Client(project=project).bucket(bucket).blob(name).download_as_text())
+
+
+# --------------------------------------------------------------------------- #
 def main() -> None:
     p = argparse.ArgumentParser(description="Vue 360° d'un mot-clé via DataForSEO")
     p.add_argument("keyword", help="mot-clé de départ")
@@ -393,15 +448,27 @@ def main() -> None:
     p.add_argument("--min-volume", type=int, default=0,
                    help="ignorer les mots-clés avec un volume connu inférieur")
     p.add_argument("--out", default="resultats", help="dossier de sortie")
-    p.add_argument("--from-raw", help="retraiter un raw.json existant sans appeler l'API")
+    p.add_argument("--from-raw",
+                   help="retraiter un raw.json existant (chemin local ou gs://…) sans appeler l'API")
+    p.add_argument("--gcs-bucket", default=os.getenv("GCS_BUCKET"),
+                   help="bucket Google Cloud Storage où stocker les résultats (ou env GCS_BUCKET)")
+    p.add_argument("--gcs-prefix", default=os.getenv("GCS_PREFIX", "keyword_360"),
+                   help="dossier racine dans le bucket (défaut : keyword_360)")
+    p.add_argument("--gcp-project", default=os.getenv("GOOGLE_CLOUD_PROJECT"),
+                   help="projet Google Cloud (sinon celui des identifiants par défaut)")
     a = p.parse_args()
 
     seed = a.keyword.strip()
-    out_dir = Path(a.out) / (normalize(seed).replace(" ", "-") or "seed")
+    slug = normalize(seed).replace(" ", "-") or "seed"
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    out_dir = Path(a.out) / slug / run_id
     cost = 0.0
 
+    # Connexion au bucket AVANT de payer des appels API : on échoue tôt si l'accès est refusé.
+    gcs = GCSStore(a.gcs_bucket, a.gcs_prefix, slug, run_id, a.gcp_project) if a.gcs_bucket else None
+
     if a.from_raw:
-        raw = json.loads(Path(a.from_raw).read_text())
+        raw = read_raw(a.from_raw, a.gcp_project)
     else:
         login, pwd = os.getenv("DATAFORSEO_LOGIN"), os.getenv("DATAFORSEO_PASSWORD")
         if not (login and pwd):
@@ -410,6 +477,12 @@ def main() -> None:
         print(f"→ Collecte pour « {seed} »", file=sys.stderr)
         raw = collect(api, seed, a.location, a.lang, a.depth, a.limit, a.expand)
         cost = api.total_cost
+        raw["run"] = {"run_id": run_id, "collected_at": datetime.now(timezone.utc).isoformat(),
+                      "depth": a.depth, "limit": a.limit, "expand": a.expand,
+                      "api_cost_usd": round(cost, 4)}
+        # Les réponses brutes (payantes) partent dans le bucket tout de suite.
+        if gcs:
+            gcs.upload_text("raw.json", json.dumps(raw, ensure_ascii=False, indent=1))
 
     records = list(extract(raw).values())
     if a.min_volume:
@@ -422,7 +495,11 @@ def main() -> None:
     records.sort(key=lambda r: (r["facet"] or "", -(r["search_volume"] or 0), r["norm"]))
 
     export(out_dir, seed, raw, records, facets, lex, cost)
+    if gcs:
+        gcs.upload_dir(out_dir)
     print(f"\n✔ {len(records)} mots-clés, {len(facets)} facettes → {out_dir}/", file=sys.stderr)
+    if gcs:
+        print(f"  ☁ copie dans {gcs.uri}", file=sys.stderr)
     print(f"  report.md · keywords.csv · analysis.json · raw.json  (coût {cost:.4f} $)",
           file=sys.stderr)
 
