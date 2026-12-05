@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""
+keyword_360.py — Explore le champ lexical complet autour d'un mot-clé via DataForSEO.
+
+Pipeline 100 % déterministe :
+  1. Collecte multi-sources (DataForSEO Labs + SERP Google)
+       - related_keywords     : graphe des "recherches associées" (profondeur réglable)
+       - keyword_suggestions  : requêtes longue traîne contenant le mot-clé
+       - keyword_ideas        : idées sémantiquement proches (même sans le mot-clé)
+       - SERP organique       : "Autres questions posées" (PAA) + "Recherches associées"
+       - autocomplete         : suggestions Google Suggest
+  2. Expansion optionnelle : on relance keyword_suggestions sur les N meilleurs mots-clés
+  3. Normalisation + déduplication (accents, casse, espaces), fusion des sources
+  4. Classification par règles : questions, modificateurs commerciaux/info/locaux
+  5. Regroupement en facettes thématiques (token discriminant le plus fréquent)
+  6. Extraction du vocabulaire (unigrammes / bigrammes) = champ lexical
+  7. Export CSV + JSON + rapport Markdown
+
+Usage :
+  export DATAFORSEO_LOGIN=...  DATAFORSEO_PASSWORD=...
+  python keyword_360.py "chaussures de running"
+  python keyword_360.py "crédit immobilier" --depth 2 --expand 10 --out resultats/
+  python keyword_360.py "yoga" --from-raw resultats/yoga/raw.json   # retraitement sans appel API
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from collections import Counter, defaultdict
+from pathlib import Path
+
+API_BASE = "https://api.dataforseo.com/v3"
+
+# --------------------------------------------------------------------------- #
+# Lexique (français + quelques équivalents anglais). Modifiable librement.
+# --------------------------------------------------------------------------- #
+STOPWORDS = set("""
+le la les l un une des du de d au aux a à et ou en pour par sur sous avec sans dans
+ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs
+qui que quoi dont est sont il elle ils elles on je tu nous vous se s y ne pas plus
+the a an of to for in on with and or is are how what why
+""".split())
+
+QUESTION_WORDS = ["comment", "pourquoi", "quel", "quelle", "quels", "quelles", "quoi",
+                  "combien", "ou", "quand", "qui", "est ce", "faut il", "peut on",
+                  "how", "what", "why", "when", "where", "which", "who", "can", "does"]
+
+MODIFIERS = {
+    "commercial": ["prix", "tarif", "cout", "pas cher", "promo", "solde", "acheter", "achat",
+                   "meilleur", "meilleure", "meilleurs", "top", "comparatif", "avis", "test",
+                   "vs", "ou acheter", "devis", "offre", "reduction", "code promo", "best", "buy",
+                   "cheap", "price", "review"],
+    "informationnel": ["definition", "c est quoi", "signification", "guide", "tuto", "tutoriel",
+                       "exemple", "astuce", "conseil", "idee", "histoire", "avantage",
+                       "inconvenient", "difference", "fonctionnement", "liste"],
+    "local": ["pres de moi", "a proximite", "paris", "lyon", "marseille", "toulouse", "bordeaux",
+              "lille", "nantes", "near me", "magasin", "boutique"],
+    "navigationnel": ["login", "connexion", "site officiel", "contact", "telephone", "adresse",
+                      "horaires", "app", "application"],
+}
+
+
+# --------------------------------------------------------------------------- #
+# Utilitaires texte
+# --------------------------------------------------------------------------- #
+def normalize(text: str) -> str:
+    """Minuscules, sans accents, ponctuation -> espace, espaces compactés."""
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def tokens(text: str) -> list[str]:
+    return [t for t in normalize(text).split() if t not in STOPWORDS and len(t) > 1]
+
+
+def contains_phrase(norm_kw: str, phrase: str) -> bool:
+    return re.search(rf"(^| ){re.escape(phrase)}( |$)", norm_kw) is not None
+
+
+def light_stem(tok: str) -> str:
+    """Racinisation minimale (pluriels) pour regrouper chaussure/chaussures."""
+    for suf in ("aux", "s", "x"):
+        if len(tok) > 4 and tok.endswith(suf):
+            return tok[: -len(suf)] + ("al" if suf == "aux" else "")
+    return tok
+
+
+# --------------------------------------------------------------------------- #
+# Client DataForSEO
+# --------------------------------------------------------------------------- #
+class DataForSEO:
+    def __init__(self, login: str, password: str, verbose: bool = True):
+        token = base64.b64encode(f"{login}:{password}".encode()).decode()
+        self.headers = {"Authorization": f"Basic {token}", "Content-Type": "application/json"}
+        self.verbose = verbose
+        self.total_cost = 0.0
+
+    def post(self, endpoint: str, task: dict, retries: int = 3) -> list[dict]:
+        url = f"{API_BASE}/{endpoint}"
+        data = json.dumps([task]).encode()
+        for attempt in range(1, retries + 1):
+            try:
+                req = urllib.request.Request(url, data=data, headers=self.headers, method="POST")
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    payload = json.loads(resp.read().decode())
+                break
+            except (urllib.error.URLError, TimeoutError) as exc:
+                if attempt == retries:
+                    raise RuntimeError(f"{endpoint}: échec réseau ({exc})") from exc
+                time.sleep(2 ** attempt)
+
+        self.total_cost += payload.get("cost") or 0
+        tasks = payload.get("tasks") or []
+        if not tasks:
+            raise RuntimeError(f"{endpoint}: réponse vide ({payload.get('status_message')})")
+        t = tasks[0]
+        if t.get("status_code") != 20000:
+            raise RuntimeError(f"{endpoint}: {t.get('status_code')} {t.get('status_message')}")
+        if self.verbose:
+            print(f"  ✓ {endpoint}  (coût {t.get('cost', 0):.4f} $)", file=sys.stderr)
+        return t.get("result") or []
+
+
+# --------------------------------------------------------------------------- #
+# Collecte
+# --------------------------------------------------------------------------- #
+def collect(api: DataForSEO, seed: str, loc: int, lang: str, depth: int, limit: int,
+            expand: int) -> dict:
+    base = {"location_code": loc, "language_code": lang}
+    raw: dict = {"seed": seed, "location_code": loc, "language_code": lang}
+
+    calls = {
+        "related_keywords": ("dataforseo_labs/google/related_keywords/live",
+                             {**base, "keyword": seed, "depth": depth, "limit": limit,
+                              "include_seed_keyword": True}),
+        "keyword_suggestions": ("dataforseo_labs/google/keyword_suggestions/live",
+                                {**base, "keyword": seed, "limit": limit,
+                                 "include_seed_keyword": True}),
+        "keyword_ideas": ("dataforseo_labs/google/keyword_ideas/live",
+                          {**base, "keywords": [seed], "limit": limit}),
+        "serp": ("serp/google/organic/live/advanced",
+                 {**base, "keyword": seed, "depth": 20}),
+        "autocomplete": ("serp/google/autocomplete/live/advanced",
+                         {**base, "keyword": seed}),
+    }
+    for name, (endpoint, task) in calls.items():
+        try:
+            raw[name] = api.post(endpoint, task)
+        except RuntimeError as exc:
+            print(f"  ✗ {exc}", file=sys.stderr)
+            raw[name] = []
+
+    raw["expansion"] = {}
+    if expand > 0:
+        first = extract(raw)
+        top = sorted((k for k in first.values() if k["norm"] != normalize(seed)),
+                     key=lambda k: k["search_volume"] or 0, reverse=True)[:expand]
+        print(f"→ Expansion sur {len(top)} mots-clés", file=sys.stderr)
+        for kw in top:
+            try:
+                raw["expansion"][kw["keyword"]] = api.post(
+                    "dataforseo_labs/google/keyword_suggestions/live",
+                    {**base, "keyword": kw["keyword"], "limit": max(50, limit // 4)})
+            except RuntimeError as exc:
+                print(f"  ✗ {exc}", file=sys.stderr)
+    return raw
+
+
+# --------------------------------------------------------------------------- #
+# Extraction + fusion
+# --------------------------------------------------------------------------- #
+def _labs_record(kd: dict) -> dict:
+    """Aplatit un objet keyword_data (format DataForSEO Labs)."""
+    info = kd.get("keyword_info") or {}
+    props = kd.get("keyword_properties") or {}
+    intent = kd.get("search_intent_info") or {}
+    return {
+        "keyword": kd.get("keyword", ""),
+        "search_volume": info.get("search_volume"),
+        "cpc": info.get("cpc"),
+        "competition": info.get("competition"),
+        "keyword_difficulty": props.get("keyword_difficulty"),
+        "main_intent": intent.get("main_intent"),
+    }
+
+
+def extract(raw: dict) -> dict[str, dict]:
+    store: dict[str, dict] = {}
+
+    def add(rec: dict, source: str):
+        kw = (rec.get("keyword") or "").strip()
+        if not kw:
+            return
+        key = normalize(kw)
+        if not key:
+            return
+        cur = store.setdefault(key, {"keyword": kw, "norm": key, "sources": set(),
+                                     "search_volume": None, "cpc": None, "competition": None,
+                                     "keyword_difficulty": None, "main_intent": None})
+        cur["sources"].add(source)
+        for f in ("search_volume", "cpc", "competition", "keyword_difficulty", "main_intent"):
+            if cur[f] is None and rec.get(f) is not None:
+                cur[f] = rec[f]
+
+    for res in raw.get("related_keywords") or []:
+        for it in res.get("items") or []:
+            add(_labs_record(it.get("keyword_data") or {}), "related")
+            for rk in it.get("related_keywords") or []:
+                add({"keyword": rk}, "related")
+
+    for name, src in (("keyword_suggestions", "suggestions"), ("keyword_ideas", "ideas")):
+        for res in raw.get(name) or []:
+            for it in res.get("items") or []:
+                add(_labs_record(it), src)
+
+    for kw, results in (raw.get("expansion") or {}).items():
+        for res in results:
+            for it in res.get("items") or []:
+                add(_labs_record(it), "expansion")
+
+    for res in raw.get("serp") or []:
+        for it in res.get("items") or []:
+            if it.get("type") == "people_also_ask":
+                for q in it.get("items") or []:
+                    add({"keyword": q.get("title")}, "paa")
+            elif it.get("type") == "related_searches":
+                for s in it.get("items") or []:
+                    add({"keyword": s if isinstance(s, str) else s.get("title")}, "serp_related")
+
+    for res in raw.get("autocomplete") or []:
+        for it in res.get("items") or []:
+            add({"keyword": it.get("suggestion")}, "autocomplete")
+
+    return store
+
+
+# --------------------------------------------------------------------------- #
+# Analyse déterministe
+# --------------------------------------------------------------------------- #
+def classify(rec: dict) -> None:
+    n = rec["norm"]
+    rec["is_question"] = rec["keyword"].strip().endswith("?") or any(
+        n.startswith(q + " ") or (q in ("est ce", "faut il", "peut on") and contains_phrase(n, q))
+        for q in QUESTION_WORDS)
+    rec["modifiers"] = sorted(cat for cat, words in MODIFIERS.items()
+                              if any(contains_phrase(n, w) for w in words))
+    if not rec["main_intent"]:
+        if rec["modifiers"]:
+            rec["main_intent"] = rec["modifiers"][0] + " (règle)"
+        elif rec["is_question"]:
+            rec["main_intent"] = "informationnel (règle)"
+
+
+def build_facets(records: list[dict], seed: str, min_size: int = 2) -> dict[str, list[dict]]:
+    """
+    Regroupe chaque mot-clé sous le token « discriminant » (hors mots du seed)
+    le plus fréquent dans le corpus. Méthode gloutonne, stable et reproductible.
+    """
+    seed_stems = {light_stem(t) for t in tokens(seed)}
+    stems_of = {r["norm"]: [s for s in dict.fromkeys(light_stem(t) for t in tokens(r["keyword"]))
+                            if s not in seed_stems] for r in records}
+    df = Counter(s for stems in stems_of.values() for s in stems)
+    surface: dict[str, Counter] = defaultdict(Counter)  # racine -> formes réelles
+    for r in records:
+        for t in tokens(r["keyword"]):
+            surface[light_stem(t)][t] += 1
+
+    facets: dict[str, list[dict]] = defaultdict(list)
+    for r in records:
+        stems = stems_of[r["norm"]]
+        if not stems:
+            facets["(cœur : mot-clé seul)"].append(r)
+            continue
+        best = max(stems, key=lambda s: (df[s], s))  # tie-break alphabétique => déterministe
+        facets[surface[best].most_common(1)[0][0]].append(r)
+
+    out, divers = {}, []
+    for name, items in facets.items():
+        if len(items) >= min_size or name.startswith("("):
+            out[name] = items
+        else:
+            divers.extend(items)
+    if divers:
+        out["(divers)"] = divers
+    for items in out.values():
+        items.sort(key=lambda r: (-(r["search_volume"] or 0), r["norm"]))
+    for name, items in out.items():
+        for r in items:
+            r["facet"] = name
+    return dict(sorted(out.items(), key=lambda kv: -sum(r["search_volume"] or 0 for r in kv[1])))
+
+
+def lexical_field(records: list[dict], seed: str, top: int = 60) -> dict[str, list]:
+    seed_tok = set(tokens(seed))
+    uni, bi = Counter(), Counter()
+    for r in records:
+        w = max(1, r["search_volume"] or 1) ** 0.5  # pondération douce par le volume
+        toks = tokens(r["keyword"])
+        for t in set(toks) - seed_tok:
+            uni[t] += w
+        for a, b in set(zip(toks, toks[1:])):
+            if not ({a, b} <= seed_tok):
+                bi[f"{a} {b}"] += w
+    return {"unigrams": [(t, round(s, 1)) for t, s in uni.most_common(top)],
+            "bigrams": [(t, round(s, 1)) for t, s in bi.most_common(top)]}
+
+
+# --------------------------------------------------------------------------- #
+# Exports
+# --------------------------------------------------------------------------- #
+FIELDS = ["keyword", "facet", "search_volume", "cpc", "competition", "keyword_difficulty",
+          "main_intent", "is_question", "modifiers", "sources"]
+
+
+def export(out_dir: Path, seed: str, raw: dict, records: list[dict], facets: dict,
+           lex: dict, cost: float) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "raw.json").write_text(json.dumps(raw, ensure_ascii=False, indent=1))
+
+    with open(out_dir / "keywords.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS, delimiter=";")
+        w.writeheader()
+        for r in records:
+            w.writerow({k: (", ".join(sorted(r[k])) if isinstance(r[k], (set, list)) else r[k])
+                        for k in FIELDS})
+
+    serial = [{k: (sorted(r[k]) if isinstance(r[k], set) else r[k]) for k in FIELDS}
+              for r in records]
+    (out_dir / "analysis.json").write_text(json.dumps({
+        "seed": seed, "total_keywords": len(records), "api_cost_usd": round(cost, 4),
+        "facets": {n: [r["keyword"] for r in items] for n, items in facets.items()},
+        "lexical_field": lex, "keywords": serial}, ensure_ascii=False, indent=1))
+
+    vol = lambda r: r["search_volume"] or 0  # noqa: E731
+    fmt = lambda n: f"{n:,}".replace(",", "\u202f")  # noqa: E731
+    L = [f"# Vue 360° : « {seed} »", "",
+         f"- Mots-clés uniques : **{len(records)}**",
+         f"- Volume cumulé : **{fmt(sum(vol(r) for r in records))}** recherches/mois",
+         f"- Facettes thématiques : **{len(facets)}**",
+         f"- Coût API : {cost:.4f} $", ""]
+
+    src = Counter(s for r in records for s in r["sources"])
+    L += ["## Sources", "", *(f"- {s} : {n}" for s, n in src.most_common()), ""]
+
+    intents = Counter((r["main_intent"] or "inconnu").replace(" (règle)", "") for r in records)
+    L += ["## Intentions de recherche", "", *(f"- {i} : {n}" for i, n in intents.most_common()), ""]
+
+    L += ["## Champ lexical (termes associés pondérés)", "",
+          ", ".join(t for t, _ in lex["unigrams"][:40]), "",
+          "**Expressions :** " + ", ".join(t for t, _ in lex["bigrams"][:30]), ""]
+
+    questions = sorted((r for r in records if r["is_question"]), key=lambda r: -vol(r))
+    L += [f"## Questions des internautes ({len(questions)})", "",
+          *(f"- {r['keyword']}" + (f" — {vol(r)}" if vol(r) else "") for r in questions[:50]), ""]
+
+    L += ["## Facettes thématiques", ""]
+    for name, items in facets.items():
+        L += [f"### {name} — {len(items)} mots-clés, {fmt(sum(vol(r) for r in items))} rech./mois",
+              "",
+              "| Mot-clé | Volume | KD | CPC | Intention |", "|---|---:|---:|---:|---|"]
+        for r in items[:25]:
+            L.append(f"| {r['keyword']} | {r['search_volume'] or ''} | "
+                     f"{r['keyword_difficulty'] or ''} | {r['cpc'] or ''} | {r['main_intent'] or ''} |")
+        if len(items) > 25:
+            L.append(f"| … +{len(items) - 25} autres (voir keywords.csv) | | | | |")
+        L.append("")
+    (out_dir / "report.md").write_text("\n".join(L), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+def main() -> None:
+    p = argparse.ArgumentParser(description="Vue 360° d'un mot-clé via DataForSEO")
+    p.add_argument("keyword", help="mot-clé de départ")
+    p.add_argument("--location", type=int, default=2250, help="location_code (2250 = France)")
+    p.add_argument("--lang", default="fr", help="language_code (fr, en, …)")
+    p.add_argument("--depth", type=int, default=2, choices=range(0, 5),
+                   help="profondeur du graphe related_keywords (0-4, coût croissant)")
+    p.add_argument("--limit", type=int, default=500, help="résultats max par endpoint Labs")
+    p.add_argument("--expand", type=int, default=0,
+                   help="relancer keyword_suggestions sur les N meilleurs mots-clés")
+    p.add_argument("--min-volume", type=int, default=0,
+                   help="ignorer les mots-clés avec un volume connu inférieur")
+    p.add_argument("--out", default="resultats", help="dossier de sortie")
+    p.add_argument("--from-raw", help="retraiter un raw.json existant sans appeler l'API")
+    a = p.parse_args()
+
+    seed = a.keyword.strip()
+    out_dir = Path(a.out) / (normalize(seed).replace(" ", "-") or "seed")
+    cost = 0.0
+
+    if a.from_raw:
+        raw = json.loads(Path(a.from_raw).read_text())
+    else:
+        login, pwd = os.getenv("DATAFORSEO_LOGIN"), os.getenv("DATAFORSEO_PASSWORD")
+        if not (login and pwd):
+            sys.exit("Définissez DATAFORSEO_LOGIN et DATAFORSEO_PASSWORD.")
+        api = DataForSEO(login, pwd)
+        print(f"→ Collecte pour « {seed} »", file=sys.stderr)
+        raw = collect(api, seed, a.location, a.lang, a.depth, a.limit, a.expand)
+        cost = api.total_cost
+
+    records = list(extract(raw).values())
+    if a.min_volume:
+        records = [r for r in records
+                   if r["search_volume"] is None or r["search_volume"] >= a.min_volume]
+    for r in records:
+        classify(r)
+    facets = build_facets(records, seed)
+    lex = lexical_field(records, seed)
+    records.sort(key=lambda r: (r["facet"] or "", -(r["search_volume"] or 0), r["norm"]))
+
+    export(out_dir, seed, raw, records, facets, lex, cost)
+    print(f"\n✔ {len(records)} mots-clés, {len(facets)} facettes → {out_dir}/", file=sys.stderr)
+    print(f"  report.md · keywords.csv · analysis.json · raw.json  (coût {cost:.4f} $)",
+          file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
