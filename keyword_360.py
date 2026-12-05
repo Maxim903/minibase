@@ -23,9 +23,10 @@ Usage :
   python keyword_360.py "yoga" --from-raw resultats/yoga/raw.json   # retraitement sans appel API
 
 Stockage Google Cloud Storage (optionnel, nécessite `pip install google-cloud-storage`) :
-  python keyword_360.py "yoga" --gcs-bucket mon-bucket
-    -> gs://mon-bucket/keyword_360/yoga/20261205-143000/{raw.json, analysis.json, keywords.csv, report.md}
-  python keyword_360.py "yoga" --from-raw gs://mon-bucket/keyword_360/yoga/20261205-143000/raw.json
+  python keyword_360.py "yoga"                 # bucket par défaut : minibase (projet test-barometre-juridique)
+  python keyword_360.py "yoga" --no-gcs        # local uniquement
+    -> gs://minibase/keyword_360/yoga/20261205-143000/{raw.json, analysis.json, keywords.csv, report.md}
+  python keyword_360.py "yoga" --from-raw gs://minibase/keyword_360/yoga/20261205-143000/raw.json
   Authentification : identifiants par défaut de Google (gcloud auth application-default login,
   ou GOOGLE_APPLICATION_CREDENTIALS=/chemin/cle-compte-de-service.json).
 """
@@ -48,6 +49,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 API_BASE = "https://api.dataforseo.com/v3"
+
+# Stockage par défaut (surchargeable par options ou variables d'environnement).
+# Le bucket est en multi-région "US" : l'emplacement n'a pas à être indiqué pour y écrire.
+DEFAULT_GCP_PROJECT = "test-barometre-juridique"
+DEFAULT_GCS_BUCKET = "minibase"
 
 # --------------------------------------------------------------------------- #
 # Lexique (français + quelques équivalents anglais). Modifiable librement.
@@ -450,12 +456,14 @@ def main() -> None:
     p.add_argument("--out", default="resultats", help="dossier de sortie")
     p.add_argument("--from-raw",
                    help="retraiter un raw.json existant (chemin local ou gs://…) sans appeler l'API")
-    p.add_argument("--gcs-bucket", default=os.getenv("GCS_BUCKET"),
-                   help="bucket Google Cloud Storage où stocker les résultats (ou env GCS_BUCKET)")
+    p.add_argument("--gcs-bucket", default=os.getenv("GCS_BUCKET", DEFAULT_GCS_BUCKET),
+                   help=f"bucket Google Cloud Storage (défaut : {DEFAULT_GCS_BUCKET}, ou env GCS_BUCKET)")
+    p.add_argument("--no-gcs", action="store_true",
+                   help="ne rien envoyer dans le bucket (résultats en local uniquement)")
     p.add_argument("--gcs-prefix", default=os.getenv("GCS_PREFIX", "keyword_360"),
                    help="dossier racine dans le bucket (défaut : keyword_360)")
-    p.add_argument("--gcp-project", default=os.getenv("GOOGLE_CLOUD_PROJECT"),
-                   help="projet Google Cloud (sinon celui des identifiants par défaut)")
+    p.add_argument("--gcp-project", default=os.getenv("GOOGLE_CLOUD_PROJECT", DEFAULT_GCP_PROJECT),
+                   help=f"projet Google Cloud (défaut : {DEFAULT_GCP_PROJECT})")
     a = p.parse_args()
 
     seed = a.keyword.strip()
@@ -465,7 +473,7 @@ def main() -> None:
     cost = 0.0
 
     # Connexion au bucket AVANT de payer des appels API : on échoue tôt si l'accès est refusé.
-    gcs = GCSStore(a.gcs_bucket, a.gcs_prefix, slug, run_id, a.gcp_project) if a.gcs_bucket else None
+    gcs = GCSStore(a.gcs_bucket, a.gcs_prefix, slug, run_id, a.gcp_project) if a.gcs_bucket and not a.no_gcs else None
 
     if a.from_raw:
         raw = read_raw(a.from_raw, a.gcp_project)

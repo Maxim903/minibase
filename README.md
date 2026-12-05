@@ -15,20 +15,23 @@ export DATAFORSEO_PASSWORD="votre_mot_de_passe_api"
 
 ```bash
 gcloud auth application-default login          # ou : export GOOGLE_APPLICATION_CREDENTIALS=cle.json
-python3 keyword_360.py "chaussures de running" --gcs-bucket mon-bucket
+python3 keyword_360.py "chaussures de running"
 ```
+
+Par défaut : projet **test-barometre-juridique**, bucket **minibase** (multi-région US).
+`--no-gcs` pour rester en local, `--gcs-bucket` / `--gcp-project` pour changer de cible.
 
 Chaque exécution est rangée dans un dossier horodaté (rien n'est écrasé) :
 
 ```
-gs://mon-bucket/keyword_360/chaussures-de-running/20261205-143000/
+gs://minibase/keyword_360/chaussures-de-running/20261205-143000/
     raw.json  analysis.json  keywords.csv  report.md
 ```
 
 - La connexion au bucket est vérifiée **avant** les appels DataForSEO (pas de dépense si l'accès échoue).
 - `raw.json` est envoyé **dès la fin de la collecte**, avant l'analyse : les données payées sont à l'abri.
 - Retraiter une collecte stockée sans repayer :
-  `python3 keyword_360.py "chaussures de running" --from-raw gs://mon-bucket/keyword_360/chaussures-de-running/20261205-143000/raw.json`
+  `python3 keyword_360.py "chaussures de running" --from-raw gs://minibase/keyword_360/chaussures-de-running/20261205-143000/raw.json`
 - Variables d'environnement possibles à la place des options : `GCS_BUCKET`, `GCS_PREFIX`, `GOOGLE_CLOUD_PROJECT`.
 - Droits nécessaires pour le compte utilisé : rôle **Storage Object User** (ou Creator + Viewer) sur le bucket.
 
@@ -51,9 +54,10 @@ python3 keyword_360.py "crédit immobilier" --depth 3 --expand 10 --min-volume 2
 | `--expand` | 0 | relance *keyword_suggestions* sur les N mots-clés les plus recherchés (2e niveau) |
 | `--min-volume` | 0 | écarte les mots-clés dont le volume connu est inférieur |
 | `--from-raw` | — | retraite un `raw.json` déjà téléchargé (local ou `gs://…`), sans appel API ni frais |
-| `--gcs-bucket` | `$GCS_BUCKET` | bucket où stocker les résultats |
+| `--gcs-bucket` | minibase | bucket où stocker les résultats |
+| `--no-gcs` | — | désactive l'envoi au bucket |
 | `--gcs-prefix` | keyword_360 | dossier racine dans le bucket |
-| `--gcp-project` | `$GOOGLE_CLOUD_PROJECT` | projet Google Cloud |
+| `--gcp-project` | test-barometre-juridique | projet Google Cloud |
 
 ## Sources interrogées
 
