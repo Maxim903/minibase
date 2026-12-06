@@ -132,15 +132,11 @@ A1 et A2 forment l'univers dédoublonné ; A4 (le moins cher par mot-clé) le co
 ne portent que sur les mots-clés dont le volume atteint `--min-volume` (10 par défaut).
 
 ```bash
-python3 univers_mots_cles.py collect --max-notions 300 --dry-run
+python3 univers_mots_cles.py --max-notions 300 --dry-run
 ```
 
 ```bash
-python3 univers_mots_cles.py collect --max-notions 300 --max-cost 25
-```
-
-```bash
-python3 univers_mots_cles.py load 20261206-101500
+python3 univers_mots_cles.py --max-notions 300 --max-cost 25
 ```
 
 - **Sélection des notions** : `--max-notions N`, `--match 'licenciement|rupture'`, `--notion-ids id1,id2`,
@@ -148,10 +144,24 @@ python3 univers_mots_cles.py load 20261206-101500
   Le libellé est nettoyé avant envoi (« Faute inexcusable de l'employeur (recours) » → « faute inexcusable de l'employeur »).
 - **Budget** : `--dry-run` affiche l'estimation ; `--max-cost` (25 $ par défaut) bloque toute étape qui ferait dépasser le plafond.
 - **Tout est conservé** : chaque réponse brute est écrite dans `gs://minibase/univers_mots_cles/<run_id>/{a1..a5}/` (et en local).
-- **Reprise** : `collect --run-id <run_id>` reprend une collecte interrompue sans repayer, tâches en file comprises.
+- **Reprise** : `--run-id <run_id>` reprend une collecte interrompue sans repayer, tâches en file comprises.
 - Autres options : `--limit` (100), `--related-depth` (1), `--ads-locations 2250,1006094` (plusieurs zones), `--live`, `--steps a1,a2`.
 
-## Tables BigQuery (`test-barometre-juridique.univers_mots_cles`)
+## Chargement dans BigQuery (`univers_mots_cles_bq.py`)
+
+```bash
+python3 univers_mots_cles_bq.py gs://minibase/univers_mots_cles/20261206-101500
+```
+
+```bash
+python3 univers_mots_cles_bq.py --all
+```
+
+Accepte un dossier de collecte GCS, un dossier local ou un simple `run_id` ; `--all` charge toutes les
+collectes terminées du bucket. `--sql-only` prépare les NDJSON et affiche le SQL sans l'exécuter.
+Options : `--dataset`, `--project`, `--location`, `--bucket`, `--prefix`.
+
+### Tables (`test-barometre-juridique.univers_mots_cles`)
 
 | Table | Grain | Contenu |
 |---|---|---|

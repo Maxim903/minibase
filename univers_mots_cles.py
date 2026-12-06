@@ -22,13 +22,13 @@ Règles appliquées :
 
 Usage :
   # 1. Estimer
-  python3 univers_mots_cles.py collect --max-notions 300 --dry-run
+  python3 univers_mots_cles.py --max-notions 300 --dry-run
   # 2. Collecter (notions lues dans BigQuery, ou --notions-csv fichier.csv)
-  python3 univers_mots_cles.py collect --max-notions 300 --max-cost 25
+  python3 univers_mots_cles.py --max-notions 300 --max-cost 25
   # 3. Reprendre une exécution interrompue
-  python3 univers_mots_cles.py collect --run-id 20261206-101500 --max-cost 40
-  # 4. Charger dans BigQuery (dataset univers_mots_cles)
-  python3 univers_mots_cles.py load 20261206-101500          # ou --sql-only pour obtenir le SQL
+  python3 univers_mots_cles.py --run-id 20261206-101500 --max-cost 40
+  # 4. Charger dans BigQuery : script séparé
+  python3 univers_mots_cles_bq.py gs://minibase/univers_mots_cles/20261206-101500
 
 Variables : DATAFORSEO_LOGIN, DATAFORSEO_PASSWORD ; identifiants Google par défaut pour GCS/BigQuery.
 """
@@ -51,14 +51,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
-from bq_utils import bq_ts, build_load_sql, check_columns, run_sql, to_float, to_int, to_ndjson
-from keyword_360 import (DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, light_stem, normalize,
-                         tokens)
+from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, normalize
 
 API_BASE = "https://api.dataforseo.com/v3"
 DEFAULT_PREFIX = "univers_mots_cles"
-DEFAULT_DATASET = "univers_mots_cles"
-DEFAULT_LOCATION = "US"
+DEFAULT_OUT = "resultats/univers_mots_cles"
 DEFAULT_NOTIONS_TABLE = "test-barometre-juridique.taximonie_juridique.notions_juridiques"
 
 # Prix unitaires (DataForSEO, déc. 2026, file standard) : servent aux estimations.
@@ -629,298 +626,44 @@ def cmd_collect(a) -> None:
         sys.exit(2)
 
     log(f"\n✔ Collecte {run_id} terminée · coût total {api.spent:.4f} $ · {store.uri}")
-    log(f"  Chargement : python3 univers_mots_cles.py load {run_id}")
-
-
-# --------------------------------------------------------------------------- #
-# Schéma BigQuery
-# --------------------------------------------------------------------------- #
-RUN = [("run_id", "STRING", "Identifiant de la collecte (AAAAMMJJ-HHMMSS, UTC)"),
-       ("collected_at", "TIMESTAMP", "Date de collecte (UTC)")]
-KW = [("keyword", "STRING", "Mot-clé"),
-      ("keyword_norm", "STRING", "Mot-clé normalisé (minuscules, sans accents) : clé de jointure")]
-MONTHLY = "ARRAY<STRUCT<month DATE, search_volume INT64>>"
-
-TABLES: dict[str, dict] = {
-    "runs": {"description": "Une ligne par collecte", "cluster": ["run_id"], "columns": RUN + [
-        ("location_code", "INT64", "Zone DataForSEO des collectes Labs (2250 = France)"),
-        ("language_code", "STRING", "Langue"),
-        ("notions_count", "INT64", "Notions de départ"),
-        ("keywords_count", "INT64", "Mots-clés uniques de l'univers"),
-        ("keywords_in_scope", "INT64", "Mots-clés retenus après filtre de volume (A3, A5)"),
-        ("min_volume", "INT64", "Seuil de volume du filtre"),
-        ("ads_locations", "ARRAY<INT64>", "Zones interrogées dans Google Ads (A4)"),
-        ("cost_a1", "FLOAT64", "Coût A1 (USD)"), ("cost_a2", "FLOAT64", "Coût A2 (USD)"),
-        ("cost_a3", "FLOAT64", "Coût A3 (USD)"), ("cost_a4", "FLOAT64", "Coût A4 (USD)"),
-        ("cost_a5", "FLOAT64", "Coût A5 (USD)"), ("cost_total", "FLOAT64", "Coût total (USD)"),
-        ("params", "STRING", "Paramètres de la collecte (JSON)"),
-        ("gcs_uri", "STRING", "Dossier des réponses brutes"),
-        ("loaded_at", "TIMESTAMP", "Date de chargement dans BigQuery")]},
-    "notions": {"description": "Notions juridiques de départ et mot-clé interrogé",
-                "cluster": ["notion_id"], "columns": RUN + [
-        ("notion_id", "STRING", "id_notion de la taxonomie"),
-        ("libelle_notion", "STRING", "Libellé de la notion"),
-        ("seed", "STRING", "Mot-clé envoyé à DataForSEO (libellé nettoyé)"),
-        ("keywords_found", "INT64", "Mots-clés de l'univers rattachés à la notion (liens forts et faibles)"),
-        ("keywords_strong", "INT64", "Mots-clés retenus qui contiennent les termes de la notion"),
-        ("search_volume_strong", "INT64", "Volume mensuel cumulé de ces mots-clés : taille de la demande de la notion")]},
-    "keywords": {"description": "Univers de mots-clés : une ligne par mot-clé, toutes sources fusionnées",
-                 "cluster": ["in_scope", "keyword_norm"], "columns": RUN + KW + [
-        ("in_scope", "BOOL", "Retenu par le filtre de volume (collectes A3 et A5)"),
-        ("sources", "ARRAY<STRING>", "suggestions, related, ideas, autocomplete"),
-        ("notion_ids", "ARRAY<STRING>", "Notions auxquelles le mot-clé est rattaché"),
-        ("search_volume", "INT64", "Volume mensuel Google Ads (1re zone), sinon Labs"),
-        ("cpc", "FLOAT64", "CPC Google Ads (USD), sinon Labs"),
-        ("ads_competition_index", "INT64", "Concurrence Google Ads (0-100)"),
-        ("labs_search_volume", "INT64", "Volume DataForSEO Labs"),
-        ("labs_competition", "FLOAT64", "Concurrence Labs (0-1)"),
-        ("keyword_difficulty", "INT64", "Difficulté SEO (0-100)"),
-        ("intent", "STRING", "Intention (A3, sinon Labs) : informationnel, commercial, transactionnel, navigationnel"),
-        ("intent_probability", "FLOAT64", "Probabilité de l'intention (A3)")]},
-    "keyword_notions": {"description": "Liens mot-clé × notion × source (A1, A2)",
-                        "cluster": ["notion_id", "keyword_norm"], "columns": RUN + [
-        ("keyword_norm", "STRING", "Mot-clé normalisé"),
-        ("notion_id", "STRING", "Notion"),
-        ("source", "STRING", "suggestions, related, ideas ou autocomplete"),
-        ("contains_seed", "BOOL", "Le mot-clé contient tous les termes de la notion (lien fort)")]},
-    "autocomplete": {"description": "A2 : suggestions Google Suggest pour chaque notion",
-                     "cluster": ["notion_id"], "columns": RUN + [
-        ("notion_id", "STRING", "Notion"), ("seed", "STRING", "Saisie envoyée"),
-        ("rank", "INT64", "Rang de la suggestion"), ("suggestion", "STRING", "Suggestion"),
-        ("suggestion_norm", "STRING", "Suggestion normalisée"),
-        ("relevance", "INT64", "Score de pertinence Google"),
-        ("suggestion_type", "STRING", "Type de suggestion")]},
-    "search_intent": {"description": "A3 : intention de recherche (DataForSEO Labs)",
-                      "cluster": ["intent", "keyword_norm"], "columns": RUN + KW + [
-        ("intent", "STRING", "Intention principale"),
-        ("probability", "FLOAT64", "Probabilité"),
-        ("secondary_intents", "ARRAY<STRUCT<intent STRING, probability FLOAT64>>",
-         "Intentions secondaires")]},
-    "ads_volumes": {"description": "A4 : volumes et CPC Google Ads, 12 mois d'historique, par zone",
-                    "cluster": ["location_code", "keyword_norm"], "columns": RUN + [
-        ("location_code", "INT64", "Zone")] + KW + [
-        ("search_volume", "INT64", "Volume mensuel moyen"),
-        ("cpc", "FLOAT64", "CPC moyen (USD)"),
-        ("competition", "STRING", "LOW, MEDIUM, HIGH"),
-        ("competition_index", "INT64", "Concurrence (0-100)"),
-        ("low_top_of_page_bid", "FLOAT64", "Enchère basse haut de page (USD)"),
-        ("high_top_of_page_bid", "FLOAT64", "Enchère haute haut de page (USD)"),
-        ("monthly_searches", MONTHLY, "Volumes des 12 derniers mois")]},
-    "historical_volumes": {"description": "A5 : volumes mensuels historiques (DataForSEO Labs), format long",
-                           "cluster": ["keyword_norm"], "columns": RUN + KW + [
-        ("month", "DATE", "Mois (1er jour)"),
-        ("search_volume", "INT64", "Volume du mois")]},
-}
-DATASET_DESCRIPTION = ("Famille A : univers de mots-clés juridiques (DataForSEO) — formulations, "
-                       "autocomplete, intention, volumes Google Ads, historique")
-
-
-def month_rows(monthly: list[dict] | None) -> list[dict]:
-    return [{"month": f"{m['year']:04d}-{m['month']:02d}-01", "search_volume": to_int(m.get("search_volume"))}
-            for m in monthly or [] if m.get("year") and m.get("month")]
-
-
-def build_rows(store: Store, a) -> dict[str, list[dict]]:
-    manifest = store.read("manifest.json")
-    notions = store.read("notions.json")
-    universe = store.read("universe.json")
-    if not (manifest and notions and universe):
-        sys.exit("Collecte incomplète : manifest.json, notions.json et universe.json sont nécessaires.")
-    run_id, p = manifest["run_id"], manifest["params"]
-    a.ads_locations, a.min_volume = p["ads_locations"], p["min_volume"]
-    base = {"run_id": run_id, "collected_at": bq_ts(manifest["started_at"])}
-
-    def stamped(doc):
-        return {"run_id": run_id, "collected_at": bq_ts(doc.get("collected_at") or manifest["started_at"])}
-
-    # A4
-    ads_rows, ads_main = [], {}
-    for name in store.list("a4"):
-        doc = store.read(f"a4/{name}")
-        for r in doc.get("result") or []:
-            row = {**stamped(doc), "location_code": to_int(r.get("location_code")),
-                   "keyword": r.get("keyword"), "keyword_norm": normalize(r.get("keyword") or ""),
-                   "search_volume": to_int(r.get("search_volume")), "cpc": to_float(r.get("cpc")),
-                   "competition": r.get("competition"),
-                   "competition_index": to_int(r.get("competition_index")),
-                   "low_top_of_page_bid": to_float(r.get("low_top_of_page_bid")),
-                   "high_top_of_page_bid": to_float(r.get("high_top_of_page_bid")),
-                   "monthly_searches": month_rows(r.get("monthly_searches"))}
-            ads_rows.append(row)
-            if row["location_code"] == p["ads_locations"][0]:
-                ads_main[row["keyword_norm"]] = row
-
-    # A3
-    intent_rows, intent_of = [], {}
-    for name in store.list("a3"):
-        doc = store.read(f"a3/{name}")
-        for res in doc.get("result") or []:
-            for it in res.get("items") or []:
-                ki = it.get("keyword_intent") or {}
-                row = {**stamped(doc), "keyword": it.get("keyword"),
-                       "keyword_norm": normalize(it.get("keyword") or ""),
-                       "intent": INTENT_FR.get(ki.get("label"), ki.get("label")),
-                       "probability": to_float(ki.get("probability")),
-                       "secondary_intents": [{"intent": INTENT_FR.get(s.get("label"), s.get("label")),
-                                              "probability": to_float(s.get("probability"))}
-                                             for s in it.get("secondary_keyword_intents") or []]}
-                intent_rows.append(row)
-                intent_of[row["keyword_norm"]] = row
-
-    # A5 : chaque relevé mensuel donne 12 mois ; le relevé le plus récent fait foi pour un mois donné
-    hist_rows = []
-    for name in store.list("a5"):
-        doc = store.read(f"a5/{name}")
-        for res in doc.get("result") or []:
-            for it in res.get("items") or []:
-                months: dict[str, int | None] = {}
-                snapshots = sorted(it.get("history") or [], key=lambda h: (h["year"], h["month"]),
-                                   reverse=True)
-                for snap in snapshots:
-                    for m in month_rows((snap.get("keyword_info") or {}).get("monthly_searches")):
-                        months.setdefault(m["month"], m["search_volume"])
-                for month, vol in sorted(months.items()):
-                    hist_rows.append({**stamped(doc), "keyword": it.get("keyword"),
-                                      "keyword_norm": normalize(it.get("keyword") or ""),
-                                      "month": month, "search_volume": vol})
-
-    # A2
-    seed_of = {n["notion_id"]: n["seed"] for n in notions}
-    ac_rows = []
-    for n in notions:
-        doc = store.read(f"a2/{n['notion_id']}.json") or {}
-        for it in a2_suggestions(doc):
-            ac_rows.append({**stamped(doc), "notion_id": n["notion_id"], "seed": seed_of[n["notion_id"]],
-                            "rank": to_int(it.get("rank_absolute")), "suggestion": it["suggestion"],
-                            "suggestion_norm": normalize(it["suggestion"]),
-                            "relevance": to_int(it.get("relevance")),
-                            "suggestion_type": it.get("suggestion_type")})
-
-    # Univers
-    kw_rows = []
-    for r in universe["keywords"]:
-        ads = ads_main.get(r["keyword_norm"]) or {}
-        it = intent_of.get(r["keyword_norm"]) or {}
-        best_volume = max(ads.get("search_volume") or 0, r["labs_search_volume"] or 0)
-        labs_intent = r.get("labs_intent")
-        kw_rows.append({**base, "keyword": r["keyword"], "keyword_norm": r["keyword_norm"],
-                        "in_scope": best_volume >= p["min_volume"],
-                        "sources": r["sources"], "notion_ids": r["notion_ids"],
-                        "search_volume": to_int(ads.get("search_volume") if ads.get("search_volume") is not None
-                                                else r["labs_search_volume"]),
-                        "cpc": to_float(ads.get("cpc") if ads.get("cpc") is not None else r["labs_cpc"]),
-                        "ads_competition_index": ads.get("competition_index"),
-                        "labs_search_volume": to_int(r["labs_search_volume"]),
-                        "labs_competition": to_float(r["labs_competition"]),
-                        "keyword_difficulty": to_int(r["keyword_difficulty"]),
-                        "intent": it.get("intent") or INTENT_FR.get(labs_intent, labs_intent),
-                        "intent_probability": it.get("probability")})
-    scope = {r["keyword_norm"]: r for r in kw_rows if r["in_scope"]}
-
-    seed_stems = {n["notion_id"]: {light_stem(t) for t in tokens(n["seed"])} for n in notions}
-    link_rows = [{**base, **l, "contains_seed": seed_stems[l["notion_id"]]
-                  <= {light_stem(t) for t in tokens(l["keyword_norm"])}}
-                 for l in universe["links"]]
-    found: dict[str, set] = {}
-    strong: dict[str, set] = {}
-    for l in link_rows:
-        found.setdefault(l["notion_id"], set()).add(l["keyword_norm"])
-        if l["contains_seed"] and l["keyword_norm"] in scope:
-            strong.setdefault(l["notion_id"], set()).add(l["keyword_norm"])
-    notion_rows = []
-    for n in notions:
-        st = strong.get(n["notion_id"], set())
-        notion_rows.append({**base, "notion_id": n["notion_id"], "libelle_notion": n["libelle_notion"],
-                            "seed": n["seed"], "keywords_found": len(found.get(n["notion_id"], ())),
-                            "keywords_strong": len(st),
-                            "search_volume_strong": sum(scope[k]["search_volume"] or 0 for k in st)})
-
-    steps = manifest.get("steps", {})
-    run_row = {**base, "location_code": p["location"], "language_code": p["lang"],
-               "notions_count": len(notions), "keywords_count": len(kw_rows),
-               "keywords_in_scope": len(scope), "min_volume": p["min_volume"],
-               "ads_locations": p["ads_locations"],
-               **{f"cost_{s}": to_float((steps.get(s) or {}).get("cost")) for s in ("a1", "a2", "a3", "a4", "a5")},
-               "cost_total": to_float(manifest.get("total_cost")),
-               "params": json.dumps(p, ensure_ascii=False), "gcs_uri": store.uri,
-               "loaded_at": bq_ts(now_iso())}
-
-    return {"runs": [run_row], "notions": notion_rows, "keywords": kw_rows,
-            "keyword_notions": link_rows, "autocomplete": ac_rows, "search_intent": intent_rows,
-            "ads_volumes": ads_rows, "historical_volumes": hist_rows}
-
-
-def cmd_load(a) -> None:
-    bucket = gcs_client(a.project).bucket(a.bucket.removeprefix("gs://").strip("/"))
-    store = Store(Path(a.out), a.run_id, bucket, a.prefix)
-    rows = build_rows(store, a)
-    check_columns(TABLES, rows)
-    uris = {}
-    for table, items in rows.items():
-        if items:
-            uris[table] = [store.upload(f"bq/{table}.ndjson", to_ndjson(items), "application/x-ndjson")]
-    log(f"  ☁ {store.uri}bq/ : " + ", ".join(f"{t} {len(r)}" for t, r in rows.items()))
-    sql = build_load_sql(a.project, a.dataset, a.location_bq, DATASET_DESCRIPTION, TABLES,
-                         "run_id", [a.run_id], uris, "univers_mots_cles.py")
-    if a.sql_only:
-        print(sql)
-        return
-    counts = run_sql(sql, a.project, a.location_bq)
-    log(f"\n✔ Collecte {a.run_id} chargée dans {a.project}.{a.dataset}")
-    for table, n in counts:
-        log(f"  {table:<20} {n:>8} lignes")
+    log(f"  Chargement BigQuery : python3 univers_mots_cles_bq.py {store.uri}")
 
 
 # --------------------------------------------------------------------------- #
 def main() -> None:
-    p = argparse.ArgumentParser(description="Famille A : univers de mots-clés (DataForSEO)")
-    common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--project", default=os.getenv("GOOGLE_CLOUD_PROJECT", DEFAULT_GCP_PROJECT))
-    common.add_argument("--bucket", default=os.getenv("GCS_BUCKET", DEFAULT_GCS_BUCKET))
-    common.add_argument("--prefix", default=DEFAULT_PREFIX, help="dossier racine dans le bucket")
-    common.add_argument("--out", default="resultats/univers_mots_cles", help="copie locale")
-    sub = p.add_subparsers(dest="cmd", required=True)
-
-    c = sub.add_parser("collect", parents=[common], help="collecter A1 à A5")
-    c.add_argument("--run-id", help="reprendre une collecte existante")
-    src = c.add_mutually_exclusive_group()
+    p = argparse.ArgumentParser(description="Famille A : collecte de l'univers de mots-clés (DataForSEO)")
+    p.add_argument("--run-id", help="reprendre une collecte existante")
+    src = p.add_mutually_exclusive_group()
     src.add_argument("--notions-csv", help="CSV avec les colonnes id_notion, libelle_notion")
     src.add_argument("--notions-bq", default=DEFAULT_NOTIONS_TABLE, help="table BigQuery des notions")
-    c.add_argument("--notion-ids", help="liste d'id_notion séparés par des virgules")
-    c.add_argument("--match", help="expression régulière sur le libellé (ex. 'licenciement|rupture')")
-    c.add_argument("--max-notions", type=int, help="garder les N premières notions (ordre alphabétique)")
-    c.add_argument("--steps", default="a1,a2,a3,a4,a5", help="étapes à exécuter")
-    c.add_argument("--location", type=int, default=2250, help="location_code (2250 = France)")
-    c.add_argument("--lang", default="fr")
-    c.add_argument("--limit", type=int, default=100, help="résultats max par endpoint Labs et par notion")
-    c.add_argument("--related-depth", type=int, default=1, choices=range(0, 5))
-    c.add_argument("--min-volume", type=int, default=10,
+    p.add_argument("--notion-ids", help="liste d'id_notion séparés par des virgules")
+    p.add_argument("--match", help="expression régulière sur le libellé (ex. 'licenciement|rupture')")
+    p.add_argument("--max-notions", type=int, help="garder les N premières notions (ordre alphabétique)")
+    p.add_argument("--steps", default="a1,a2,a3,a4,a5", help="étapes à exécuter")
+    p.add_argument("--location", type=int, default=2250, help="location_code (2250 = France)")
+    p.add_argument("--lang", default="fr")
+    p.add_argument("--limit", type=int, default=100, help="résultats max par endpoint Labs et par notion")
+    p.add_argument("--related-depth", type=int, default=1, choices=range(0, 5))
+    p.add_argument("--min-volume", type=int, default=10,
                    help="volume mensuel minimal pour A3 et A5 (Google Ads ou Labs)")
-    c.add_argument("--ads-locations", default="2250",
+    p.add_argument("--ads-locations", default="2250",
                    help="zones Google Ads séparées par des virgules (la 1re sert au filtre)")
-    c.add_argument("--live", action="store_true",
+    p.add_argument("--live", action="store_true",
                    help="A2 et A4 en live (plus rapide, plus cher) au lieu de la file standard")
-    c.add_argument("--queue-timeout", type=int, default=2700, help="attente max de la file standard (s)")
-    c.add_argument("--workers", type=int, default=6)
-    c.add_argument("--max-cost", type=float, default=25.0, help="plafond de dépense en dollars")
-    c.add_argument("--dry-run", action="store_true", help="afficher l'estimation et s'arrêter")
-    c.add_argument("--no-gcs", action="store_true", help="stockage local uniquement")
-
-    l = sub.add_parser("load", parents=[common], help="charger une collecte dans BigQuery")
-    l.add_argument("run_id")
-    l.add_argument("--dataset", default=os.getenv("BQ_DATASET", DEFAULT_DATASET))
-    l.add_argument("--location-bq", default=os.getenv("BQ_LOCATION", DEFAULT_LOCATION))
-    l.add_argument("--sql-only", action="store_true", help="préparer les NDJSON et afficher le SQL")
-
+    p.add_argument("--queue-timeout", type=int, default=2700, help="attente max de la file standard (s)")
+    p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--max-cost", type=float, default=25.0, help="plafond de dépense en dollars")
+    p.add_argument("--dry-run", action="store_true", help="afficher l'estimation et s'arrêter")
+    p.add_argument("--project", default=os.getenv("GOOGLE_CLOUD_PROJECT", DEFAULT_GCP_PROJECT))
+    p.add_argument("--bucket", default=os.getenv("GCS_BUCKET", DEFAULT_GCS_BUCKET))
+    p.add_argument("--prefix", default=DEFAULT_PREFIX, help="dossier racine dans le bucket")
+    p.add_argument("--out", default=DEFAULT_OUT, help="copie locale")
+    p.add_argument("--no-gcs", action="store_true", help="stockage local uniquement")
     a = p.parse_args()
-    if a.cmd == "collect":
-        a.ads_locations = [int(x) for x in str(a.ads_locations).split(",") if x]
-        if a.notions_csv:
-            a.notions_bq = None
-        cmd_collect(a)
-    else:
-        cmd_load(a)
-
+    a.ads_locations = [int(x) for x in str(a.ads_locations).split(",") if x]
+    if a.notions_csv:
+        a.notions_bq = None
+    cmd_collect(a)
 
 if __name__ == "__main__":
     main()
