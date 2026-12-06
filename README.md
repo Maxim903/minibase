@@ -114,3 +114,58 @@ python3 keyword_360.py "crédit immobilier" --depth 3 --expand 10 --min-volume 2
 - `keywords.csv` : tous les mots-clés (séparateur `;`, s'ouvre directement dans Excel)
 - `analysis.json` : la même chose en JSON
 - `raw.json` : les réponses brutes de l'API, pour retraiter sans payer à nouveau
+
+# Famille A : univers de mots-clés (`univers_mots_cles.py`)
+
+Construit l'univers de mots-clés à partir des notions de `taximonie_juridique.notions_juridiques`
+(collectes 1 à 5 du document « Données DataForSEO à collecter »).
+
+| # | Collecte | Endpoint | Mode |
+|---|---|---|---|
+| A1 | Formulations de chaque notion | Labs : Keyword Suggestions, Related Keywords, Keyword Ideas | live, 1 tâche par endpoint et par notion |
+| A2 | Suggestions de recherche | SERP : Google Autocomplete | file standard (0,0006 $/tâche) |
+| A4 | Volumes, CPC, 12 mois | Keywords Data : Google Ads Search Volume | file standard, 1 000 mots-clés/tâche (0,06 $) |
+| A3 | Intention de recherche | Labs : Search Intent | live, 1 000 mots-clés/tâche |
+| A5 | Historique mensuel | Labs : Historical Keyword Data | live, 700 mots-clés/tâche |
+
+A1 et A2 forment l'univers dédoublonné ; A4 (le moins cher par mot-clé) le couvre en entier ; A3 et A5
+ne portent que sur les mots-clés dont le volume atteint `--min-volume` (10 par défaut).
+
+```bash
+python3 univers_mots_cles.py collect --max-notions 300 --dry-run
+```
+
+```bash
+python3 univers_mots_cles.py collect --max-notions 300 --max-cost 25
+```
+
+```bash
+python3 univers_mots_cles.py load 20261206-101500
+```
+
+- **Sélection des notions** : `--max-notions N`, `--match 'licenciement|rupture'`, `--notion-ids id1,id2`,
+  ou `--notions-csv fichier.csv` (colonnes `id_notion`, `libelle_notion`) au lieu de la table BigQuery.
+  Le libellé est nettoyé avant envoi (« Faute inexcusable de l'employeur (recours) » → « faute inexcusable de l'employeur »).
+- **Budget** : `--dry-run` affiche l'estimation ; `--max-cost` (25 $ par défaut) bloque toute étape qui ferait dépasser le plafond.
+- **Tout est conservé** : chaque réponse brute est écrite dans `gs://minibase/univers_mots_cles/<run_id>/{a1..a5}/` (et en local).
+- **Reprise** : `collect --run-id <run_id>` reprend une collecte interrompue sans repayer, tâches en file comprises.
+- Autres options : `--limit` (100), `--related-depth` (1), `--ads-locations 2250,1006094` (plusieurs zones), `--live`, `--steps a1,a2`.
+
+## Tables BigQuery (`test-barometre-juridique.univers_mots_cles`)
+
+| Table | Grain | Contenu |
+|---|---|---|
+| `runs` | collecte | paramètres, nombres, coût par étape |
+| `notions` | notion | mot-clé envoyé, nb de mots-clés, nb de liens forts, **volume de la demande** (liens forts) |
+| `keywords` | mot-clé | univers fusionné : volume et CPC Google Ads, difficulté, intention, sources, notions, `in_scope` |
+| `keyword_notions` | mot-clé × notion × source | `contains_seed` = lien fort (le mot-clé contient les termes de la notion) |
+| `autocomplete` | suggestion | A2, rang et pertinence |
+| `search_intent` | mot-clé | A3, probabilité et intentions secondaires |
+| `ads_volumes` | mot-clé × zone | A4, CPC, enchères, 12 derniers mois |
+| `historical_volumes` | mot-clé × mois | A5, série mensuelle (depuis mi-2020 environ) |
+
+Toutes les tables portent `run_id` et `collected_at` (partition par jour) : chaque collecte s'ajoute aux
+précédentes, recharger une collecte ne crée pas de doublons.
+
+Les liens venant de *Keyword Ideas* sont souvent larges (« arrêt maladie » pour « faute inexcusable ») :
+filtrer sur `contains_seed` pour mesurer la demande propre à une notion.

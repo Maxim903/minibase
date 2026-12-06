@@ -44,10 +44,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+from bq_utils import bq_ts, build_load_sql, check_columns, run_sql, to_float, to_int, to_ndjson
 from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, normalize
 
 DEFAULT_DATASET = "keyword_360"
 DEFAULT_LOCATION = "US"  # doit être celle du bucket pour que LOAD DATA puisse le lire
+DATASET_DESCRIPTION = "Résultats keyword_360 (DataForSEO) : mots-clés, facettes, champ lexical, SERP"
 
 # --------------------------------------------------------------------------- #
 # Schéma : (colonne, type, description). L'ordre est celui des colonnes en base.
@@ -174,23 +176,6 @@ def list_gcs_runs(client, bucket: str, prefix: str) -> list[str]:
 # --------------------------------------------------------------------------- #
 # Aplatissement en lignes
 # --------------------------------------------------------------------------- #
-def bq_ts(value: str | None) -> str | None:
-    if not value:
-        return None
-    dt = datetime.fromisoformat(value)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f+00:00")
-
-
-def to_int(v):
-    return None if v is None or v == "" else int(round(float(v)))
-
-
-def to_float(v):
-    return None if v is None or v == "" else float(v)
-
-
 def real_domain(item: dict) -> str | None:
     """Les liens Google « goto » masquent le site : on reprend alors le domaine du fil d'Ariane."""
     domain = item.get("domain")
@@ -288,62 +273,6 @@ def build_rows(src: RunSource, gcs_uri: str) -> dict[str, list[dict]]:
             "lexical_terms": lexical, "serp_results": serp}
 
 
-def check_columns(rows: dict[str, list[dict]]) -> None:
-    for table, items in rows.items():
-        expected = [c for c, _, _ in TABLES[table]["columns"]]
-        for r in items:
-            if list(r) != expected:
-                raise AssertionError(f"{table} : colonnes {list(r)} ≠ schéma {expected}")
-
-
-# --------------------------------------------------------------------------- #
-# SQL
-# --------------------------------------------------------------------------- #
-def sql_str(s: str) -> str:
-    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
-
-
-def build_sql(project: str, dataset: str, location: str, run_keys: list[str],
-              uris: dict[str, list[str]]) -> str:
-    ds = f"`{project}.{dataset}`"
-    out = [f"-- Généré par keyword_360_bq.py le {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC",
-           f"-- Runs : {', '.join(run_keys)}", "",
-           f"CREATE SCHEMA IF NOT EXISTS {ds}",
-           f"  OPTIONS (location = {sql_str(location)}, "
-           f"description = {sql_str('Résultats keyword_360 (DataForSEO) : mots-clés, facettes, champ lexical, SERP')});",
-           ""]
-    for name, t in TABLES.items():
-        cols = ",\n".join(f"  {c} {typ} OPTIONS (description = {sql_str(d)})"
-                          for c, typ, d in t["columns"])
-        out += [f"CREATE TABLE IF NOT EXISTS {ds}.{name} (\n{cols}\n)",
-                "PARTITION BY DATE(collected_at)",
-                f"CLUSTER BY {', '.join(t['cluster'])}",
-                f"OPTIONS (description = {sql_str(t['description'])});", ""]
-
-    for name, t in TABLES.items():
-        if not uris.get(name):
-            continue
-        cols = ", ".join(f"{c} {typ}" for c, typ, _ in t["columns"])
-        uri_list = ", ".join(sql_str(u) for u in uris[name])
-        out += [f"LOAD DATA INTO TEMP TABLE _stg_{name} ({cols})",
-                f"  FROM FILES (format = 'JSON', uris = [{uri_list}]);", ""]
-
-    keys = ", ".join(sql_str(k) for k in run_keys)
-    out += ["BEGIN TRANSACTION;"]
-    for name, t in TABLES.items():
-        cols = ", ".join(c for c, _, _ in t["columns"])
-        out.append(f"DELETE FROM {ds}.{name} WHERE run_key IN ({keys});")
-        if uris.get(name):
-            out.append(f"INSERT INTO {ds}.{name} ({cols}) SELECT {cols} FROM _stg_{name};")
-    out += ["COMMIT TRANSACTION;", ""]
-
-    counts = "\nUNION ALL ".join(
-        f"SELECT {sql_str(n)} AS table_name, COUNT(*) AS rows_for_these_runs "
-        f"FROM {ds}.{n} WHERE run_key IN ({keys})" for n in TABLES)
-    out += [counts + ";", ""]
-    return "\n".join(out)
-
-
 # --------------------------------------------------------------------------- #
 def main() -> None:
     p = argparse.ArgumentParser(description="Charge les résultats keyword_360 dans BigQuery")
@@ -380,38 +309,27 @@ def main() -> None:
         stage = f"{a.prefix.strip('/')}/{src.run_key}/bq"
         gcs_uri = loc if loc.startswith("gs://") else f"gs://{bucket_name}/{a.prefix.strip('/')}/{src.run_key}"
         rows = build_rows(src, gcs_uri.rstrip("/") + "/")
-        check_columns(rows)
+        check_columns(TABLES, rows)
         for table, items in rows.items():
             if not items:
                 continue
-            data = "\n".join(json.dumps(r, ensure_ascii=False) for r in items) + "\n"
             bucket.blob(f"{stage}/{table}.ndjson").upload_from_string(
-                data.encode("utf-8"), content_type="application/x-ndjson")
+                to_ndjson(items), content_type="application/x-ndjson")
             uris[table].append(f"gs://{bucket_name}/{stage}/{table}.ndjson")
         run_keys.append(src.run_key)
         print(f"  ☁ {src.run_key} : " + ", ".join(f"{t} {len(r)}" for t, r in rows.items()),
               file=sys.stderr)
 
-    sql = build_sql(a.project, a.dataset, a.location, run_keys, uris)
+    sql = build_load_sql(a.project, a.dataset, a.location, DATASET_DESCRIPTION, TABLES,
+                         "run_key", run_keys, uris, "keyword_360_bq.py")
     if a.sql_only:
         print(sql)
         return
 
-    try:
-        from google.cloud import bigquery
-    except ImportError:
-        sys.exit("Exécution BigQuery : installez `pip install google-cloud-bigquery` "
-                 "(ou utilisez --sql-only et lancez le SQL dans la console).")
-    client = bigquery.Client(project=a.project, location=a.location)
-    job = client.query(sql)
-    job.result()
-    # Le résultat du script est celui de sa dernière instruction : le comptage final.
-    last = next(j for j in client.list_jobs(parent_job=job.job_id)
-                if getattr(j, "statement_type", None) == "SELECT")
+    counts = run_sql(sql, a.project, a.location)
     print(f"\n✔ {len(run_keys)} exécution(s) chargée(s) dans {a.project}.{a.dataset}", file=sys.stderr)
-    for row in last.result():
-        print(f"  {row.table_name:<14} {row.rows_for_these_runs:>6} lignes", file=sys.stderr)
-
+    for table, n in counts:
+        print(f"  {table:<14} {n:>6} lignes", file=sys.stderr)
 
 if __name__ == "__main__":
     main()
