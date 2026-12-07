@@ -73,7 +73,7 @@ input[type="text"], input[type="number"], input[type="password"] {
   width: 100%; font: inherit; color: var(--ink); background: #fff;
   border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.5rem 0.6rem;
 }
-input::placeholder { color: #8a94a6; }
+input::placeholder { color: #8a94a6; font-style: italic; }
 .check { display: flex; gap: 0.55rem; align-items: center; font-weight: 500; }
 .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--greffe); }
 
@@ -327,6 +327,9 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
 .confirm-params { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0 0 1.5rem; font-size: var(--step--1); }
 .confirm-params dt { color: var(--ink-soft); }
 .confirm-params dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.confirm-warning { background: #f6e7ea; color: var(--grenat); border-radius: 4px; padding: 0.75rem 1rem; margin: 0 0 1.25rem; }
+.confirm-warning p { margin: 0 0 0.6rem; font-weight: 500; }
+.confirm-warning .check { color: var(--ink); }
 .confirm-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
 
 /* Petits écrans ---------------------------------------------------------------------- */

@@ -53,7 +53,7 @@ from pathlib import Path
 
 from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, normalize
 
-API_BASE = "https://api.dataforseo.com/v3"
+API_BASE = os.getenv("DATAFORSEO_API", "https://api.dataforseo.com/v3")  # surcharge : tests
 DEFAULT_PREFIX = "univers_mots_cles"
 DEFAULT_OUT = "resultats/univers_mots_cles"
 DEFAULT_NOTIONS_TABLE = "test-barometre-juridique.taximonie_juridique.notions_juridiques"
@@ -86,6 +86,19 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class ApiFatal(RuntimeError):
+    """Refus qui vaudra pour tous les appels suivants (crédit épuisé, identifiants refusés) : on arrête tout."""
+
+
+FATAL_HTTP = {401: "identifiants DataForSEO refusés", 402: "crédit DataForSEO épuisé",
+              403: "accès DataForSEO refusé"}
+
+
+def fatal_status(code) -> bool:
+    """Codes DataForSEO 401xx (authentification) et 402xx (paiement, crédit insuffisant)."""
+    return isinstance(code, int) and 40100 <= code < 40300
+
+
 class DataForSEO:
     def __init__(self, login: str, password: str, max_cost: float, spent: float = 0.0):
         token = base64.b64encode(f"{login}:{password}".encode()).decode()
@@ -105,6 +118,8 @@ class DataForSEO:
                     payload = json.loads(resp.read().decode())
                 break
             except urllib.error.HTTPError as exc:
+                if exc.code in FATAL_HTTP:
+                    raise ApiFatal(f"{FATAL_HTTP[exc.code]} (HTTP {exc.code} sur {endpoint})") from exc
                 if exc.code < 500 and exc.code != 429 or attempt == retries:
                     raise RuntimeError(f"{endpoint}: HTTP {exc.code}") from exc
             except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
@@ -114,6 +129,8 @@ class DataForSEO:
         if body is not None:  # seuls les POST sont facturés
             with self._lock:
                 self.spent += payload.get("cost") or 0
+        if fatal_status(payload.get("status_code")):
+            raise ApiFatal(f"{payload.get('status_message')} ({payload.get('status_code')} sur {endpoint})")
         if payload.get("status_code") != 20000:
             raise RuntimeError(f"{endpoint}: {payload.get('status_code')} {payload.get('status_message')}")
         return payload
@@ -317,8 +334,33 @@ def labs_cost(tasks: int, items: int) -> float:
     return tasks * PRICE["labs_task"] + items * PRICE["labs_item"]
 
 
+A1_CALLS = ("keyword_suggestions", "related_keywords", "keyword_ideas")
+FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40[12]\d\d\b")
+
+
+def a1_failed(doc: dict | None) -> bool:
+    """Fichier A1 sans aucun résultat et dont toutes les erreurs sont des refus d'accès ou de crédit
+    (écrit par une version antérieure quand le crédit DataForSEO s'est épuisé) : à recollecter."""
+    if not doc:
+        return True
+    errors = doc.get("errors") or {}
+    return (not any(doc.get(k) for k in A1_CALLS) and len(errors) == len(A1_CALLS)
+            and all(FAILED_A1.search(str(e)) for e in errors.values()))
+
+
 def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
-    todo = [n for n in notions if not store.exists(f"a1/{n['notion_id']}.json")]
+    existing = [n for n in notions if store.exists(f"a1/{n['notion_id']}.json")]
+    failed: set[str] = set()
+    if existing:
+        log(f"A1 : vérification de {len(existing)} fichier(s) déjà collecté(s)…")
+        with ThreadPoolExecutor(max_workers=a.workers) as pool:
+            for n, bad in zip(existing, pool.map(lambda n: a1_failed(store.read(f"a1/{n['notion_id']}.json")), existing)):
+                if bad:
+                    failed.add(n["notion_id"])
+        if failed:
+            log(f"  {len(failed)} notion(s) sans résultat (refus d'accès ou crédit épuisé) : recollectées")
+    done_ids = {n["notion_id"] for n in existing} - failed
+    todo = [n for n in notions if n["notion_id"] not in done_ids]
     per_notion = labs_cost(3, 3 * a.limit)
     log(f"A1 formulations : {len(todo)} notion(s) à collecter "
         f"(≤ {per_notion * len(todo):.2f} $), {len(notions) - len(todo)} déjà faites")
@@ -342,10 +384,14 @@ def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
             try:
                 t = api.live(endpoint, {**task, "tag": n["notion_id"]})
                 doc["cost"] += t.get("cost") or 0
+                if fatal_status(t.get("status_code")):
+                    raise ApiFatal(f"{t.get('status_message')} ({t.get('status_code')} sur {endpoint})")
                 if t.get("status_code") == 20000:
                     doc[name] = t.get("result") or []
                 else:
                     doc[name], doc["errors"][name] = [], f"{t.get('status_code')} {t.get('status_message')}"
+            except (ApiFatal, BudgetExceeded):
+                raise  # rien n'est écrit : la notion sera reprise
             except RuntimeError as exc:
                 doc[name], doc["errors"][name] = [], str(exc)
         store.write(f"a1/{n['notion_id']}.json", doc)
@@ -360,7 +406,7 @@ def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
                 done += 1
                 if done % 25 == 0 or done == len(todo):
                     log(f"  A1 {done}/{len(todo)} · {api.spent:.2f} $")
-            except BudgetExceeded as exc:
+            except (BudgetExceeded, ApiFatal) as exc:
                 for f in futures:
                     f.cancel()
                 raise exc
@@ -634,6 +680,11 @@ def cmd_collect(a) -> None:
     except BudgetExceeded as exc:
         log(f"\n⛔ {exc}\n   Rien n'est perdu : relancez avec --run-id {run_id} et un --max-cost plus élevé.")
         sys.exit(2)
+    except ApiFatal as exc:
+        log(f"\n⛔ DataForSEO a refusé la suite : {exc}."
+            f"\n   Rechargez le compte DataForSEO (ou corrigez les identifiants), puis reprenez avec --run-id {run_id} :"
+            f"\n   ce qui a déjà été collecté est conservé et ne sera pas repayé.")
+        sys.exit(3)
 
     log(f"\n✔ Collecte {run_id} terminée · coût total {api.spent:.4f} $ · {store.uri}")
     log(f"  Chargement BigQuery : python3 univers_mots_cles_bq.py {store.uri}")

@@ -101,8 +101,29 @@ function collect(form, spec) {
   return params;
 }
 
-function confirmLaunch(spec, params) {
+// Garde-fou : une collecte famille A sans filtre, sans maximum et sans reprise porte sur toute la taxonomie.
+function scopeWarning(key, params) {
+  if (key !== "famille_a_collecte" || params.run_id || params.match || params.max_notions) return null;
+  return {
+    text: "Aucun filtre ni nombre maximum de notions : la collecte portera sur TOUTES les notions de la taxonomie "
+      + "(plus de 1\u202f700), soit plusieurs centaines de dollars au total. Elle s'arrêtera au plafond de dépense, "
+      + "avec une collecte incomplète à reprendre.",
+    ack: "Je veux vraiment collecter toutes les notions",
+  };
+}
+
+function confirmLaunch(spec, params, warning = null) {
   const dialog = $("confirm");
+  const box = $("confirm-warning");
+  const ack = $("confirm-warning-ack");
+  box.hidden = !warning;
+  ack.checked = false;
+  $("confirm-ok").disabled = Boolean(warning);
+  if (warning) {
+    $("confirm-warning-text").textContent = warning.text;
+    $("confirm-warning-ack-label").textContent = warning.ack;
+    ack.onchange = () => { $("confirm-ok").disabled = !ack.checked; };
+  }
   $("confirm-title").textContent = spec.label;
   $("confirm-cost").textContent = `Coût : ${spec.cost}`;
   const list = $("confirm-params");
@@ -134,7 +155,7 @@ function renderActions() {
         e.preventDefault();
         const params = collect(form, spec);
         const paid = !/^gratuit/.test(spec.cost);
-        if (paid && !(await confirmLaunch(spec, params))) return;
+        if (paid && !(await confirmLaunch(spec, params, scopeWarning(key, params)))) return;
         submit.disabled = true;
         message.hidden = true;
         try {
