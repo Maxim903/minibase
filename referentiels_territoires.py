@@ -383,32 +383,28 @@ def write_bq(project: str, communes: list[dict], zones: list[dict], meta: dict) 
 
 # --------------------------------------------------------------------------- #
 def inspect() -> None:
-    res = latest_csv(JURIDICTIONS_DATASET)
-    rows = list(csv.reader(io.StringIO(decode(get(res["url"]))), delimiter=";"))
-    log(f"Fichier judiciaire : {res['title']} · {len(rows)} lignes")
-    for r in rows[1:]:
-        if r[0].startswith(("6938", "1320", "1321", "7510", "7511", "7512")) or norm(r[1]).startswith(("lyon", "marseille")):
-            log(f"  {r[:2]} {r[4]} · {r[7]} · {r[13]}")
-    log("\nCatalogue de l'annuaire service-public :")
-    cat = get_json("https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets?limit=50")
-    for d in cat.get("results", []):
-        log(f"  {d.get('dataset_id')} · {(d.get('metas') or {}).get('default', {}).get('title')}")
-    log("\nFiche complète du tribunal administratif de Lille :")
-    where = urllib.parse.quote('nom like "Lille" and pivot like "ta"')
-    rec = (get_json(f"{ANNUAIRE}?limit=1&where={where}").get("results") or [{}])[0]
-    for k, v in sorted(rec.items()):
-        if v not in (None, "", "[]"):
-            log(f"  {k} : {str(v)[:900]}")
-    for url in ("https://fr.wikipedia.org/w/index.php?title=Tribunal_administratif_(France)&action=raw",
-                "https://www.conseil-etat.fr/tribunaux-administratifs-et-cours-administratives-d-appel"):
+    base = ("https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/"
+            "api-lannuaire-administration-locale-competence-geographique")
+    meta = get_json(base)
+    log("Jeu « compétence géographique » : champs")
+    for f in meta.get("fields", []):
+        log(f"  {f.get('name')} ({f.get('type')}) : {f.get('label')} {f.get('description') or ''}"[:300])
+    recs = get_json(f"{base}/records?limit=3")
+    log(f"  {recs.get('total_count')} enregistrements ; exemples :")
+    for r in recs.get("results", []):
+        log(f"  {json.dumps(r, ensure_ascii=False)[:1200]}")
+    for q in ('"ta"', '"caa"', '"Lille"'):
         try:
-            text = get(url).decode("utf-8", errors="replace")
-            log(f"\n{url} : {len(text)} caractères")
-            for line in text.splitlines():
-                if re.search(r"ressort|départements?\s*:", line, re.I) and len(line) < 600:
-                    log(f"  {line.strip()[:500]}")
+            res = get_json(f"{base}/records?limit=3&where=" + urllib.parse.quote(f"search({q})"))
+            log(f"  search({q}) : {res.get('total_count')}")
+            for r in res.get("results", [])[:2]:
+                log(f"    {json.dumps(r, ensure_ascii=False)[:900]}")
         except Exception as exc:
-            log(f"\n{url} : ✗ {exc}")
+            log(f"  search({q}) : ✗ {exc}")
+    text = get("https://fr.wikipedia.org/w/index.php?title=Tribunal_administratif_(France)&action=raw").decode("utf-8")
+    i = text.find("== Liste et ressort des tribunaux administratifs")
+    log("\nWikipédia, section des ressorts :")
+    log(text[i:i + 9000])
 
 
 def main() -> None:
