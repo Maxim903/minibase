@@ -83,7 +83,12 @@ cache de 5 minutes) lit aussi le bucket : donner au même compte la lecture seul
 gcloud storage buckets add-iam-policy-binding gs://minibase --member=serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com --role=roles/storage.objectViewer
 ```
 
-Variable facultative : `GCS_BUCKET` (défaut `minibase`). Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
+Variable facultative : `GCS_BUCKET` (défaut `minibase`).
+
+L'onglet *Données* présente le contenu d'une analyse mot-clé 360° ou d'une collecte famille A
+(chiffres clés, intentions, facettes, notions, évolution mensuelle, mots-clés filtrables). Il utilise
+le même compte `console-lecture`, sans droit supplémentaire ; l'identifiant de l'exécution choisie
+est passé à BigQuery comme paramètre de requête. Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
 
 ## Sécurité
 
