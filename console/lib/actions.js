@@ -54,7 +54,11 @@ export function describe(action, p) {
       return p.target === "all" ? "toutes les exécutions" : p.target;
     case "famille_a_estimation":
     case "famille_a_collecte": {
-      if (p.run_id) return `reprise de ${p.run_id}, plafond ${p.max_cost} $`;
+      if (p.run_id) {
+        const only = p.keep_collected ? ", notions déjà collectées seulement" : "";
+        return action === "famille_a_collecte" ? `reprise de ${p.run_id}${only}, plafond ${p.max_cost} $`
+          : `reprise de ${p.run_id}${only}`;
+      }
       const scope = [p.max_notions ? `${p.max_notions} notions` : "toutes les notions", p.match && `filtre ${p.match}`]
         .filter(Boolean).join(", ");
       return action === "famille_a_collecte" ? `${scope}, plafond ${p.max_cost} $` : scope;
