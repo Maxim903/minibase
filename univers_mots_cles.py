@@ -601,11 +601,29 @@ def geo_keywords(store: Store, universe: dict, a) -> list[str]:
     return out
 
 
-def step_a6(api, store, universe: dict, a) -> None:
-    zones = store.read("a6/_zones.json")
-    if zones is None:  # figées au premier passage : une reprise interroge les mêmes zones
-        zones = load_zones(a)
+def a6_zones(store, a, write: bool = True) -> list[dict]:
+    """Zones figées au premier passage, complétées des zones devenues actives depuis dans le référentiel
+    (ex. la zone d'une commune nouvelle) : une reprise ne paie que ces dernières."""
+    frozen = store.read("a6/_zones.json")
+    current = load_zones(a)
+    if frozen is None:
+        zones = current
+    else:
+        known = {z["location_code"] for z in frozen}
+        added = [z for z in current if z["location_code"] not in known]
+        if added:
+            log("A6 : zone(s) ajoutée(s) au référentiel depuis la collecte : "
+                + ", ".join(f"{z['nom']} ({z['location_code']})" for z in added))
+        zones = frozen + added
+        if not added:
+            return frozen
+    if write:
         store.write("a6/_zones.json", zones)
+    return zones
+
+
+def step_a6(api, store, universe: dict, a) -> None:
+    zones = a6_zones(store, a)
     keywords = store.read("a6/_keywords.json")
     if keywords is None:
         keywords = geo_keywords(store, universe, a)
@@ -706,7 +724,7 @@ def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float
         ("A5 historique", k_scope, labs_cost(math.ceil(k_scope / HISTORY_BATCH), k_scope), ""),
     ]
     if a.geo != "aucune":
-        zones = store.read("a6/_zones.json") or load_zones(a)
+        zones = a6_zones(store, a, write=False)
         frozen = store.read("a6/_keywords.json")
         n_kw = len(frozen) if frozen else min(a.geo_top, k_scope)
         jobs = len(zones) * math.ceil(n_kw / ADS_BATCH)

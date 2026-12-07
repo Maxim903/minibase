@@ -285,6 +285,7 @@ def build_zones(locations, communes, departements, min_population: int) -> tuple
         if c["population"] >= min_population and c["code_insee"] != "75056":  # Paris = département 75
             big[(norm(c["nom"]), c["code_region"])].append(c)
     zones, warnings, matched = [], [], set()
+    candidats: dict[str, list[dict]] = defaultdict(list)
     for loc in locations:
         parts = [p.strip() for p in loc["location_name"].split(",")]
         name, region = parts[0], norm(parts[-2]) if len(parts) >= 3 else ""
@@ -303,15 +304,23 @@ def build_zones(locations, communes, departements, min_population: int) -> tuple
                           "code_region": d["code_region"], "code_insee": None,
                           "population": pop_dep[d["code"]], "actif": True})
         elif loc["location_type"] in ("City", "Municipality"):
-            key = (norm(name), REGION_CODES.get(region))
-            for c in big.get(key, []):
-                if c["code_insee"] in matched:
-                    continue
-                matched.add(c["code_insee"])
-                zones.append({"location_code": loc["location_code"], "location_name": loc["location_name"],
-                              "zone_type": "ville", "nom": c["nom"], "code_departement": c["code_departement"],
-                              "code_region": c["code_region"], "code_insee": c["code_insee"],
-                              "population": c["population"], "actif": True})
+            for c in big.get((norm(name), REGION_CODES.get(region)), []):
+                candidats[c["code_insee"]].append(loc)
+    # Plusieurs zones Google pour une même commune (communes nouvelles, ex. Annecy en 2017) : la plus
+    # récente (code le plus élevé) couvre le périmètre actuel ; les autres sont gardées, inactives.
+    communes_par_code = {c["code_insee"]: c for cs in big.values() for c in cs}
+    for code, locs in candidats.items():
+        c = communes_par_code[code]
+        matched.add(code)
+        locs = sorted({l["location_code"]: l for l in locs}.values(), key=lambda l: l["location_code"], reverse=True)
+        if len(locs) > 1:
+            warnings.append(f"{c['nom']} : {len(locs)} zones Google ({', '.join(str(l['location_code']) for l in locs)}), "
+                            f"la plus récente ({locs[0]['location_code']}) est retenue")
+        for i, loc in enumerate(locs):
+            zones.append({"location_code": loc["location_code"], "location_name": loc["location_name"],
+                          "zone_type": "ville", "nom": c["nom"], "code_departement": c["code_departement"],
+                          "code_region": c["code_region"], "code_insee": c["code_insee"],
+                          "population": c["population"], "actif": i == 0})
     for (n, r), cs in big.items():
         for c in cs:
             if c["code_insee"] not in matched and c["code_departement"] < "97":
@@ -358,7 +367,7 @@ def check(rows: list[dict], zones: list[dict], judiciaire_meta, admin_meta, zone
         if r:
             report.append(f"  {name} : {r['tj_nom']} · {r['ca_nom']} · {r['cph_nom']} · {r['ta_nom']} · {r['caa_nom']}")
     deps = [z for z in zones if z["zone_type"] == "departement"]
-    villes = [z for z in zones if z["zone_type"] == "ville"]
+    villes = [z for z in zones if z["zone_type"] == "ville" and z["actif"]]
     report.append(f"Zones Google Ads : {len(deps)} départements, {len(villes)} villes "
                   f"(≥ {CITY_MIN_POPULATION:,} hab.), métropole de Lyon en option")
     report.append("  Villes : " + ", ".join(sorted(z["nom"] for z in villes)))
