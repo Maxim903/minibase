@@ -125,8 +125,8 @@ export default async function handler(req, res) {
 // Ajout sans doublon (même identifiant) : renvoie le nombre de notions réellement ajoutées.
 function insert(T, list) {
   return execute(`INSERT INTO ${T} (id_notion, libelle_notion, requete, categorie, description, actif, created_at, updated_at)
-    SELECT id, libelles[OFFSET(i)], NULLIF(requetes[OFFSET(i)], ''), NULLIF(categories[OFFSET(i)], ''),
-           NULLIF(descriptions[OFFSET(i)], ''), actifs[OFFSET(i)] = 'true', CURRENT_TIMESTAMP(), CURRENT_TIMESTAMP()
+    SELECT id, @libelles[OFFSET(i)], NULLIF(@requetes[OFFSET(i)], ''), NULLIF(@categories[OFFSET(i)], ''),
+           NULLIF(@descriptions[OFFSET(i)], ''), @actifs[OFFSET(i)] = 'true', CURRENT_TIMESTAMP(), CURRENT_TIMESTAMP()
     FROM UNNEST(@ids) AS id WITH OFFSET i
     WHERE id NOT IN (SELECT id_notion FROM ${T})`, {
     ids: list.map((n) => slug(n.libelle)), libelles: list.map((n) => n.libelle), requetes: list.map((n) => n.requete),

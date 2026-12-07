@@ -52,6 +52,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, normalize
+from progress import Counter, progress, track
 
 API_BASE = os.getenv("DATAFORSEO_API", "https://api.dataforseo.com/v3")  # surcharge : tests
 DEFAULT_PREFIX = "univers_mots_cles"
@@ -324,7 +325,7 @@ def build_universe(store: Store, notions: list[dict]) -> dict:
                 cur[dst_f] = rec[src_f]
         links.add((norm, notion_id, source))
 
-    for n in notions:
+    for n in track(notions, "Construction de l'univers de mots-clés", **part("univers")):
         doc = store.read(f"a1/{n['notion_id']}.json") or {}
         for source, rec in a1_keywords(doc):
             add(rec, source, n["notion_id"])
@@ -347,6 +348,12 @@ def labs_cost(tasks: int, items: int) -> float:
 
 
 A1_CALLS = ("keyword_suggestions", "related_keywords", "keyword_ideas")
+# Position de chaque étape dans la barre d'avancement de la console.
+PARTS = {"a1": 1, "a2": 2, "univers": 3, "a4": 4, "a3": 5, "a5": 6}
+
+
+def part(step: str) -> dict:
+    return {"part": PARTS[step], "parts": len(PARTS)}
 FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40[12]\d\d\b")
 
 
@@ -365,8 +372,14 @@ def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
     failed: set[str] = set()
     if existing:
         log(f"A1 : vérification de {len(existing)} fichier(s) déjà collecté(s)…")
+        c = Counter("A1 formulations : vérification des fichiers déjà collectés", len(existing), **part("a1"))
+
+        def check(n: dict) -> bool:
+            bad = a1_failed(store.read(f"a1/{n['notion_id']}.json"))
+            c.tick()
+            return bad
         with ThreadPoolExecutor(max_workers=a.workers) as pool:
-            for n, bad in zip(existing, pool.map(lambda n: a1_failed(store.read(f"a1/{n['notion_id']}.json")), existing)):
+            for n, bad in zip(existing, pool.map(check, existing)):
                 if bad:
                     failed.add(n["notion_id"])
         if failed:
@@ -410,12 +423,14 @@ def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
         return doc["cost"]
 
     done = 0
+    c = Counter("A1 formulations (DataForSEO Labs)", len(todo), **part("a1"))
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         futures = [pool.submit(one, n) for n in todo]
         for fut in as_completed(futures):
             try:
                 fut.result()
                 done += 1
+                c.tick(cost=round(api.spent, 2))
                 if done % 25 == 0 or done == len(todo):
                     log(f"  A1 {done}/{len(todo)} · {api.spent:.2f} $")
             except (BudgetExceeded, ApiFatal) as exc:
@@ -425,7 +440,8 @@ def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
 
 
 def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, get_endpoint: str,
-              live_endpoint: str, jobs: dict[str, dict], a, redo: set[str] = frozenset()) -> None:
+              live_endpoint: str, jobs: dict[str, dict], a, redo: set[str] = frozenset(),
+              phase: str = "", step: str = "a2") -> None:
     """
     jobs : {nom_fichier: tâche}. Chaque résultat est écrit dans <folder>/<nom>.json.
     File standard : les identifiants postés sont mémorisés dans <folder>/_tasks.json pour la reprise.
@@ -441,9 +457,12 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
             "cost": task.get("cost"), "data": task.get("data"), "result": task.get("result") or []})
 
     if a.live:
+        c = Counter(phase, len(todo), **part(step))
+
         def one(item):
             name, task = item
             save(name, api.live(live_endpoint, {**task, "tag": name}))
+            c.tick(cost=round(api.spent, 2))
         with ThreadPoolExecutor(max_workers=a.workers) as pool:
             list(pool.map(one, todo.items()))
         return
@@ -451,6 +470,7 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
     posted: dict[str, str] = {k: v for k, v in store.read(f"{folder}/_tasks.json", {}).items() if k not in redo}
     to_post = [(k, t) for k, t in todo.items() if k not in posted]
     for i in range(0, len(to_post), POST_CHUNK):
+        progress(f"{phase} : envoi des tâches", i, len(to_post), **part(step))
         chunk = to_post[i:i + POST_CHUNK]
         created = api.post(post_endpoint, [{**t, "tag": k} for k, t in chunk])
         for (k, _), task in zip(chunk, created):
@@ -464,6 +484,8 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
 
     deadline = time.time() + a.queue_timeout
     wait = 15
+    progress(f"{phase} : résultats reçus de la file DataForSEO", len(posted) - len(pending), len(posted),
+             force=True, **part(step))
     while pending and time.time() < deadline:
         time.sleep(wait)
         wait = min(60, wait + 15)
@@ -483,6 +505,8 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
                 save(name, task)
                 pending.pop(name)
         log(f"  {folder} : {len(posted) - len(pending)}/{len(posted)} prêtes")
+        progress(f"{phase} : résultats reçus de la file DataForSEO", len(posted) - len(pending), len(posted),
+                 force=True, cost=round(api.spent, 2), **part(step))
     if pending:
         raise RuntimeError(f"{folder} : {len(pending)} tâche(s) toujours en file après "
                            f"{a.queue_timeout} s ; relancez avec --run-id pour les récupérer (déjà payées)")
@@ -497,9 +521,14 @@ def step_a2(api, store, notions, a) -> None:
     jobs = {n["notion_id"]: {"keyword": n["seed"], "location_code": a.location,
                              "language_code": a.lang} for n in notions}
     existing = [k for k in jobs if store.exists(f"a2/{k}.json")]
+    c = Counter("A2 autocomplete : vérification des fichiers déjà collectés", len(existing), **part("a2"))
+
+    def check(k: str) -> bool:
+        bad = a2_failed(store.read(f"a2/{k}.json"))
+        c.tick()
+        return bad
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
-        redo = {k for k, bad in zip(existing, pool.map(lambda k: a2_failed(store.read(f"a2/{k}.json")), existing))
-                if bad}
+        redo = {k for k, bad in zip(existing, pool.map(check, existing)) if bad}
     if redo:
         log(f"A2 : {len(redo)} fichier(s) en refus de crédit : recollectés")
     todo = len(jobs) - len(existing) + len(redo)
@@ -507,7 +536,7 @@ def step_a2(api, store, notions, a) -> None:
     api.guard(todo * PRICE["autocomplete_task"])
     run_queue(api, store, "a2", "serp/google/autocomplete/task_post",
               "serp/google/autocomplete/task_get/advanced", "serp/google/autocomplete/live/advanced",
-              jobs, a, redo=redo)
+              jobs, a, redo=redo, phase="A2 autocomplete", step="a2")
 
 
 def batches(items: list[str], size: int) -> list[list[str]]:
@@ -528,12 +557,12 @@ def step_a4(api, store, universe: dict, a) -> None:
     api.guard(todo * PRICE["ads_task"])
     run_queue(api, store, "a4", "keywords_data/google_ads/search_volume/task_post",
               "keywords_data/google_ads/search_volume/task_get",
-              "keywords_data/google_ads/search_volume/live", jobs, a)
+              "keywords_data/google_ads/search_volume/live", jobs, a, phase="A4 Google Ads", step="a4")
 
 
 def ads_index(store: Store, location: int) -> dict[str, dict]:
     out = {}
-    for name in store.list("a4"):
+    for name in track(store.list("a4"), "Lecture des volumes Google Ads"):
         if not name.startswith(f"{location}_"):
             continue
         doc = store.read(f"a4/{name}")
@@ -561,6 +590,8 @@ def step_labs_batch(api, store, folder: str, endpoint: str, keywords: list[str],
     log(f"{label} : {len(keywords)} mots-clés, {len(todo)}/{len(jobs)} tâche(s) à faire (≈ {est:.2f} $)")
     api.guard(est)
 
+    c = Counter(label, len(todo), **part(folder))
+
     def one(item):
         name, batch = item
         task = api.live(endpoint, {"keywords": batch, "language_code": a.lang, **extra, "tag": name})
@@ -568,6 +599,7 @@ def step_labs_batch(api, store, folder: str, endpoint: str, keywords: list[str],
             "name": name, "collected_at": now_iso(), "task_id": task.get("id"),
             "status_code": task.get("status_code"), "status_message": task.get("status_message"),
             "cost": task.get("cost"), "keywords": batch, "result": task.get("result") or []})
+        c.tick(cost=round(api.spent, 2))
 
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         list(pool.map(one, todo.items()))
@@ -578,11 +610,15 @@ def step_labs_batch(api, store, folder: str, endpoint: str, keywords: list[str],
 # --------------------------------------------------------------------------- #
 def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float, str]]:
     # Fichier absent ou écrit avec un refus de crédit : la notion sera (re)collectée et payée.
+    c = Counter("Estimation : lecture des fichiers déjà collectés", len(notions))
+
     def todo(n: dict) -> tuple[bool, bool]:
         a1 = store.exists(f"a1/{n['notion_id']}.json")
         a2 = store.exists(f"a2/{n['notion_id']}.json")
-        return (not a1 or a1_failed(store.read(f"a1/{n['notion_id']}.json")),
-                not a2 or a2_failed(store.read(f"a2/{n['notion_id']}.json")))
+        out = (not a1 or a1_failed(store.read(f"a1/{n['notion_id']}.json")),
+               not a2 or a2_failed(store.read(f"a2/{n['notion_id']}.json")))
+        c.tick()
+        return out
     with ThreadPoolExecutor(max_workers=max(a.workers, 16)) as pool:
         flags = list(pool.map(todo, notions))
     n_a1 = sum(f[0] for f in flags)
@@ -612,9 +648,14 @@ def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float
 def keep_collected(store: Store, manifest: dict, notions: list[dict], a) -> list[dict]:
     """Réduit une collecte interrompue aux notions dont A1 a réellement abouti : le reste n'est
     jamais collecté. La liste initiale est conservée dans notions_initial.json."""
-    with ThreadPoolExecutor(max_workers=a.workers) as pool:
-        ok = list(pool.map(lambda n: store.exists(f"a1/{n['notion_id']}.json")
-                           and not a1_failed(store.read(f"a1/{n['notion_id']}.json")), notions))
+    c = Counter("Tri des notions déjà collectées", len(notions))
+
+    def good(n: dict) -> bool:
+        ok = store.exists(f"a1/{n['notion_id']}.json") and not a1_failed(store.read(f"a1/{n['notion_id']}.json"))
+        c.tick()
+        return ok
+    with ThreadPoolExecutor(max_workers=max(a.workers, 16)) as pool:
+        ok = list(pool.map(good, notions))
     kept = [n for n, good in zip(notions, ok) if good]
     log(f"Collecte limitée aux notions déjà collectées : {len(kept)} gardée(s) sur {len(notions)}, "
         f"{len(notions) - len(kept)} abandonnée(s) (aucun appel payant pour elles)")

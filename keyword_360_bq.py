@@ -46,6 +46,7 @@ from urllib.parse import urlparse
 
 from bq_utils import bq_ts, build_load_sql, check_columns, run_sql, to_float, to_int, to_ndjson
 from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, normalize
+from progress import progress, track
 
 DEFAULT_DATASET = "keyword_360"
 DEFAULT_LOCATION = "US"  # doit être celle du bucket pour que LOAD DATA puisse le lire
@@ -302,7 +303,7 @@ def main() -> None:
 
     uris: dict[str, list[str]] = {t: [] for t in TABLES}
     run_keys: list[str] = []
-    for loc in dict.fromkeys(locations):
+    for loc in track(dict.fromkeys(locations), "Préparation des fichiers pour BigQuery"):
         src = RunSource(loc, gcs)
         if src.run_key in run_keys:
             continue
@@ -326,6 +327,7 @@ def main() -> None:
         print(sql)
         return
 
+    progress("Chargement dans BigQuery (requête unique, quelques secondes à quelques minutes)", force=True)
     counts = run_sql(sql, a.project, a.location)
     print(f"\n✔ {len(run_keys)} exécution(s) chargée(s) dans {a.project}.{a.dataset}", file=sys.stderr)
     for table, n in counts:

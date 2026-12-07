@@ -48,6 +48,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from progress import progress
+
 API_BASE = "https://api.dataforseo.com/v3"
 
 # Stockage par défaut (surchargeable par options ou variables d'environnement).
@@ -169,7 +171,9 @@ def collect(api: DataForSEO, seed: str, loc: int, lang: str, depth: int, limit: 
         "autocomplete": ("serp/google/autocomplete/live/advanced",
                          {**base, "keyword": seed}),
     }
-    for name, (endpoint, task) in calls.items():
+    total = len(calls) + max(0, expand)
+    for i, (name, (endpoint, task)) in enumerate(calls.items()):
+        progress("Appels DataForSEO", i, total, cost=round(api.total_cost, 4))
         try:
             raw[name] = api.post(endpoint, task)
         except RuntimeError as exc:
@@ -182,7 +186,8 @@ def collect(api: DataForSEO, seed: str, loc: int, lang: str, depth: int, limit: 
         top = sorted((k for k in first.values() if k["norm"] != normalize(seed)),
                      key=lambda k: k["search_volume"] or 0, reverse=True)[:expand]
         print(f"→ Expansion sur {len(top)} mots-clés", file=sys.stderr)
-        for kw in top:
+        for i, kw in enumerate(top):
+            progress("Expansion sur les meilleurs mots-clés", len(calls) + i, len(calls) + len(top))
             try:
                 raw["expansion"][kw["keyword"]] = api.post(
                     "dataforseo_labs/google/keyword_suggestions/live",
