@@ -8,7 +8,7 @@ function repo() {
   return r;
 }
 
-async function gh(path, init = {}) {
+async function gh(path, init = {}, { raw = false } = {}) {
   const token = process.env.GITHUB_TOKEN;
   if (!token) throw new Error("GITHUB_TOKEN manquant");
   const res = await fetch(`${API()}/repos/${repo()}${path}`, {
@@ -31,7 +31,31 @@ async function gh(path, init = {}) {
     }[res.status];
     throw new Error(`GitHub ${res.status}${hint ? ` : ${hint}` : ""}${detail ? ` — ${detail.slice(0, 200)}` : ""}`);
   }
+  if (raw) return res.text();
   return res.status === 204 ? null : res.json();
+}
+
+// run_action.py termine son journal par « CONSOLE_RESULT {json} » : le résumé chiffré de l'exécution.
+const MARKER = "CONSOLE_RESULT ";
+export function extractResult(logText) {
+  const at = logText.lastIndexOf(MARKER);
+  if (at < 0) return null;
+  const end = logText.indexOf("\n", at);
+  try {
+    const result = JSON.parse(logText.slice(at + MARKER.length, end < 0 ? undefined : end).trim());
+    return result && result.v === 1 ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+async function jobResult(jobId) {
+  try {
+    // Redirection vers un stockage signé : fetch la suit et n'y transmet pas le jeton.
+    return extractResult(await gh(`/actions/jobs/${jobId}/logs`, {}, { raw: true }));
+  } catch {
+    return null; // journal expiré ou indisponible : la console affiche seulement les étapes
+  }
 }
 
 export async function dispatch(action, params, label) {
@@ -65,6 +89,7 @@ export async function runDetail(id) {
   if (!job) return { steps: [] };
   return {
     url: job.html_url,
+    result: job.status === "completed" ? await jobResult(job.id) : null,
     steps: (job.steps || []).map((s) => ({
       name: s.name, status: s.status, conclusion: s.conclusion,
       started_at: s.started_at, completed_at: s.completed_at,

@@ -2,7 +2,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { actions: {}, runs: [], open: new Set(), timer: null, lastRefresh: null };
+const state = { actions: {}, runs: [], open: new Set(), details: new Map(), timer: null, lastRefresh: null };
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -187,9 +187,73 @@ function describeTitle(title) {
   return { name: spec.label, label: [spec.group, rest.join(" · ")].filter(Boolean).join(", ") };
 }
 
+/* Résumé chiffré produit par run_action.py ------------------------------------------ */
+const SAFE_LINK = /^https:\/\/(console\.cloud\.google\.com|github\.com)\//;
+function extLink(href, text) {
+  return SAFE_LINK.test(href || "") ? el("a", { href, target: "_blank", rel: "noopener", text }) : el("span", { text });
+}
+
+function copyButton(text, label = "Copier") {
+  const b = el("button", { type: "button", class: "copy", text: label });
+  b.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      b.textContent = "Copié ✓";
+    } catch {
+      b.textContent = "Copie impossible";
+    }
+    setTimeout(() => { b.textContent = label; }, 1800);
+  });
+  return b;
+}
+
+function renderResult(r) {
+  const parts = [];
+  if (r.error) {
+    parts.push(el("div", { class: "result-error" }, el("strong", { text: "Arrêt : " }), r.error,
+      r.log_tail?.length ? el("pre", { class: "log-tail", text: r.log_tail.join("\n") }) : null));
+  }
+  if (r.figures?.length) {
+    parts.push(el("dl", { class: "figures" }, r.figures.map((f) =>
+      el("div", { class: "figure" }, el("dt", { text: f.label }), el("dd", { text: f.value })))));
+  }
+  for (const n of r.notes || []) parts.push(el("p", { class: "result-note", text: n }));
+  for (const t of r.tables || []) {
+    parts.push(el("div", { class: "table-wrap" }, el("table", { class: "result-table" },
+      el("caption", { text: t.title }),
+      el("thead", {}, el("tr", {}, t.columns.map((c, i) => el("th", { scope: "col", class: i && /^[\d\s\u202f,.]+( \$)?$/.test(t.rows[0]?.[i] || "") ? "num" : null, text: c })))),
+      el("tbody", {}, t.rows.map((row) => el("tr", {}, row.map((c, i) =>
+        el("td", { class: i && /^[\d\s\u202f,.]+( \$)?$/.test(c) ? "num" : null, text: c }))))))));
+  }
+  const where = [];
+  for (const g of r.gcs || []) {
+    where.push(el("div", { class: "where-item" },
+      el("h5", { text: "Bucket Cloud Storage" }),
+      el("p", {}, el("code", { text: g.uri }), " ", copyButton(g.uri)),
+      el("p", {}, extLink(g.url, "Ouvrir le dossier dans la console Google Cloud"))));
+  }
+  const bq = r.bigquery;
+  if (bq) {
+    where.push(el("div", { class: "where-item" },
+      el("h5", { text: "BigQuery" }),
+      el("p", {}, "Dataset ", el("code", { text: bq.dataset }), " · ", extLink(bq.url, "ouvrir")),
+      bq.tables?.length ? el("ul", { class: "bq-tables" }, bq.tables.map((t) =>
+        el("li", {}, extLink(t.url, t.table), el("span", { text: `${t.rows.toLocaleString("fr-FR")} lignes` }))))
+        : el("p", { class: "muted", text: "Aucune table chargée par cette exécution." }),
+      ...(bq.queries || []).map((q) => el("details", { class: "query" },
+        el("summary", { text: `Requête : ${q.title}` }),
+        el("pre", { text: q.sql }),
+        el("p", {}, copyButton(q.sql, "Copier la requête"), " puis collez-la dans l'éditeur BigQuery.")))));
+  }
+  if (where.length) parts.push(el("section", { class: "where" }, el("h4", { text: "Où vérifier" }), ...where));
+  return el("div", { class: "result" }, ...parts);
+}
+
 async function loadDetail(run, box) {
   try {
-    const detail = await api(`/api/run?id=${encodeURIComponent(run.id)}`);
+    const cached = state.details.get(run.id);
+    const detail = cached || await api(`/api/run?id=${encodeURIComponent(run.id)}`);
+    if (!cached && run.status === "completed") state.details.set(run.id, detail);
     const steps = detail.steps.map((s) => {
       const [cls, mark] = s.status !== "completed" ? (s.status === "in_progress" ? ["run", "●"] : ["wait", "○"])
         : s.conclusion === "success" ? ["done", "✓"] : s.conclusion === "skipped" ? ["wait", "–"] : ["fail", "✕"];
@@ -197,9 +261,16 @@ async function loadDetail(run, box) {
       return el("li", {}, el("span", { class: `dot ${cls}`, text: mark, "aria-hidden": "true" }),
         el("span", { text: s.name }), t ? el("time", { datetime: t, text: dateFmt.format(new Date(t)) }) : el("span"));
     });
-    box.replaceChildren(
-      steps.length ? el("ol", { class: "steps" }, steps) : el("p", { text: "Étapes pas encore disponibles." }),
-      el("a", { href: run.url, target: "_blank", rel: "noopener", text: "Ouvrir le journal et le résumé sur GitHub" }));
+    const stepList = steps.length ? el("ol", { class: "steps" }, steps) : el("p", { text: "Étapes pas encore disponibles." });
+    const link = el("a", { href: run.url, target: "_blank", rel: "noopener", text: "Ouvrir le journal complet sur GitHub" });
+    if (detail.result) {
+      box.replaceChildren(renderResult(detail.result),
+        el("details", { class: "steps-box" }, el("summary", { text: "Étapes GitHub Actions" }), stepList), link);
+    } else {
+      const pending = run.status !== "completed"
+        ? el("p", { class: "muted", text: "Le résumé chiffré s'affichera ici à la fin de l'exécution." }) : null;
+      box.replaceChildren(stepList, pending || "", link);
+    }
   } catch (err) {
     box.replaceChildren(el("p", { class: "form-error", text: err.message }));
   }

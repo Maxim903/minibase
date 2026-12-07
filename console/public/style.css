@@ -160,6 +160,38 @@ input::placeholder { color: #8a94a6; }
 .steps time { color: var(--ink-soft); }
 .entry-detail a { color: var(--greffe); font-weight: 600; text-underline-offset: 3px; }
 
+/* Résumé chiffré -------------------------------------------------------------------- */
+.result { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.muted { color: var(--ink-soft); font-size: var(--step--1); }
+.result-error { background: #f6e7ea; color: var(--grenat); padding: 0.75rem 1rem; border-radius: 4px; }
+.log-tail { margin: 0.5rem 0 0; white-space: pre-wrap; font-size: var(--step--1); color: var(--ink); }
+.figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; margin: 0; }
+.figure { background: var(--paper); border-radius: 4px; padding: 0.6rem 0.75rem; }
+.figure dt { font-size: var(--step--1); color: var(--ink-soft); }
+.figure dd { margin: 0.1rem 0 0; font-family: var(--serif); font-size: var(--step-1); font-weight: 600; overflow-wrap: anywhere; }
+.result-note { margin: 0; font-size: var(--step--1); color: var(--ink-soft); }
+.table-wrap { overflow-x: auto; }
+.result-table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.result-table caption { text-align: left; font-weight: 600; padding-bottom: 0.35rem; }
+.result-table th, .result-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); }
+.result-table th { color: var(--ink-soft); font-weight: 500; }
+.result-table .num { text-align: right; white-space: nowrap; }
+.where { border-top: 2px solid var(--greffe); padding-top: 0.75rem; display: grid; gap: 0.9rem; }
+.where h4 { font-family: var(--serif); font-size: var(--step-1); margin: 0; }
+.where h5 { margin: 0 0 0.3rem; font-size: var(--step-0); }
+.where p { margin: 0.2rem 0; font-size: var(--step--1); }
+.where code { overflow-wrap: anywhere; }
+.bq-tables { list-style: none; margin: 0.4rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.bq-tables li { background: var(--paper); border-radius: 3px; padding: 0.2rem 0.5rem; font-size: var(--step--1); display: flex; gap: 0.5rem; }
+.bq-tables span { color: var(--ink-soft); }
+.query { margin-top: 0.4rem; font-size: var(--step--1); }
+.query summary { cursor: pointer; font-weight: 500; }
+.query pre { background: var(--ink); color: var(--paper); padding: 0.75rem; border-radius: 4px; overflow-x: auto; margin: 0.4rem 0; }
+.copy { font-size: var(--step--1); background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; padding: 0.1rem 0.5rem; }
+.copy:hover { border-color: var(--greffe); }
+.steps-box summary { cursor: pointer; font-size: var(--step--1); color: var(--ink-soft); margin-bottom: 0.4rem; }
+.entry-detail a { overflow-wrap: anywhere; }
+
 /* Confirmation --------------------------------------------------------------------- */
 dialog {
   border: 0; border-radius: 6px; padding: 1.75rem; max-width: 32rem; width: calc(100% - 2rem);

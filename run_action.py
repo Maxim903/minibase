@@ -109,17 +109,22 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         from keyword_360 import normalize
         run_id, slug = new_run_id(), normalize(p["keyword"]).replace(" ", "-") or "seed"
         ctx.update(report=ROOT / "resultats" / slug / run_id / "report.md",
-                   gcs=f"gs://{BUCKET}/keyword_360/{slug}/{run_id}/")
+                   analysis=ROOT / "resultats" / slug / run_id / "analysis.json",
+                   gcs=f"gs://{BUCKET}/keyword_360/{slug}/{run_id}/", run_key=f"{slug}/{run_id}")
         cmds = [[PY, "keyword_360.py", "--depth", str(p["depth"]), "--limit", str(p["limit"]),
                  "--expand", str(p["expand"]), "--run-id", run_id, "--", p["keyword"]]]
         if p.get("load_bq"):
             cmds.append([PY, "keyword_360_bq.py", ctx["gcs"]])
         return cmds, ctx
     if action == "keyword_360_bq":
+        if p["target"] != "all":
+            ctx["run_key"] = "/".join(p["target"].rstrip("/").split("/")[-2:])
         return [[PY, "keyword_360_bq.py", *(["--all"] if p["target"] == "all" else [p["target"]])]], ctx
     if action == "famille_a_estimation":
-        return [[PY, "univers_mots_cles.py", "--dry-run", *selection_args(p), "--limit", str(p["limit"]),
-                 "--min-volume", str(p["min_volume"])]], ctx
+        run_id = "estimation-" + new_run_id()
+        ctx.update(estimate=ROOT / "resultats" / "univers_mots_cles" / run_id / "estimate.json")
+        return [[PY, "univers_mots_cles.py", "--dry-run", "--run-id", run_id, *selection_args(p),
+                 "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"])]], ctx
     if action == "famille_a_collecte":
         run_id = p.get("run_id") or new_run_id()
         ctx.update(manifest=ROOT / "resultats" / "univers_mots_cles" / run_id / "manifest.json",
@@ -132,6 +137,8 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
             cmds.append([PY, "univers_mots_cles_bq.py", run_id])
         return cmds, ctx
     if action == "famille_a_bq":
+        if p["target"] != "all":
+            ctx["run_id"] = p["target"]
         return [[PY, "univers_mots_cles_bq.py", *(["--all"] if p["target"] == "all" else [p["target"]])]], ctx
     raise InvalidParams(f"action sans plan : {action}")
 
@@ -171,6 +178,178 @@ def summary(action: str, params: dict, steps: list[tuple[list[str], int, list[st
     return "\n".join(lines)
 
 
+# --------------------------------------------------------------------------- #
+# Résultat structuré pour la console : une ligne « CONSOLE_RESULT {json} » en fin de journal,
+# lue par console/lib/github.js. Gardé court (quelques Ko).
+# --------------------------------------------------------------------------- #
+PROJECT = os.getenv("GOOGLE_CLOUD_PROJECT", "test-barometre-juridique")
+RESULT_MARKER = "CONSOLE_RESULT "
+ROWS_RE = re.compile(r"^\s*([a-z_]+)\s+(\d+) lignes$")
+
+
+def gcs_link(uri: str) -> dict:
+    path = uri.removeprefix("gs://").rstrip("/")
+    return {"uri": uri, "url": f"https://console.cloud.google.com/storage/browser/{path}?project={PROJECT}"}
+
+
+def bq_link(dataset: str, table: str | None = None) -> str:
+    ws = (f"!1m5!1m4!4m3!1s{PROJECT}!2s{dataset}!3s{table}" if table
+          else f"!1m4!1m3!3m2!1s{PROJECT}!2s{dataset}")
+    return f"https://console.cloud.google.com/bigquery?project={PROJECT}&ws={ws}"
+
+
+def loaded_tables(tail: list[str]) -> list[dict]:
+    return [{"table": m[1], "rows": int(m[2])} for m in map(ROWS_RE.match, tail) if m]
+
+
+def fmt_int(n) -> str:
+    return f"{int(n or 0):,}".replace(",", "\u202f")
+
+
+def money(x, digits: int = 2) -> str:
+    return f"{x or 0:.{digits}f}".replace(".", ",") + " $"
+
+
+def intent_fr(intent: str | None) -> str:
+    from keyword_360_bq import INTENT_FR
+    base = (intent or "").replace(" (règle)", "")
+    return INTENT_FR.get(base, base)
+
+
+def bq_block(dataset: str, tail: list[str], queries: list[tuple[str, str]]) -> dict:
+    tables = loaded_tables(tail)
+    for t in tables:
+        t["url"] = bq_link(dataset, t["table"])
+    return {"dataset": f"{PROJECT}.{dataset}", "url": bq_link(dataset), "tables": tables,
+            "queries": [{"title": t, "sql": q} for t, q in queries]}
+
+
+def kw360_queries(run_key: str | None) -> list[tuple[str, str]]:
+    ds = f"`{PROJECT}.keyword_360"
+    if not run_key:
+        return [("Analyses chargées",
+                 f"SELECT run_key, seed, total_keywords, total_search_volume, api_cost_usd\n"
+                 f"FROM {ds}.runs`\nORDER BY collected_at DESC")]
+    k = run_key.replace("'", "")
+    return [
+        ("Mots-clés les plus recherchés",
+         f"SELECT keyword, search_volume, intent, facet\nFROM {ds}.keywords`\n"
+         f"WHERE run_key = '{k}'\nORDER BY search_volume DESC\nLIMIT 50"),
+        ("Facettes", f"SELECT facet_rank, facet, keyword_count, total_search_volume, top_keyword\n"
+                     f"FROM {ds}.facets`\nWHERE run_key = '{k}'\nORDER BY facet_rank"),
+        ("Résultats Google", f"SELECT item_type, rank_group, domain, title\nFROM {ds}.serp_results`\n"
+                             f"WHERE run_key = '{k}'\nORDER BY rank_absolute"),
+    ]
+
+
+def famille_a_queries(run_id: str | None) -> list[tuple[str, str]]:
+    ds = f"`{PROJECT}.univers_mots_cles"
+    if not run_id:
+        return [("Collectes chargées",
+                 f"SELECT run_id, notions_count, keywords_count, keywords_in_scope, cost_total\n"
+                 f"FROM {ds}.runs`\nORDER BY collected_at DESC")]
+    r = run_id.replace("'", "")
+    return [
+        ("Notions par demande", f"SELECT libelle_notion, keywords_strong, search_volume_strong\n"
+                                f"FROM {ds}.notions`\nWHERE run_id = '{r}'\n"
+                                f"ORDER BY search_volume_strong DESC\nLIMIT 50"),
+        ("Mots-clés les plus recherchés", f"SELECT keyword, search_volume, intent, notion_ids\n"
+                                          f"FROM {ds}.keywords`\nWHERE run_id = '{r}'\n"
+                                          f"ORDER BY search_volume DESC\nLIMIT 50"),
+    ]
+
+
+def read_json(path) -> dict | None:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def build_result(action: str, params: dict, steps: list, ctx: dict, error: str | None = None) -> dict:
+    ok = not error and bool(steps) and all(code == 0 for _, code, _ in steps)
+    res: dict = {"v": 1, "action": action, "ok": ok, "figures": [], "tables": [], "gcs": [], "bigquery": None}
+    fig = lambda label, value: res["figures"].append({"label": label, "value": value})  # noqa: E731
+    tails = {cmd[1]: tail for cmd, _, tail in steps}
+
+    if error:
+        res["error"] = error
+    elif not ok:
+        cmd, code, tail = next(s for s in steps if s[1] != 0)
+        res["error"] = f"{cmd[1]} s'est arrêté (code {code})"
+        res["log_tail"] = [l for l in tail if l.strip()][-8:]
+
+    if action == "keyword_360":
+        a = read_json(ctx.get("analysis", ""))
+        if a:
+            kws = a.get("keywords", [])
+            vol = sum(k.get("search_volume") or 0 for k in kws)
+            fig("Mots-clés uniques", fmt_int(a.get("total_keywords")))
+            fig("Recherches/mois (cumul)", fmt_int(vol))
+            fig("Facettes", fmt_int(len(a.get("facets", {}))))
+            fig("Coût DataForSEO", money(a.get("api_cost_usd"), 4))
+            top = sorted(kws, key=lambda k: -(k.get("search_volume") or 0))[:10]
+            res["tables"].append({"title": "10 mots-clés les plus recherchés",
+                                  "columns": ["Mot-clé", "Volume", "Intention"],
+                                  "rows": [[k["keyword"], fmt_int(k.get("search_volume")),
+                                            intent_fr(k.get("main_intent"))] for k in top]})
+        if ctx.get("gcs") and a:
+            res["gcs"].append(gcs_link(ctx["gcs"]))
+        if "keyword_360_bq.py" in tails:
+            res["bigquery"] = bq_block("keyword_360", tails["keyword_360_bq.py"], kw360_queries(ctx.get("run_key")))
+    elif action == "keyword_360_bq":
+        res["bigquery"] = bq_block("keyword_360", tails.get("keyword_360_bq.py", []), kw360_queries(ctx.get("run_key")))
+        if ctx.get("run_key"):
+            res["gcs"].append(gcs_link(params["target"]))
+    elif action == "famille_a_estimation":
+        e = read_json(ctx.get("estimate", ""))
+        if e:
+            fig("Notions sélectionnées", fmt_int(e["notions"]))
+            fig("Coût maximal estimé", money(e["total"]))
+            res["tables"].append({"title": "Estimation par étape (plafonds)",
+                                  "columns": ["Étape", "Volume", "Coût max", "Hypothèse"],
+                                  "rows": [[r["step"], fmt_int(r["volume"]), money(r["cost"]), r["note"]]
+                                           for r in e["rows"]]})
+            if e.get("sample"):
+                more = e["notions"] - len(e["sample"])
+                res["notes"] = ["Notions retenues : " + ", ".join(e["sample"])
+                                + (f" et {more} autre(s)." if more > 0 else ".")]
+    elif action in ("famille_a_collecte", "famille_a_bq"):
+        run_id = ctx.get("run_id")
+        local = ROOT / "resultats" / "univers_mots_cles" / (run_id or "")
+        m = read_json(local / "manifest.json") if run_id else None
+        if m:
+            u = read_json(local / "universe.json") or {}
+            notions = read_json(local / "notions.json") or []
+            fig("Collecte", m["run_id"])
+            fig("Notions", fmt_int(len(notions)))
+            if u.get("keywords"):
+                fig("Mots-clés uniques", fmt_int(len(u["keywords"])))
+            scope = m.get("steps", {}).get("a3", {}).get("keywords")
+            if scope is not None:
+                fig("Retenus (volume)", fmt_int(scope))
+            fig("Coût total", money(m.get("total_cost")))
+            res["tables"].append({"title": "Coût par étape", "columns": ["Étape", "Coût"],
+                                  "rows": [[k.upper(), money(v.get("cost"), 4)]
+                                           for k, v in sorted(m.get("steps", {}).items())]})
+        if run_id and action == "famille_a_collecte":
+            res["gcs"].append(gcs_link(ctx["gcs"]))
+        elif run_id:
+            res["gcs"].append(gcs_link(f"gs://{BUCKET}/univers_mots_cles/{run_id}/"))
+        if "univers_mots_cles_bq.py" in tails:
+            res["bigquery"] = bq_block("univers_mots_cles", tails["univers_mots_cles_bq.py"],
+                                       famille_a_queries(run_id))
+    return res
+
+
+def emit_result(result: dict) -> None:
+    line = json.dumps(result, ensure_ascii=True, separators=(",", ":"))
+    print("\n" + RESULT_MARKER + line, flush=True)
+    out = ROOT / "resultats"
+    out.mkdir(exist_ok=True)
+    (out / "console_result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print("usage : run_action.py <action> '<paramètres JSON>'", file=sys.stderr)
@@ -186,6 +365,7 @@ def main() -> int:
         text = summary(action, params, steps, ctx, error=str(exc))
         print(text, file=sys.stderr)
         write_summary(text)
+        emit_result(build_result(action, params, steps, ctx, error=str(exc)))
         return 2
 
     if os.getenv("RUNNER_PRINT_ONLY"):
@@ -199,6 +379,7 @@ def main() -> int:
         if code != 0:
             break
     write_summary(summary(action, params, steps, ctx))
+    emit_result(build_result(action, params, steps, ctx))
     return 0 if all(code == 0 for _, code, _ in steps) else 1
 
 
