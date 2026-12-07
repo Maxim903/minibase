@@ -1,0 +1,185 @@
+/* Console des collectes — papier ministre, encre, vert greffe. */
+:root {
+  --paper: #e9edf1;
+  --sheet: #ffffff;
+  --ink: #1b2740;
+  --ink-soft: #4a5672;
+  --rule: #c9d1dc;
+  --greffe: #1e5b4b;
+  --greffe-dark: #154337;
+  --amber: #9a6a12;
+  --grenat: #8e1b2e;
+  --focus: #2f6fd6;
+
+  --serif: "Literata", Georgia, serif;
+  --sans: "Public Sans", system-ui, sans-serif;
+
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --step-2: 1.5rem;
+  --step-3: 2rem;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); color: var(--ink); }
+
+body {
+  margin: 0;
+  font: 400 var(--step-0)/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0; }
+
+code { font-size: 0.92em; background: var(--paper); padding: 0.05em 0.3em; border-radius: 3px; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+[hidden] { display: none !important; }
+
+/* En-tête ------------------------------------------------------------------ */
+.masthead { background: var(--ink); color: var(--paper); }
+.masthead-inner {
+  max-width: 1240px; margin: 0 auto; padding: 1.25rem 1.5rem;
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 1.5rem;
+}
+.masthead h1 { font-size: var(--step-3); font-style: italic; font-weight: 700; letter-spacing: -0.01em; }
+.masthead-sub { margin: 0.15rem 0 0; grid-column: 1; color: #b9c3d3; font-size: var(--step--1); }
+.masthead .link-button { grid-column: 2; grid-row: 1; color: var(--paper); }
+
+main { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.loading { color: var(--ink-soft); }
+
+/* Boutons et champs ---------------------------------------------------------- */
+button { font: inherit; cursor: pointer; }
+.primary {
+  background: var(--greffe); color: #fff; border: 0; border-radius: 4px;
+  padding: 0.6rem 1.1rem; font-weight: 600;
+}
+.primary:hover { background: var(--greffe-dark); }
+.primary:disabled { background: var(--ink-soft); cursor: progress; }
+.secondary {
+  background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 0.6rem 1.1rem;
+}
+.link-button {
+  background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px;
+}
+
+label { display: block; font-weight: 500; margin-bottom: 0.3rem; }
+input[type="text"], input[type="number"], input[type="password"] {
+  width: 100%; font: inherit; color: var(--ink); background: #fff;
+  border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.5rem 0.6rem;
+}
+input::placeholder { color: #8a94a6; }
+.check { display: flex; gap: 0.55rem; align-items: center; font-weight: 500; }
+.check input { width: 1.1rem; height: 1.1rem; accent-color: var(--greffe); }
+
+.form-error { color: var(--grenat); font-weight: 500; margin: 0.5rem 0 0; }
+.form-ok { color: var(--greffe); font-weight: 500; margin: 0.5rem 0 0; }
+
+/* Connexion ------------------------------------------------------------------ */
+.login {
+  max-width: 26rem; background: var(--sheet); padding: 2rem; border-radius: 6px;
+  border-top: 6px solid var(--greffe);
+}
+.login h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
+.login p { color: var(--ink-soft); margin: 0 0 1.25rem; }
+.login form { display: grid; gap: 0.75rem; }
+.login .primary { justify-self: start; margin-top: 0.25rem; }
+
+/* Espace de travail ------------------------------------------------------------ */
+.workspace { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem; align-items: start; }
+.workspace h2 { font-size: var(--step-2); }
+.section-note { color: var(--ink-soft); margin: 0.35rem 0 1.25rem; max-width: 60ch; }
+
+.group + .group { margin-top: 1.75rem; }
+.group h3 { font-size: var(--step-1); font-style: italic; font-weight: 500; margin-bottom: 0.6rem; }
+
+.action { background: var(--sheet); border-radius: 6px; border-left: 4px solid transparent; }
+.action + .action { margin-top: 0.5rem; }
+.action[open] { border-left-color: var(--greffe); }
+.action summary {
+  list-style: none; cursor: pointer; padding: 0.85rem 1rem;
+  display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem;
+}
+.action summary::-webkit-details-marker { display: none; }
+.action-name { font-weight: 600; }
+.action-cost { color: var(--ink-soft); font-size: var(--step--1); text-align: right; }
+.action-desc { grid-column: 1 / -1; color: var(--ink-soft); font-size: var(--step--1); max-width: 62ch; }
+.action form { padding: 0.25rem 1rem 1.1rem; display: grid; gap: 0.9rem; }
+.action form .primary { justify-self: start; }
+
+/* Registre ---------------------------------------------------------------------- */
+.ledger { background: var(--sheet); border-radius: 6px; padding: 1.5rem 1.5rem 1rem; }
+.ledger-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.ledger-refresh { margin: 0; color: var(--ink-soft); font-size: var(--step--1); }
+.banner { background: #f6e7ea; color: var(--grenat); padding: 0.75rem 1rem; border-radius: 4px; font-weight: 500; }
+.empty { color: var(--ink-soft); max-width: 55ch; }
+
+.ledger-list { list-style: none; margin: 1rem 0 0; padding: 0; }
+.entry { border-top: 1px solid var(--rule); }
+.entry-row {
+  width: 100%; text-align: left; background: none; border: 0; color: inherit;
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 0.25rem 1rem;
+  align-items: center; padding: 0.9rem 0.25rem;
+}
+.entry-row:hover .entry-title { text-decoration: underline; text-underline-offset: 3px; }
+.entry-title { font-weight: 600; }
+.entry-label { color: var(--ink-soft); overflow-wrap: anywhere; }
+.entry-when { color: var(--ink-soft); font-size: var(--step--1); text-align: right; white-space: nowrap; }
+
+/* Le tampon : la seule pièce expressive de l'interface. */
+.stamp {
+  justify-self: start;
+  font-family: var(--serif); font-style: italic; font-weight: 700; font-size: var(--step--1);
+  padding: 0.1rem 0.5rem; border: 2px solid currentColor; border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #fff, inset 0 0 0 2px currentColor;
+  transform: rotate(-3deg); white-space: nowrap;
+}
+.stamp.queued { color: var(--ink-soft); }
+.stamp.running { color: var(--amber); }
+.stamp.success { color: var(--greffe); }
+.stamp.failure { color: var(--grenat); }
+.stamp.cancelled { color: #6b7280; }
+@media (prefers-reduced-motion: no-preference) {
+  .stamp.running { animation: ink 1.6s ease-in-out infinite; }
+  @keyframes ink { 50% { opacity: 0.45; } }
+}
+
+.entry-detail { padding: 0 0.25rem 1rem 8.75rem; }
+.steps { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.2rem; }
+.steps li { display: grid; grid-template-columns: 1.25rem 1fr auto; gap: 0.5rem; font-size: var(--step--1); }
+.steps .dot { font-weight: 700; }
+.steps .done { color: var(--greffe); }
+.steps .fail { color: var(--grenat); }
+.steps .run { color: var(--amber); }
+.steps .wait { color: #8a94a6; }
+.steps time { color: var(--ink-soft); }
+.entry-detail a { color: var(--greffe); font-weight: 600; text-underline-offset: 3px; }
+
+/* Confirmation --------------------------------------------------------------------- */
+dialog {
+  border: 0; border-radius: 6px; padding: 1.75rem; max-width: 32rem; width: calc(100% - 2rem);
+  color: var(--ink); border-top: 6px solid var(--amber);
+}
+dialog::backdrop { background: rgb(27 39 64 / 0.55); }
+dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
+.confirm-cost { color: var(--amber); font-weight: 600; margin: 0 0 1rem; }
+.confirm-params { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0 0 1.5rem; font-size: var(--step--1); }
+.confirm-params dt { color: var(--ink-soft); }
+.confirm-params dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.confirm-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+
+/* Petits écrans ---------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: 1fr; }
+  .entry-row { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .entry-when { grid-column: 2; text-align: left; }
+  .entry-detail { padding-left: 0.25rem; }
+  .action summary { grid-template-columns: 1fr; }
+  .action-cost { text-align: left; }
+  .masthead h1 { font-size: var(--step-2); }
+}

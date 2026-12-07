@@ -179,3 +179,10 @@ précédentes, recharger une collecte ne crée pas de doublons.
 
 Les liens venant de *Keyword Ideas* sont souvent larges (« arrêt maladie » pour « faute inexcusable ») :
 filtrer sur `contains_seed` pour mesurer la demande propre à une notion.
+
+# Console web (`console/`)
+
+Interface hébergée sur Vercel pour lancer les actions ci-dessus (analyse d'un mot-clé, estimation et
+collecte de la famille A, rechargements BigQuery) et suivre leur exécution en direct. Les scripts
+tournent sur GitHub Actions (`.github/workflows/console.yml`, via `run_action.py`).
+Mise en service et sécurité : voir [`console/README.md`](console/README.md).

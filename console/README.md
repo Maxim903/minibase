@@ -1,0 +1,85 @@
+# Console des collectes (Vercel + GitHub Actions)
+
+Interface web, protégée par mot de passe, pour lancer les scripts du dépôt et suivre leur exécution.
+
+```
+Navigateur ──► Vercel (console/)  ──API GitHub──►  GitHub Actions (.github/workflows/console.yml)
+                 mot de passe,                        run_action.py → keyword_360.py, univers_mots_cles.py…
+                 formulaires, registre                → GCS (bucket minibase) → BigQuery
+```
+
+Vercel ne peut pas exécuter les collectes lui-même : ses fonctions s'arrêtent au bout de quelques
+minutes, alors qu'une collecte de la famille A peut durer plus d'une heure. La console déclenche donc
+le workflow `console` de GitHub Actions (jusqu'à 6 h par exécution) et affiche son avancement.
+
+## Actions disponibles
+
+Définies dans `console/actions.json` (source unique : formulaires, validation côté console et côté
+`run_action.py`). Ajouter une action = l'ajouter dans ce fichier et dans `plan()` de `run_action.py`.
+
+| Action | Scripts lancés |
+|---|---|
+| Mot-clé 360° : analyser un mot-clé | `keyword_360.py`, puis `keyword_360_bq.py` |
+| Mot-clé 360° : recharger dans BigQuery | `keyword_360_bq.py` |
+| Famille A : estimer le coût | `univers_mots_cles.py --dry-run` |
+| Famille A : lancer / reprendre la collecte | `univers_mots_cles.py`, puis `univers_mots_cles_bq.py` |
+| Famille A : recharger dans BigQuery | `univers_mots_cles_bq.py` |
+
+Le résumé de chaque exécution (paramètres, coût, rapport) est sur la page GitHub de l'exécution, et
+les fichiers produits y sont téléchargeables 30 jours.
+
+## Mise en service
+
+### 1. GitHub
+
+1. Le fichier `.github/workflows/console.yml` doit être présent **sur la branche par défaut** du dépôt :
+   GitHub refuse de lancer un workflow qui n'y figure pas.
+2. Secrets du dépôt (*Settings › Secrets and variables › Actions*) :
+   - `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`
+   - `GCP_SA_KEY` : clé JSON d'un compte de service Google Cloud du projet `test-barometre-juridique`,
+     avec les rôles *Storage Object User* sur le bucket `minibase`, *BigQuery Data Editor* et
+     *BigQuery Job User* sur le projet.
+3. Jeton pour la console : *Settings › Developer settings › Fine-grained tokens*, limité au dépôt
+   `minibase`, permission **Actions : Read and write** (Metadata : read est ajouté d'office).
+
+### 2. Vercel
+
+1. *Add New › Project*, importer le dépôt, **Root Directory : `console`**, Framework : *Other*.
+2. Variables d'environnement :
+
+| Variable | Valeur |
+|---|---|
+| `ADMIN_PASSWORD` | mot de passe de la console |
+| `SESSION_SECRET` | 32 caractères aléatoires ou plus (`openssl rand -hex 32`) |
+| `GITHUB_TOKEN` | le jeton fine-grained ci-dessus |
+| `GITHUB_REPO` | `Maxim903/minibase` |
+| `GITHUB_REF` | branche dont le code est exécuté (ex. `claude/optimistic-einstein-jdh4ru`) |
+| `GITHUB_WORKFLOW` | facultatif, `console.yml` par défaut |
+
+3. Déployer. Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
+
+## Sécurité
+
+- Session par cookie signé (HMAC), `HttpOnly`, `Secure`, `SameSite=Strict`, valable 12 h.
+- Les requêtes qui lancent une action doivent être en JSON : un formulaire d'un autre site ne peut pas en déclencher.
+- Les paramètres sont validés deux fois (console, puis `run_action.py`) avec les règles de `actions.json`,
+  et les scripts sont lancés sans shell : aucun paramètre ne peut injecter de commande.
+- Les identifiants DataForSEO et Google Cloud restent dans les secrets GitHub ; Vercel ne connaît que le jeton GitHub.
+
+## Développement local
+
+```bash
+cd console
+```
+
+```bash
+ADMIN_PASSWORD=test SESSION_SECRET=$(openssl rand -hex 32) GITHUB_TOKEN=… GITHUB_REPO=Maxim903/minibase GITHUB_REF=claude/optimistic-einstein-jdh4ru node dev-server.mjs
+```
+
+Puis ouvrir http://localhost:3000. `GITHUB_API` permet de viser une API GitHub simulée pour les tests.
+
+Pour vérifier une action sans rien exécuter (depuis la racine du dépôt) :
+
+```bash
+RUNNER_PRINT_ONLY=1 python3 run_action.py famille_a_collecte '{"max_notions": 300}'
+```

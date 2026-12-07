@@ -480,11 +480,14 @@ def main() -> None:
                    help="dossier racine dans le bucket (défaut : keyword_360)")
     p.add_argument("--gcp-project", default=os.getenv("GOOGLE_CLOUD_PROJECT", DEFAULT_GCP_PROJECT),
                    help=f"projet Google Cloud (défaut : {DEFAULT_GCP_PROJECT})")
+    p.add_argument("--run-id", help="horodatage imposé (AAAAMMJJ-HHMMSS) ; défaut : maintenant, en UTC")
     a = p.parse_args()
 
     seed = a.keyword.strip()
     slug = normalize(seed).replace(" ", "-") or "seed"
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    run_id = a.run_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
+        sys.exit("--run-id : lettres, chiffres, - et _ uniquement")
     out_dir = Path(a.out) / slug / run_id
     cost = 0.0
 

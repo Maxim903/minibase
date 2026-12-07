@@ -1,0 +1,79 @@
+# Exécute une action lancée depuis la console (console/, hébergée sur Vercel).
+# Les paramètres sont validés par run_action.py à partir de console/actions.json.
+#
+# Secrets du dépôt (Settings > Secrets and variables > Actions) :
+#   DATAFORSEO_LOGIN, DATAFORSEO_PASSWORD  identifiants API DataForSEO
+#   GCP_SA_KEY                             clé JSON d'un compte de service Google Cloud
+#                                          (Storage Object User sur le bucket minibase,
+#                                           BigQuery Data Editor + BigQuery Job User sur le projet)
+name: console
+
+run-name: "${{ inputs.action }} · ${{ inputs.label }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action (voir console/actions.json)"
+        required: true
+        type: string
+      params:
+        description: "Paramètres JSON"
+        required: false
+        default: "{}"
+        type: string
+      label:
+        description: "Libellé affiché dans la liste des exécutions"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+# Une seule exécution à la fois par action ; les suivantes attendent leur tour.
+concurrency:
+  group: console-${{ inputs.action }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GOOGLE_CLOUD_PROJECT: test-barometre-juridique
+      GCS_BUCKET: minibase
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dépendances
+        run: pip install -r requirements.txt
+
+      - name: Authentification Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Exécution
+        env:
+          ACTION: ${{ inputs.action }}
+          PARAMS: ${{ inputs.params }}
+          DATAFORSEO_LOGIN: ${{ secrets.DATAFORSEO_LOGIN }}
+          DATAFORSEO_PASSWORD: ${{ secrets.DATAFORSEO_PASSWORD }}
+        # Les entrées passent par des variables d'environnement, jamais interpolées dans le script.
+        run: python3 run_action.py "$ACTION" "$PARAMS"
+
+      - name: Fichiers produits
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-${{ github.run_id }}
+          path: resultats/
+          if-no-files-found: ignore
+          retention-days: 30
