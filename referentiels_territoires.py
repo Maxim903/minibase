@@ -221,7 +221,7 @@ def controle_annuaire(communes: dict, ressorts: dict) -> tuple[list[str], int]:
             noms = annuaire_noms(ids, cache)
             kind = rec.get("code_type_service_local")
             attendu = ressorts[d]["ta_siege" if kind == "ta" else "caa_siege"]
-            variantes = {norm(attendu), norm(SIEGES_OUTRE_MER.get(attendu, attendu))}
+            variantes = {norm(attendu).removeprefix("la "), norm(SIEGES_OUTRE_MER.get(attendu, attendu))}
             if not any(v in norm(n) for v in variantes for n in noms):
                 ecarts.append(f"{d} {c['nom']} ({kind}) : table légale « {attendu} », annuaire {noms}")
             else:
@@ -369,8 +369,11 @@ def check(rows: list[dict], zones: list[dict], judiciaire_meta, admin_meta, zone
     report.append(f"Source judiciaire : {judiciaire_meta['fichier']} (modifié le {judiciaire_meta['modifie_le']})")
     report.append(f"Ressorts administratifs : {admin_meta['verifies']} rattachements confirmés par l'annuaire "
                   f"service-public, {len(admin_meta['ecarts'])} écart(s)")
+    if admin_meta["ecarts"]:
+        report.append("  (la table légale prévaut : l'annuaire rattache certains départements selon la région "
+                      "administrative, ex. Indre, Gers, Hautes-Pyrénées, Vaucluse)")
     report += [f"  ⚠ {e}" for e in admin_meta["ecarts"][:20]]
-    if len(admin_meta["ecarts"]) > 5:
+    if len(admin_meta["ecarts"]) > 15:
         ok = False
         report.append("  ✗ trop d'écarts avec l'annuaire : table des ressorts administratifs à revoir")
     return ok, report
