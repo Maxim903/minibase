@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
   <script src="/data.js" defer></script>
+  <script src="/notions.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -37,6 +38,7 @@
     <nav class="tabs" id="tabs" hidden aria-label="Vues">
       <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
       <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
+      <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
       <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
     </nav>
 
@@ -76,6 +78,54 @@
       <div id="data-content"></div>
     </section>
 
+    <section class="notions" id="notions" hidden aria-labelledby="notions-title">
+      <div class="dashboard-head">
+        <h2 id="notions-title">Notions à collecter</h2>
+        <p class="ledger-refresh"><span id="notions-status" aria-live="polite"></span> ·
+          <button type="button" class="link-button" id="notions-refresh">Actualiser</button></p>
+      </div>
+      <p class="section-note">Le référentiel que vous saisissez ici est la table BigQuery <code id="notions-table">referentiel.notions</code>.
+        La collecte famille A part de cette table : seules les notions <strong>actives</strong> sont collectées.</p>
+      <dl class="kpis" id="notions-kpis"></dl>
+      <div class="panels">
+        <section class="panel">
+          <h3>Ajouter une notion</h3>
+          <form class="notion-form" id="notion-add" novalidate>
+            <div><label for="na-libelle">Libellé de la notion</label>
+              <input type="text" id="na-libelle" name="libelle" maxlength="150" required placeholder="ex. : Rupture conventionnelle"></div>
+            <div><label for="na-requete">Requête envoyée à DataForSEO <span class="optional">(facultatif)</span></label>
+              <input type="text" id="na-requete" name="requete" maxlength="80" placeholder="ex. : rupture conventionnelle (vide = le libellé)">
+              <p class="hint" id="na-seed" aria-live="polite"></p></div>
+            <div><label for="na-categorie">Catégorie <span class="optional">(facultatif)</span></label>
+              <input type="text" id="na-categorie" name="categorie" maxlength="60" list="notion-categories" placeholder="ex. : Droit du travail"></div>
+            <div><label for="na-description">Description <span class="optional">(facultatif)</span></label>
+              <textarea id="na-description" name="description" maxlength="1000" rows="2"></textarea></div>
+            <label class="check"><input type="checkbox" name="actif" checked> Active : incluse dans la prochaine collecte</label>
+            <button type="submit" class="primary">Ajouter</button>
+            <p role="status" hidden></p>
+          </form>
+        </section>
+        <section class="panel">
+          <h3>Ajouter en lot</h3>
+          <form class="notion-form" id="notion-bulk" novalidate>
+            <div><label for="nb-lignes">Une notion par ligne : <em>libellé</em>, ou <em>libellé ; requête</em></label>
+              <textarea id="nb-lignes" name="lignes" rows="7" placeholder="ex. :&#10;Licenciement pour faute grave ; licenciement faute grave&#10;Période d'essai"></textarea>
+              <p class="hint" id="nb-count" aria-live="polite">300 lignes au plus par envoi. Les notions déjà présentes sont ignorées.</p></div>
+            <div><label for="nb-categorie">Catégorie pour toutes ces notions <span class="optional">(facultatif)</span></label>
+              <input type="text" id="nb-categorie" name="categorie" maxlength="60" list="notion-categories"></div>
+            <label class="check"><input type="checkbox" name="actif" checked> Actives</label>
+            <button type="submit" class="primary">Ajouter les notions</button>
+            <p role="status" hidden></p>
+          </form>
+        </section>
+        <section class="panel wide">
+          <h3>Contenu de la table</h3>
+          <div id="notions-list"></div>
+        </section>
+      </div>
+      <datalist id="notion-categories"></datalist>
+    </section>
+
     <div class="workspace" id="workspace" hidden>
       <section class="launch" aria-labelledby="launch-title">
         <h2 id="launch-title">Lancer</h2>
@@ -107,6 +157,28 @@
       <div class="confirm-actions">
         <button value="cancel" class="secondary">Annuler</button>
         <button value="ok" class="primary" id="confirm-ok">Lancer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="notion-edit" aria-labelledby="notion-edit-title">
+    <form class="notion-form" id="notion-edit-form" novalidate>
+      <h2 id="notion-edit-title">Modifier la notion</h2>
+      <p class="hint">Identifiant : <code id="ne-id"></code> (il ne change pas, pour garder le lien avec les collectes passées)</p>
+      <div><label for="ne-libelle">Libellé de la notion</label>
+        <input type="text" id="ne-libelle" name="libelle" maxlength="150" required></div>
+      <div><label for="ne-requete">Requête envoyée à DataForSEO <span class="optional">(facultatif)</span></label>
+        <input type="text" id="ne-requete" name="requete" maxlength="80" placeholder="vide = le libellé">
+        <p class="hint" id="ne-seed" aria-live="polite"></p></div>
+      <div><label for="ne-categorie">Catégorie</label>
+        <input type="text" id="ne-categorie" name="categorie" maxlength="60" list="notion-categories"></div>
+      <div><label for="ne-description">Description</label>
+        <textarea id="ne-description" name="description" maxlength="1000" rows="3"></textarea></div>
+      <label class="check"><input type="checkbox" name="actif"> Active : incluse dans la prochaine collecte</label>
+      <p role="status" hidden></p>
+      <div class="confirm-actions">
+        <button type="button" class="secondary" id="ne-cancel">Annuler</button>
+        <button type="submit" class="primary">Enregistrer</button>
       </div>
     </form>
   </dialog>

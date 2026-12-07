@@ -350,3 +350,33 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
   .action-cost { text-align: left; }
   .masthead h1 { font-size: var(--step-2); }
 }
+
+/* Onglet Notions ------------------------------------------------------------------------- */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.notion-form { display: grid; gap: 0.8rem; }
+.notion-form .primary { justify-self: start; }
+.notion-form textarea {
+  width: 100%; font: inherit; color: var(--ink); background: #fff; resize: vertical;
+  border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.5rem 0.6rem;
+}
+.notion-form textarea::placeholder { color: #8a94a6; font-style: italic; }
+.optional { color: var(--ink-soft); font-weight: 400; font-size: var(--step--1); }
+.hint { margin: 0.3rem 0 0; font-size: var(--step--1); color: var(--ink-soft); overflow-wrap: anywhere; }
+.hint.form-error { color: var(--grenat); }
+.notion-bulkbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; background: var(--paper);
+  border-radius: 4px; padding: 0.5rem 0.75rem; margin-bottom: 0.6rem; font-size: var(--step--1); font-weight: 600; }
+.notion-bulkbar[hidden] { display: none; }
+.notion-bulkbar .secondary { padding: 0.3rem 0.7rem; }
+.danger { color: var(--grenat); }
+.notions-table td { vertical-align: top; }
+.notions-table td small { display: block; color: var(--ink-soft); font-size: 0.75rem; margin-top: 0.1rem; overflow-wrap: anywhere; }
+.notions-table td small.desc { color: var(--ink); max-width: 40ch; }
+.notions-table td small.id { font-family: ui-monospace, monospace; }
+.notions-table .sel { width: 1.5rem; }
+.notions-table tr.off td { color: var(--ink-soft); }
+.notions-table .row-actions { white-space: nowrap; }
+.notions-table .row-actions .link-button + .link-button { margin-left: 0.6rem; }
+.status-toggle { border: 1px solid var(--rule); background: var(--paper); color: var(--ink-soft); border-radius: 999px;
+  padding: 0.1rem 0.6rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.status-toggle.on { background: #e3efe9; border-color: #b9d7c8; color: var(--greffe); }
+#notion-edit { max-width: 36rem; }

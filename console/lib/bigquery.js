@@ -92,31 +92,51 @@ export function dataset(name) {
   return rest(`/datasets/${encodeURIComponent(name)}`);
 }
 
-// params : { nom: "valeur" } → paramètres nommés @nom (STRING), jamais concaténés au SQL.
-export async function query(sql, params = {}, { maxResults = 500 } = {}) {
+// Paramètres nommés @nom, jamais concaténés au SQL. Types déduits de la valeur JavaScript :
+// texte → STRING, booléen → BOOL, entier → INT64, tableau de textes → ARRAY<STRING>.
+function queryParameter(name, value) {
+  if (Array.isArray(value)) {
+    return { name, parameterType: { type: "ARRAY", arrayType: { type: "STRING" } },
+      parameterValue: { arrayValues: value.map((v) => ({ value: v === null || v === undefined ? null : String(v) })) } };
+  }
+  const type = typeof value === "boolean" ? "BOOL" : Number.isInteger(value) ? "INT64" : "STRING";
+  return { name, parameterType: { type },
+    parameterValue: { value: value === null || value === undefined ? null : String(value) } };
+}
+
+async function run(sql, params, maxResults) {
   const api = (process.env.BIGQUERY_API || "https://bigquery.googleapis.com").replace(/\/$/, ""); // surcharge : tests
   const res = await fetch(`${api}/bigquery/v2/projects/${project()}/queries`, {
     method: "POST",
     headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       query: sql, useLegacySql: false, location: process.env.BQ_LOCATION || "US",
-      timeoutMs: 10000, maxResults, labels: { source: "console" },
+      timeoutMs: 15000, maxResults, labels: { source: "console" },
       ...(Object.keys(params).length ? {
         parameterMode: "NAMED",
-        queryParameters: Object.entries(params).map(([name, value]) => ({
-          name, parameterType: { type: "STRING" }, parameterValue: { value: String(value) },
-        })),
+        queryParameters: Object.entries(params).map(([name, value]) => queryParameter(name, value)),
       } : {}),
     }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = data.error?.message || `erreur ${res.status}`;
-    const hint = res.status === 403 ? " (rôles BigQuery Data Viewer et BigQuery Job User requis)" : "";
+    const hint = res.status === 403 ? " (droits BigQuery insuffisants pour le compte de la console)" : "";
     throw new Error(`BigQuery : ${msg}${hint}`);
   }
   if (!data.jobComplete) throw new Error("BigQuery : requête trop longue");
+  return data;
+}
+
+export async function query(sql, params = {}, { maxResults = 500 } = {}) {
+  const data = await run(sql, params, maxResults);
   const fields = data.schema?.fields || [];
   return (data.rows || []).map((row) =>
     Object.fromEntries(fields.map((f, i) => [f.name, convert(row.f[i].v, f)])));
+}
+
+// INSERT / UPDATE / DELETE : renvoie le nombre de lignes touchées.
+export async function execute(sql, params = {}) {
+  const data = await run(sql, params, 0);
+  return Number(data.numDmlAffectedRows || 0);
 }

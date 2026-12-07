@@ -56,7 +56,9 @@ from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, nor
 API_BASE = os.getenv("DATAFORSEO_API", "https://api.dataforseo.com/v3")  # surcharge : tests
 DEFAULT_PREFIX = "univers_mots_cles"
 DEFAULT_OUT = "resultats/univers_mots_cles"
-DEFAULT_NOTIONS_TABLE = "test-barometre-juridique.taximonie_juridique.notions_juridiques"
+# Référentiel saisi par l'équipe dans la console (onglet « Notions ») : la source des collectes.
+# L'ancienne taxonomie reste utilisable : --notions-bq test-barometre-juridique.taximonie_juridique.notions_juridiques
+DEFAULT_NOTIONS_TABLE = "test-barometre-juridique.referentiel.notions"
 
 # Prix unitaires (DataForSEO, déc. 2026, file standard) : servent aux estimations.
 # Le coût réel est celui renvoyé par l'API et cumulé dans manifest.json.
@@ -229,9 +231,18 @@ def load_notions(a) -> list[dict]:
                     for r in csv.DictReader(f, dialect=dialect)]
     else:
         from google.cloud import bigquery
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", a.notions_bq):
+            sys.exit("--notions-bq : nom de table invalide")
         client = bigquery.Client(project=a.project)
-        rows = [{"notion_id": r.id_notion, "libelle_notion": r.libelle_notion}
-                for r in client.query(f"SELECT id_notion, libelle_notion FROM `{a.notions_bq}`").result()]
+        # SELECT * : le référentiel a les colonnes requete et actif, l'ancienne taxonomie non.
+        rows = []
+        for r in client.query(f"SELECT * FROM `{a.notions_bq}`").result():
+            if r.get("actif") is False:
+                continue  # notion désactivée dans la console
+            rows.append({"notion_id": r["id_notion"], "libelle_notion": r["libelle_notion"],
+                         "requete": (r.get("requete") or "").strip()})
+        if not rows:
+            sys.exit(f"Aucune notion active dans {a.notions_bq} : ajoutez-en dans la console, onglet « Notions ».")
     if a.notion_ids:
         wanted = set(a.notion_ids.split(","))
         rows = [r for r in rows if r["notion_id"] in wanted]
@@ -242,7 +253,8 @@ def load_notions(a) -> list[dict]:
     if a.max_notions:
         rows = rows[: a.max_notions]
     for r in rows:
-        r["seed"] = clean_seed(r["libelle_notion"])
+        # La requête saisie dans le référentiel prime ; sinon le libellé nettoyé.
+        r["seed"] = clean_seed(r.get("requete") or r["libelle_notion"])
     return [r for r in rows if r["seed"]]
 
 

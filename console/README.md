@@ -88,7 +88,33 @@ Variable facultative : `GCS_BUCKET` (défaut `minibase`).
 L'onglet *Données* présente le contenu d'une analyse mot-clé 360° ou d'une collecte famille A
 (chiffres clés, intentions, facettes, notions, évolution mensuelle, mots-clés filtrables). Il utilise
 le même compte `console-lecture`, sans droit supplémentaire ; l'identifiant de l'exécution choisie
-est passé à BigQuery comme paramètre de requête. Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
+est passé à BigQuery comme paramètre de requête.
+
+### 4. Référentiel des notions (onglet *Notions*)
+
+La table `test-barometre-juridique.referentiel.notions` est la liste de référence des collectes famille A :
+`univers_mots_cles.py` ne collecte que ses notions **actives**, et envoie à DataForSEO la colonne `requete`
+si elle est renseignée, sinon le libellé sans parenthèses (10 mots et 80 caractères au plus).
+L'onglet *Notions* permet d'ajouter (une à une ou en lot), modifier, activer, désactiver et supprimer des notions,
+et affiche tout le contenu de la table avec la dernière demande mesurée pour chaque notion.
+L'identifiant (`id_notion`) est dérivé du libellé à la création et ne change plus.
+
+La console écrit dans ce seul dataset : le compte `console-lecture` y a le rôle d'éditeur, et rien de plus.
+
+```sql
+CREATE SCHEMA `test-barometre-juridique.referentiel` OPTIONS(location='US');
+CREATE TABLE `test-barometre-juridique.referentiel.notions` (
+  id_notion STRING NOT NULL, libelle_notion STRING NOT NULL, requete STRING, categorie STRING, description STRING,
+  actif BOOL DEFAULT TRUE NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP() NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP() NOT NULL);
+GRANT `roles/bigquery.dataEditor` ON SCHEMA `test-barometre-juridique.referentiel`
+  TO "serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com";
+```
+
+L'ancienne taxonomie (`taximonie_juridique.notions_juridiques`) reste utilisable en ligne de commande avec
+`--notions-bq`. Variable facultative : `NOTIONS_DATASET` (défaut `referentiel`).
+
+Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
 
 ## Sécurité
 

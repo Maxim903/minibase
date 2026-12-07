@@ -105,8 +105,8 @@ function collect(form, spec) {
 function scopeWarning(key, params) {
   if (key !== "famille_a_collecte" || params.run_id || params.match || params.max_notions) return null;
   return {
-    text: "Aucun filtre ni nombre maximum de notions : la collecte portera sur TOUTES les notions de la taxonomie "
-      + "(plus de 1\u202f700), soit plusieurs centaines de dollars au total. Elle s'arrêtera au plafond de dépense, "
+    text: "Aucun filtre ni nombre maximum de notions : la collecte portera sur TOUTES les notions actives du référentiel "
+      + "(onglet « Notions »), à environ 0,07 $ par notion pour 100 résultats Labs. Elle s'arrêtera au plafond de dépense, "
       + "avec une collecte incomplète à reprendre.",
     ack: "Je veux vraiment collecter toutes les notions",
   };
@@ -581,17 +581,19 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "workspace"]) {
+  for (const v of ["dashboard", "data", "notions", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
   if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
   if (name === "data") window.loadDataView?.();
+  if (name === "notions") window.loadNotionsView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
 $("tab-data").addEventListener("click", () => showView("data"));
+$("tab-notions").addEventListener("click", () => showView("notions"));
 
 /* Démarrage --------------------------------------------------------------------- */
 async function boot() {
