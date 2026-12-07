@@ -546,7 +546,11 @@ def cmd_collect(a) -> None:
     else:
         notions = load_notions(a)
         if not notions:
-            sys.exit("Aucune notion sélectionnée.")
+            filtres = ", ".join(f"{k}={v!r}" for k, v in (("match", a.match), ("notion_ids", a.notion_ids))
+                                if v) or "aucun"
+            sys.exit(f"Aucune notion sélectionnée (filtres : {filtres}). Le filtre porte sur le libellé "
+                     "des notions de la taxonomie (ex. « Période d'essai », « Licenciement d'un salarié "
+                     "protégé ») : essayez par exemple 'licenciement|rupture'.")
         manifest = {"run_id": run_id, "started_at": now_iso(), "total_cost": 0.0, "steps": {},
                     "params": {k: getattr(a, k) for k in ("location", "lang", "limit", "related_depth",
                                                           "min_volume", "ads_locations")},
