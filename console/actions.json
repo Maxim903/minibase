@@ -61,5 +61,14 @@
     "params": [
       {"name": "target", "label": "run_id de la collecte ou « all »", "type": "string", "required": true, "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$", "default": "all"}
     ]
+  },
+  "referentiels_territoires": {
+    "group": "Référentiels",
+    "label": "Référentiels territoriaux",
+    "description": "Communes, ressorts des juridictions (tribunal judiciaire, prud'hommes, cour d'appel, tribunal administratif, cour administrative d'appel) et zones DataForSEO. « inspecter » affiche la structure des sources publiques, sans rien écrire.",
+    "cost": "gratuit",
+    "params": [
+      {"name": "mode", "label": "Mode", "type": "string", "required": true, "max_length": 20, "pattern": "^(inspecter)$", "default": "inspecter"}
+    ]
   }
 }
