@@ -35,6 +35,47 @@ gs://minibase/keyword_360/chaussures-de-running/20261205-143000/
 - Variables d'environnement possibles à la place des options : `GCS_BUCKET`, `GCS_PREFIX`, `GOOGLE_CLOUD_PROJECT`.
 - Droits nécessaires pour le compte utilisé : rôle **Storage Object User** (ou Creator + Viewer) sur le bucket.
 
+## Chargement dans BigQuery (`keyword_360_bq.py`)
+
+```bash
+pip install -r requirements.txt
+python3 keyword_360_bq.py gs://minibase/keyword_360/avocat-droit-du-travail/20261205-190602/
+```
+
+```bash
+python3 keyword_360_bq.py --all
+```
+
+Charge une ou plusieurs exécutions (dossier GCS ou local) dans le dataset **`test-barometre-juridique.keyword_360`**
+(multi-région US, comme le bucket). Dataset et tables sont créés au premier lancement.
+
+| Table | Grain | Contenu |
+|---|---|---|
+| `runs` | 1 ligne / exécution | mot-clé, paramètres, coût API, totaux, dossier GCS |
+| `keywords` | 1 ligne / mot-clé | volume, CPC, concurrence, KD, intention (en français) + origine (`dataforseo` / `regle`), question, modificateurs, sources, facette |
+| `facets` | 1 ligne / facette | rang, nb de mots-clés, volume cumulé, mot-clé principal |
+| `lexical_terms` | 1 ligne / terme | unigrammes et bigrammes du champ lexical, poids, rang |
+| `serp_results` | 1 ligne / résultat | SERP Google du mot-clé : résultats organiques et pack local (domaine, titre, URL, note) |
+
+- Toutes les tables partagent `run_key` (`<mot-cle>/<horodatage>`), `seed` et `collected_at`. Elles sont
+  partitionnées par jour de collecte et clusterisées par `seed`.
+- Les lignes sont d'abord écrites en NDJSON dans `gs://minibase/keyword_360/<mot-cle>/<horodatage>/bq/`, puis
+  chargées (`LOAD DATA`) et insérées dans une transaction qui supprime d'abord les lignes du même run :
+  **recharger une exécution ne crée jamais de doublons**.
+- `--sql-only` prépare les NDJSON et affiche le SQL sans l'exécuter (à coller dans la console BigQuery).
+- Options : `--dataset`, `--project`, `--location`, `--bucket`, `--prefix` (ou `BQ_DATASET`, `BQ_LOCATION`…).
+- Droits : *BigQuery Data Editor* + *BigQuery Job User* sur le projet, lecture/écriture sur le bucket.
+
+Exemple : les facettes les plus recherchées de la dernière exécution d'un mot-clé
+
+```sql
+SELECT facet, keyword_count, total_search_volume, top_keyword
+FROM `test-barometre-juridique.keyword_360.facets`
+WHERE run_key = (SELECT run_key FROM `test-barometre-juridique.keyword_360.runs`
+                 WHERE seed = 'avocat droit du travail' ORDER BY collected_at DESC LIMIT 1)
+ORDER BY facet_rank;
+```
+
 ## Utilisation
 
 ```bash
@@ -73,3 +114,75 @@ python3 keyword_360.py "crédit immobilier" --depth 3 --expand 10 --min-volume 2
 - `keywords.csv` : tous les mots-clés (séparateur `;`, s'ouvre directement dans Excel)
 - `analysis.json` : la même chose en JSON
 - `raw.json` : les réponses brutes de l'API, pour retraiter sans payer à nouveau
+
+# Famille A : univers de mots-clés (`univers_mots_cles.py`)
+
+Construit l'univers de mots-clés à partir des notions de `taximonie_juridique.notions_juridiques`
+(collectes 1 à 5 du document « Données DataForSEO à collecter »).
+
+| # | Collecte | Endpoint | Mode |
+|---|---|---|---|
+| A1 | Formulations de chaque notion | Labs : Keyword Suggestions, Related Keywords, Keyword Ideas | live, 1 tâche par endpoint et par notion |
+| A2 | Suggestions de recherche | SERP : Google Autocomplete | file standard (0,0006 $/tâche) |
+| A4 | Volumes, CPC, 12 mois | Keywords Data : Google Ads Search Volume | file standard, 1 000 mots-clés/tâche (0,06 $) |
+| A3 | Intention de recherche | Labs : Search Intent | live, 1 000 mots-clés/tâche |
+| A5 | Historique mensuel | Labs : Historical Keyword Data | live, 700 mots-clés/tâche |
+
+A1 et A2 forment l'univers dédoublonné ; A4 (le moins cher par mot-clé) le couvre en entier ; A3 et A5
+ne portent que sur les mots-clés dont le volume atteint `--min-volume` (10 par défaut).
+
+```bash
+python3 univers_mots_cles.py --max-notions 300 --dry-run
+```
+
+```bash
+python3 univers_mots_cles.py --max-notions 300 --max-cost 25
+```
+
+- **Sélection des notions** : `--max-notions N`, `--match 'licenciement|rupture'`, `--notion-ids id1,id2`,
+  ou `--notions-csv fichier.csv` (colonnes `id_notion`, `libelle_notion`) au lieu de la table BigQuery.
+  Le libellé est nettoyé avant envoi (« Faute inexcusable de l'employeur (recours) » → « faute inexcusable de l'employeur »).
+- **Budget** : `--dry-run` affiche l'estimation ; `--max-cost` (25 $ par défaut) bloque toute étape qui ferait dépasser le plafond.
+- **Tout est conservé** : chaque réponse brute est écrite dans `gs://minibase/univers_mots_cles/<run_id>/{a1..a5}/` (et en local).
+- **Reprise** : `--run-id <run_id>` reprend une collecte interrompue sans repayer, tâches en file comprises.
+- Autres options : `--limit` (100), `--related-depth` (1), `--ads-locations 2250,1006094` (plusieurs zones), `--live`, `--steps a1,a2`.
+
+## Chargement dans BigQuery (`univers_mots_cles_bq.py`)
+
+```bash
+python3 univers_mots_cles_bq.py gs://minibase/univers_mots_cles/20261206-101500
+```
+
+```bash
+python3 univers_mots_cles_bq.py --all
+```
+
+Accepte un dossier de collecte GCS, un dossier local ou un simple `run_id` ; `--all` charge toutes les
+collectes terminées du bucket. `--sql-only` prépare les NDJSON et affiche le SQL sans l'exécuter.
+Options : `--dataset`, `--project`, `--location`, `--bucket`, `--prefix`.
+
+### Tables (`test-barometre-juridique.univers_mots_cles`)
+
+| Table | Grain | Contenu |
+|---|---|---|
+| `runs` | collecte | paramètres, nombres, coût par étape |
+| `notions` | notion | mot-clé envoyé, nb de mots-clés, nb de liens forts, **volume de la demande** (liens forts) |
+| `keywords` | mot-clé | univers fusionné : volume et CPC Google Ads, difficulté, intention, sources, notions, `in_scope` |
+| `keyword_notions` | mot-clé × notion × source | `contains_seed` = lien fort (le mot-clé contient les termes de la notion) |
+| `autocomplete` | suggestion | A2, rang et pertinence |
+| `search_intent` | mot-clé | A3, probabilité et intentions secondaires |
+| `ads_volumes` | mot-clé × zone | A4, CPC, enchères, 12 derniers mois |
+| `historical_volumes` | mot-clé × mois | A5, série mensuelle (depuis mi-2020 environ) |
+
+Toutes les tables portent `run_id` et `collected_at` (partition par jour) : chaque collecte s'ajoute aux
+précédentes, recharger une collecte ne crée pas de doublons.
+
+Les liens venant de *Keyword Ideas* sont souvent larges (« arrêt maladie » pour « faute inexcusable ») :
+filtrer sur `contains_seed` pour mesurer la demande propre à une notion.
+
+# Console web (`console/`)
+
+Interface hébergée sur Vercel pour lancer les actions ci-dessus (analyse d'un mot-clé, estimation et
+collecte de la famille A, rechargements BigQuery) et suivre leur exécution en direct. Les scripts
+tournent sur GitHub Actions (`.github/workflows/console.yml`, via `run_action.py`).
+Mise en service et sécurité : voir [`console/README.md`](console/README.md).

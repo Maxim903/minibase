@@ -1,0 +1,10 @@
+{
+  "name": "barometre-console",
+  "private": true,
+  "type": "module",
+  "description": "Console de pilotage des collectes (Vercel + GitHub Actions)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node dev-server.mjs"
+  }
+}
