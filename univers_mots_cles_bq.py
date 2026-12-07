@@ -322,7 +322,16 @@ def main() -> None:
     client = gcs_client(a.project)
     locations = list(a.runs) + (list_gcs_runs(client, bucket_name, a.prefix) if a.all else [])
     if not locations:
-        sys.exit("Aucune collecte trouvée.")
+        if not a.all:
+            sys.exit("Aucune collecte indiquée (donnez un run_id ou --all).")
+        base = a.prefix.strip("/") + "/"
+        folders = sorted({b.name[len(base):].split("/")[0]
+                          for b in client.list_blobs(bucket_name, prefix=base) if b.name.endswith("manifest.json")})
+        hint = (f"Collecte(s) inachevée(s), sans universe.json : {', '.join(folders)}. "
+                "L'univers n'est construit qu'une fois A1 et A2 terminées pour toutes les notions : "
+                "reprenez la collecte avec son run_id et un plafond de dépense suffisant."
+                if folders else "Le dossier est vide : lancez d'abord une collecte.")
+        sys.exit(f"Aucune collecte terminée sous gs://{bucket_name}/{base}. {hint}")
 
     uris: dict[str, list[str]] = {t: [] for t in TABLES}
     run_ids: list[str] = []

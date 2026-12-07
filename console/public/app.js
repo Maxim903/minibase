@@ -101,8 +101,29 @@ function collect(form, spec) {
   return params;
 }
 
-function confirmLaunch(spec, params) {
+// Garde-fou : une collecte famille A sans filtre, sans maximum et sans reprise porte sur toute la taxonomie.
+function scopeWarning(key, params) {
+  if (key !== "famille_a_collecte" || params.run_id || params.match || params.max_notions) return null;
+  return {
+    text: "Aucun filtre ni nombre maximum de notions : la collecte portera sur TOUTES les notions actives du référentiel "
+      + "(onglet « Notions »), à environ 0,07 $ par notion pour 100 résultats Labs. Elle s'arrêtera au plafond de dépense, "
+      + "avec une collecte incomplète à reprendre.",
+    ack: "Je veux vraiment collecter toutes les notions",
+  };
+}
+
+function confirmLaunch(spec, params, warning = null) {
   const dialog = $("confirm");
+  const box = $("confirm-warning");
+  const ack = $("confirm-warning-ack");
+  box.hidden = !warning;
+  ack.checked = false;
+  $("confirm-ok").disabled = Boolean(warning);
+  if (warning) {
+    $("confirm-warning-text").textContent = warning.text;
+    $("confirm-warning-ack-label").textContent = warning.ack;
+    ack.onchange = () => { $("confirm-ok").disabled = !ack.checked; };
+  }
   $("confirm-title").textContent = spec.label;
   $("confirm-cost").textContent = `Coût : ${spec.cost}`;
   const list = $("confirm-params");
@@ -134,7 +155,7 @@ function renderActions() {
         e.preventDefault();
         const params = collect(form, spec);
         const paid = !/^gratuit/.test(spec.cost);
-        if (paid && !(await confirmLaunch(spec, params))) return;
+        if (paid && !(await confirmLaunch(spec, params, scopeWarning(key, params)))) return;
         submit.disabled = true;
         message.hidden = true;
         try {
@@ -560,17 +581,19 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "workspace"]) {
+  for (const v of ["dashboard", "data", "notions", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
   if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
   if (name === "data") window.loadDataView?.();
+  if (name === "notions") window.loadNotionsView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
 $("tab-data").addEventListener("click", () => showView("data"));
+$("tab-notions").addEventListener("click", () => showView("notions"));
 
 /* Démarrage --------------------------------------------------------------------- */
 async function boot() {

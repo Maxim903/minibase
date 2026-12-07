@@ -117,7 +117,8 @@ python3 keyword_360.py "crédit immobilier" --depth 3 --expand 10 --min-volume 2
 
 # Famille A : univers de mots-clés (`univers_mots_cles.py`)
 
-Construit l'univers de mots-clés à partir des notions de `taximonie_juridique.notions_juridiques`
+Construit l'univers de mots-clés à partir des notions **actives** du référentiel `referentiel.notions`,
+saisi dans la console (onglet *Notions*) ; la colonne `requete`, si renseignée, remplace le libellé envoyé à DataForSEO
 (collectes 1 à 5 du document « Données DataForSEO à collecter »).
 
 | # | Collecte | Endpoint | Mode |

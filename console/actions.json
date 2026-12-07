@@ -5,7 +5,7 @@
     "description": "Champ lexical, questions, facettes et SERP d'un mot-clé (DataForSEO), stockés dans gs://minibase/keyword_360/, puis chargés dans BigQuery si demandé.",
     "cost": "≈ 0,05 à 0,30 $ selon la profondeur",
     "params": [
-      {"name": "keyword", "label": "Mot-clé", "type": "string", "required": true, "max_length": 100, "placeholder": "avocat droit du travail"},
+      {"name": "keyword", "label": "Mot-clé", "type": "string", "required": true, "max_length": 100, "placeholder": "ex. : avocat droit du travail"},
       {"name": "depth", "label": "Profondeur des recherches associées", "type": "int", "min": 0, "max": 4, "default": 1},
       {"name": "limit", "label": "Résultats max par source", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "expand", "label": "Expansion sur les N meilleurs mots-clés", "type": "int", "min": 0, "max": 50, "default": 0},
@@ -24,11 +24,11 @@
   "famille_a_estimation": {
     "group": "Famille A : univers de mots-clés",
     "label": "Estimer le coût",
-    "description": "Calcule le coût de la collecte A pour la sélection de notions, sans aucun appel payant.",
+    "description": "Calcule le coût de la collecte A pour les notions actives du référentiel (onglet Notions), sans aucun appel payant.",
     "cost": "gratuit",
     "params": [
       {"name": "max_notions", "label": "Nombre max de notions (vide = toutes)", "type": "int", "min": 1, "max": 5000},
-      {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "licenciement|rupture"},
+      {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture (vide = aucun filtre)"},
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10}
     ]
@@ -36,12 +36,12 @@
   "famille_a_collecte": {
     "group": "Famille A : univers de mots-clés",
     "label": "Lancer / reprendre la collecte",
-    "description": "A1 formulations, A2 autocomplete, A4 Google Ads, A3 intention, A5 historique. Bloquée au-delà du plafond de dépense ; une collecte interrompue se reprend avec son run_id sans repayer.",
+    "description": "Porte sur les notions actives de l'onglet Notions. A1 formulations, A2 autocomplete, A4 Google Ads, A3 intention, A5 historique. Bloquée au-delà du plafond de dépense ; une collecte interrompue se reprend avec son run_id sans repayer.",
     "cost": "selon l'estimation, plafonné",
     "params": [
       {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
       {"name": "max_notions", "label": "Nombre max de notions (vide = toutes)", "type": "int", "min": 1, "max": 5000},
-      {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "licenciement|rupture"},
+      {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture (vide = aucun filtre)"},
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10},
       {"name": "ads_locations", "label": "Zones Google Ads (codes séparés par des virgules)", "type": "string", "max_length": 100, "pattern": "^[0-9]+(,[0-9]+)*$", "default": "2250"},
