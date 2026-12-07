@@ -563,6 +563,12 @@ def cmd_collect(a) -> None:
         log(f"{name:<38}{n:>10}{cost:>10.2f} $  {note}")
     total = sum(r[2] for r in rows)
     log(f"{'Total estimé restant':<38}{'':>10}{total:>10.2f} $  (plafond --max-cost {a.max_cost:.2f} $)\n")
+    # Copie locale lisible par machine (résumé de la console) ; jamais envoyée dans le bucket.
+    store.local.mkdir(parents=True, exist_ok=True)
+    (store.local / "estimate.json").write_text(json.dumps({
+        "run_id": run_id, "notions": len(notions), "total": round(total, 4), "max_cost": a.max_cost,
+        "rows": [{"step": n, "volume": v, "cost": round(c, 4), "note": note} for n, v, c, note in rows],
+        "sample": [n["libelle_notion"] for n in notions[:12]]}, ensure_ascii=False), encoding="utf-8")
     if a.dry_run:
         return
 
