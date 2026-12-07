@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,500;1,7..72,700&family=Public+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/data.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -35,6 +36,7 @@
 
     <nav class="tabs" id="tabs" hidden aria-label="Vues">
       <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
+      <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
       <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
     </nav>
 
@@ -56,6 +58,22 @@
       <p class="section-note">Ce que contiennent réellement les datasets BigQuery et le bucket, et pour chaque exécution, si ses fichiers ont bien été chargés.</p>
       <p class="loading" id="inventory-loading">Inventaire en cours de lecture…</p>
       <div id="inventory" aria-labelledby="inventory-title"></div>
+    </section>
+
+    <section class="data" id="data" hidden aria-labelledby="data-title">
+      <div class="dashboard-head">
+        <h2 id="data-title">Données</h2>
+        <p class="ledger-refresh"><span id="data-status" aria-live="polite"></span> ·
+          <button type="button" class="link-button" id="data-refresh">Actualiser</button></p>
+      </div>
+      <div class="data-bar">
+        <div class="segmented" role="group" aria-label="Famille de données">
+          <button type="button" id="data-tab-keyword_360" aria-selected="true">Mot-clé 360°</button>
+          <button type="button" id="data-tab-famille_a" aria-selected="false">Famille A : univers de mots-clés</button>
+        </div>
+        <label class="run-picker">Exécution <select id="data-run"></select></label>
+      </div>
+      <div id="data-content"></div>
     </section>
 
     <div class="workspace" id="workspace" hidden>

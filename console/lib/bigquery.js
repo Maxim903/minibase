@@ -92,14 +92,21 @@ export function dataset(name) {
   return rest(`/datasets/${encodeURIComponent(name)}`);
 }
 
-export async function query(sql) {
+// params : { nom: "valeur" } → paramètres nommés @nom (STRING), jamais concaténés au SQL.
+export async function query(sql, params = {}, { maxResults = 500 } = {}) {
   const api = (process.env.BIGQUERY_API || "https://bigquery.googleapis.com").replace(/\/$/, ""); // surcharge : tests
   const res = await fetch(`${api}/bigquery/v2/projects/${project()}/queries`, {
     method: "POST",
     headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       query: sql, useLegacySql: false, location: process.env.BQ_LOCATION || "US",
-      timeoutMs: 10000, maxResults: 500, labels: { source: "console" },
+      timeoutMs: 10000, maxResults, labels: { source: "console" },
+      ...(Object.keys(params).length ? {
+        parameterMode: "NAMED",
+        queryParameters: Object.entries(params).map(([name, value]) => ({
+          name, parameterType: { type: "STRING" }, parameterValue: { value: String(value) },
+        })),
+      } : {}),
     }),
   });
   const data = await res.json().catch(() => ({}));

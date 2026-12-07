@@ -40,6 +40,7 @@ function showLogin(message) {
   $("loading").hidden = true;
   $("workspace").hidden = true;
   $("dashboard").hidden = true;
+  $("data").hidden = true;
   $("tabs").hidden = true;
   $("logout").hidden = true;
   $("login").hidden = false;
@@ -559,15 +560,17 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "workspace"]) {
+  for (const v of ["dashboard", "data", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
   if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
+  if (name === "data") window.loadDataView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
+$("tab-data").addEventListener("click", () => showView("data"));
 
 /* Démarrage --------------------------------------------------------------------- */
 async function boot() {
