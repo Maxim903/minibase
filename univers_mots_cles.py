@@ -425,12 +425,12 @@ def step_a1(api: DataForSEO, store: Store, notions: list[dict], a) -> None:
 
 
 def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, get_endpoint: str,
-              live_endpoint: str, jobs: dict[str, dict], a) -> None:
+              live_endpoint: str, jobs: dict[str, dict], a, redo: set[str] = frozenset()) -> None:
     """
     jobs : {nom_fichier: tâche}. Chaque résultat est écrit dans <folder>/<nom>.json.
     File standard : les identifiants postés sont mémorisés dans <folder>/_tasks.json pour la reprise.
     """
-    todo = {k: t for k, t in jobs.items() if not store.exists(f"{folder}/{k}.json")}
+    todo = {k: t for k, t in jobs.items() if k in redo or not store.exists(f"{folder}/{k}.json")}
     if not todo:
         return
 
@@ -448,7 +448,7 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
             list(pool.map(one, todo.items()))
         return
 
-    posted: dict[str, str] = store.read(f"{folder}/_tasks.json", {})
+    posted: dict[str, str] = {k: v for k, v in store.read(f"{folder}/_tasks.json", {}).items() if k not in redo}
     to_post = [(k, t) for k, t in todo.items() if k not in posted]
     for i in range(0, len(to_post), POST_CHUNK):
         chunk = to_post[i:i + POST_CHUNK]
@@ -488,15 +488,26 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
                            f"{a.queue_timeout} s ; relancez avec --run-id pour les récupérer (déjà payées)")
 
 
+def a2_failed(doc: dict | None) -> bool:
+    """Fichier A2 écrit avec un refus d'accès ou de crédit (code 401xx/402xx) : à recollecter."""
+    return bool(doc) and fatal_status(doc.get("status_code")) and not doc.get("result")
+
+
 def step_a2(api, store, notions, a) -> None:
     jobs = {n["notion_id"]: {"keyword": n["seed"], "location_code": a.location,
                              "language_code": a.lang} for n in notions}
-    todo = sum(not store.exists(f"a2/{k}.json") for k in jobs)
+    existing = [k for k in jobs if store.exists(f"a2/{k}.json")]
+    with ThreadPoolExecutor(max_workers=a.workers) as pool:
+        redo = {k for k, bad in zip(existing, pool.map(lambda k: a2_failed(store.read(f"a2/{k}.json")), existing))
+                if bad}
+    if redo:
+        log(f"A2 : {len(redo)} fichier(s) en refus de crédit : recollectés")
+    todo = len(jobs) - len(existing) + len(redo)
     log(f"A2 autocomplete : {todo} tâche(s) (≤ {todo * PRICE['autocomplete_task']:.2f} $)")
     api.guard(todo * PRICE["autocomplete_task"])
     run_queue(api, store, "a2", "serp/google/autocomplete/task_post",
               "serp/google/autocomplete/task_get/advanced", "serp/google/autocomplete/live/advanced",
-              jobs, a)
+              jobs, a, redo=redo)
 
 
 def batches(items: list[str], size: int) -> list[list[str]]:
@@ -567,7 +578,8 @@ def step_labs_batch(api, store, folder: str, endpoint: str, keywords: list[str],
 # --------------------------------------------------------------------------- #
 def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float, str]]:
     n_a1 = sum(not store.exists(f"a1/{n['notion_id']}.json") for n in notions)
-    n_a2 = sum(not store.exists(f"a2/{n['notion_id']}.json") for n in notions)
+    n_a2 = sum(not store.exists(f"a2/{n['notion_id']}.json")
+               or a2_failed(store.read(f"a2/{n['notion_id']}.json")) for n in notions)
     universe = store.read("universe.json")
     if universe:
         k, how = len(universe["keywords"]), "univers réel"
@@ -589,6 +601,26 @@ def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float
 # --------------------------------------------------------------------------- #
 # Commande collect
 # --------------------------------------------------------------------------- #
+def keep_collected(store: Store, manifest: dict, notions: list[dict], a) -> list[dict]:
+    """Réduit une collecte interrompue aux notions dont A1 a réellement abouti : le reste n'est
+    jamais collecté. La liste initiale est conservée dans notions_initial.json."""
+    with ThreadPoolExecutor(max_workers=a.workers) as pool:
+        ok = list(pool.map(lambda n: store.exists(f"a1/{n['notion_id']}.json")
+                           and not a1_failed(store.read(f"a1/{n['notion_id']}.json")), notions))
+    kept = [n for n, good in zip(notions, ok) if good]
+    log(f"Collecte limitée aux notions déjà collectées : {len(kept)} gardée(s) sur {len(notions)}, "
+        f"{len(notions) - len(kept)} abandonnée(s) (aucun appel payant pour elles)")
+    if not kept:
+        sys.exit("Aucune notion n'a de résultat A1 dans cette collecte : rien à récupérer.")
+    if len(kept) < len(notions) and not a.dry_run:
+        if not store.exists("notions_initial.json"):
+            store.write("notions_initial.json", notions)
+        store.write("notions.json", kept)
+        manifest["kept_collected"] = {"at": now_iso(), "kept": len(kept), "dropped": len(notions) - len(kept)}
+        store.write("manifest.json", manifest)
+    return kept
+
+
 def cmd_collect(a) -> None:
     run_id = a.run_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     bucket = None if a.no_gcs else gcs_client(a.project).bucket(a.bucket.removeprefix("gs://").strip("/"))
@@ -601,7 +633,11 @@ def cmd_collect(a) -> None:
         for k in ("location", "lang", "limit", "related_depth", "min_volume", "ads_locations"):
             setattr(a, k, p[k])
         log(f"Reprise de {run_id} : {len(notions)} notions, {manifest['total_cost']:.2f} $ déjà dépensés")
+        if a.keep_collected:
+            notions = keep_collected(store, manifest, notions, a)
     else:
+        if a.keep_collected:
+            sys.exit(f"--keep-collected sert à terminer une collecte existante : {run_id} est introuvable dans {store.uri}.")
         notions = load_notions(a)
         if not notions:
             filtres = ", ".join(f"{k}={v!r}" for k, v in (("match", a.match), ("notion_ids", a.notion_ids))
@@ -620,11 +656,18 @@ def cmd_collect(a) -> None:
     for name, n, cost, note in rows:
         log(f"{name:<38}{n:>10}{cost:>10.2f} $  {note}")
     total = sum(r[2] for r in rows)
-    log(f"{'Total estimé restant':<38}{'':>10}{total:>10.2f} $  (plafond --max-cost {a.max_cost:.2f} $)\n")
+    spent = manifest["total_cost"]
+    log(f"{'Total estimé restant':<38}{'':>10}{total:>10.2f} $  (plafond --max-cost {a.max_cost:.2f} $)")
+    if spent:
+        # Le plafond couvre toute la collecte, y compris ce qui a déjà été payé.
+        log(f"{'Déjà dépensé':<38}{'':>10}{spent:>10.2f} $  plafond nécessaire : au moins "
+            f"{math.ceil(spent + total)} $")
+    log("")
     # Copie locale lisible par machine (résumé de la console) ; jamais envoyée dans le bucket.
     store.local.mkdir(parents=True, exist_ok=True)
     (store.local / "estimate.json").write_text(json.dumps({
         "run_id": run_id, "notions": len(notions), "total": round(total, 4), "max_cost": a.max_cost,
+        "spent": round(spent, 4), "needed_cap": math.ceil(spent + total) if spent else None,
         "rows": [{"step": n, "volume": v, "cost": round(c, 4), "note": note} for n, v, c, note in rows],
         "sample": [n["libelle_notion"] for n in notions[:12]]}, ensure_ascii=False), encoding="utf-8")
     if a.dry_run:
@@ -713,6 +756,8 @@ def main() -> None:
     p.add_argument("--match", help="expression régulière sur le libellé (ex. 'licenciement|rupture')")
     p.add_argument("--max-notions", type=int, help="garder les N premières notions (ordre alphabétique)")
     p.add_argument("--steps", default="a1,a2,a3,a4,a5", help="étapes à exécuter")
+    p.add_argument("--keep-collected", action="store_true",
+                   help="avec --run-id : terminer la collecte sur les seules notions dont A1 a abouti")
     p.add_argument("--location", type=int, default=2250, help="location_code (2250 = France)")
     p.add_argument("--lang", default="fr")
     p.add_argument("--limit", type=int, default=100, help="résultats max par endpoint Labs et par notion")
