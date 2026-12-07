@@ -1,6 +1,7 @@
 // Écran « Données » : contenu d'une analyse mot-clé 360° ou d'une collecte famille A, lu dans BigQuery.
 //   GET /api/data?view=keyword_360[&run=<run_key>]
 //   GET /api/data?view=famille_a[&run=<run_id>]
+//   GET /api/data?view=territoires[&run=<run_id>]   (collecte famille A avec étape A6)
 // Sans run : la plus récente. L'identifiant passe en paramètre de requête BigQuery (@run).
 import { guard } from "../lib/auth.js";
 import { configured, project, query } from "../lib/bigquery.js";
@@ -50,6 +51,34 @@ const VIEWS = {
                ORDER BY search_volume DESC NULLS LAST, keyword LIMIT 3000`, 3000],
     }),
   },
+  territoires: {
+    dataset: "univers_mots_cles", key: "run_id", runPattern: /^[A-Za-z0-9_-]+$/,
+    runs: (t) => `SELECT r.run_id AS id, r.run_id AS label, r.collected_at, r.notions_count, g.zones
+      FROM ${t("runs")} r
+      JOIN (SELECT a.run_id, COUNT(DISTINCT a.location_code) AS zones FROM ${t("ads_volumes")} a
+            JOIN ${t("zones_dataforseo", "referentiel")} z USING (location_code)
+            WHERE z.zone_type IN ('departement', 'ville') GROUP BY a.run_id) g USING (run_id)
+      ORDER BY r.collected_at DESC LIMIT 100`,
+    detail: (t) => ({
+      run: [`SELECT run_id, collected_at, notions_count, keywords_in_scope, cost_total FROM ${t("runs")} WHERE run_id = @run`],
+      territories: [`SELECT type_territoire, code_territoire, ANY_VALUE(territoire) AS territoire,
+               SUM(volume_estime) AS volume, ANY_VALUE(population) AS population,
+               COUNTIF(volume_estime > 0) AS keywords
+               FROM ${t("volumes_territoires")} WHERE run_id = @run
+               GROUP BY type_territoire, code_territoire ORDER BY volume DESC`, 2000],
+      // 10 mots-clés les plus recherchés par territoire, avec leur indice de spécificité :
+      // part du mot-clé dans le territoire / part du mot-clé en France (100 = comme la moyenne).
+      top: [`WITH v AS (SELECT * FROM ${t("volumes_territoires")} WHERE run_id = @run),
+               nat AS (SELECT keyword_norm, SUM(volume_estime) AS vn FROM v WHERE type_territoire = 'departement' GROUP BY 1),
+               nat_total AS (SELECT SUM(vn) AS tn FROM nat),
+               terr AS (SELECT type_territoire, code_territoire, SUM(volume_estime) AS tt FROM v GROUP BY 1, 2)
+             SELECT v.type_territoire, v.code_territoire, v.keyword, v.volume_estime AS volume,
+               ROUND(100 * SAFE_DIVIDE(SAFE_DIVIDE(v.volume_estime, terr.tt), SAFE_DIVIDE(nat.vn, nat_total.tn))) AS indice
+             FROM v JOIN terr USING (type_territoire, code_territoire) LEFT JOIN nat USING (keyword_norm) CROSS JOIN nat_total
+             WHERE v.volume_estime > 0
+             QUALIFY ROW_NUMBER() OVER (PARTITION BY v.type_territoire, v.code_territoire ORDER BY v.volume_estime DESC) <= 10`, 10000],
+    }),
+  },
 };
 
 export default async function handler(req, res) {
@@ -64,7 +93,7 @@ export default async function handler(req, res) {
   }
   const p = project();
   if (!/^[a-z][a-z0-9-]{4,62}$/.test(p)) return res.status(500).json({ error: "GCP_PROJECT invalide" });
-  const t = (table) => `\`${p}.${view.dataset}.${table}\``;
+  const t = (table, dataset = view.dataset) => `\`${p}.${dataset}.${table}\``;
 
   const cacheKey = `${req.query.view}|${wanted}`;
   const hit = cache.get(cacheKey);

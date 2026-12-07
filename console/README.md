@@ -24,6 +24,7 @@ Définies dans `console/actions.json` (source unique : formulaires, validation c
 | Famille A : estimer le coût | `univers_mots_cles.py --dry-run` |
 | Famille A : lancer / reprendre la collecte | `univers_mots_cles.py`, puis `univers_mots_cles_bq.py` |
 | Famille A : recharger dans BigQuery | `univers_mots_cles_bq.py` |
+| Référentiels : référentiels territoriaux | `referentiels_territoires.py` (`verifier`, `charger` ou `inspecter`) |
 
 Le résumé de chaque exécution (paramètres, coût, rapport) est sur la page GitHub de l'exécution, et
 les fichiers produits y sont téléchargeables 30 jours.
@@ -86,7 +87,12 @@ gcloud storage buckets add-iam-policy-binding gs://minibase --member=serviceAcco
 Variable facultative : `GCS_BUCKET` (défaut `minibase`).
 
 L'onglet *Données* présente le contenu d'une analyse mot-clé 360° ou d'une collecte famille A
-(chiffres clés, intentions, facettes, notions, évolution mensuelle, mots-clés filtrables). Il utilise
+(chiffres clés, intentions, facettes, notions, évolution mensuelle, mots-clés filtrables). La vue
+*Territoires et juridictions* lit `univers_mots_cles.volumes_territoires` pour une collecte avec l'étape A6 :
+classement des départements, TJ, prud'hommes, cours d'appel, TA, CAA ou grandes villes, en recherches/mois
+ou pour 1 000 habitants, puis les 10 mots-clés les plus recherchés du territoire choisi avec leur indice de
+spécificité (100 = même poids qu'en France). La vue s'appuie sur les tables `referentiel` : le compte
+`console-lecture` doit pouvoir les lire (c'est déjà le cas s'il a l'accès au projet ou au dataset). Il utilise
 le même compte `console-lecture`, sans droit supplémentaire ; l'identifiant de l'exécution choisie
 est passé à BigQuery comme paramètre de requête.
 

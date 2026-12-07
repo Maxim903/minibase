@@ -94,6 +94,11 @@ def new_run_id() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
 
 
+def geo_args(p: dict) -> list[str]:
+    """A6 : découpage territorial (zones lues dans referentiel.zones_dataforseo)."""
+    return ["--geo", p.get("geo") or "aucune", "--geo-top", str(p.get("geo_top") or 1000)]
+
+
 def selection_args(p: dict) -> list[str]:
     args = []
     if "max_notions" in p:
@@ -127,6 +132,7 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         ctx.update(estimate=ROOT / "resultats" / "univers_mots_cles" / run_id / "estimate.json")
         return [[PY, "univers_mots_cles.py", "--dry-run", "--run-id", run_id, *selection_args(p),
                  "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]),
+                 "--steps", p["steps"], *geo_args(p),
                  *(["--keep-collected"] if p.get("keep_collected") else [])]], ctx
     if action == "famille_a_collecte":
         run_id = p.get("run_id") or new_run_id()
@@ -134,7 +140,7 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
                    gcs=f"gs://{BUCKET}/univers_mots_cles/{run_id}/", run_id=run_id)
         cmds = [[PY, "univers_mots_cles.py", "--run-id", run_id, *selection_args(p),
                  "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]),
-                 "--ads-locations", p["ads_locations"], "--steps", p["steps"],
+                 "--ads-locations", p["ads_locations"], "--steps", p["steps"], *geo_args(p),
                  "--max-cost", str(p["max_cost"]),
                  *(["--keep-collected"] if p.get("keep_collected") else [])]]
         if p.get("load_bq"):

@@ -707,7 +707,8 @@ def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float
     ]
     if a.geo != "aucune":
         zones = store.read("a6/_zones.json") or load_zones(a)
-        n_kw = min(a.geo_top, k_scope)
+        frozen = store.read("a6/_keywords.json")
+        n_kw = len(frozen) if frozen else min(a.geo_top, k_scope)
         jobs = len(zones) * math.ceil(n_kw / ADS_BATCH)
         done = len([n for n in store.list("a6") if not n.startswith("_")]) if store.exists("a6/_zones.json") else 0
         villes = sum(1 for z in zones if z["zone_type"] == "ville")

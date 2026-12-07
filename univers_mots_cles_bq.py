@@ -15,8 +15,10 @@ par `run_id` :
   keyword_notions     liens mot-clé × notion × source, avec contains_seed (lien fort)
   autocomplete        A2 : suggestions Google Suggest
   search_intent       A3 : intention et intentions secondaires
-  ads_volumes         A4 : volumes, CPC, enchères, 12 mois, par zone
+  ads_volumes         A4 et A6 : volumes, CPC, enchères, 12 mois, par zone
   historical_volumes  A5 : série mensuelle (format long)
+
+Vue volumes_territoires : volumes A6 par département, juridiction (TJ, CPH, CA, TA, CAA) et grande ville.
 
 Fonctionnement (même principe que keyword_360_bq.py, via bq_utils.py) :
   1. les fichiers bruts sont lus, aplatis et typés en NDJSON, déposés dans
@@ -134,6 +136,47 @@ TABLES: dict[str, dict] = {
 }
 DATASET_DESCRIPTION = ("Famille A : univers de mots-clés juridiques (DataForSEO) — formulations, "
                        "autocomplete, intention, volumes Google Ads, historique")
+
+
+# Volumes A6 regroupés par territoire. Les volumes départementaux sont répartis entre ressorts au prorata
+# de la population (referentiel.parts_departement_juridiction) ; les grandes villes sont des mesures
+# directes, à lire à part : elles sont déjà incluses dans leur département.
+GEO_VIEW = """CREATE OR REPLACE VIEW `{p}.{ds}.volumes_territoires`
+OPTIONS(description="A6 : volume mensuel estimé par mot-clé et par territoire (département, tribunal judiciaire, prud'hommes, cour d'appel, tribunal administratif, cour administrative d'appel, grande ville). Juridictions : volumes départementaux répartis au prorata de la population ; villes : mesure Google Ads directe, déjà comprise dans le département.")
+AS
+WITH zv AS (
+  SELECT a.run_id, a.keyword, a.keyword_norm, a.search_volume, z.zone_type, z.nom, z.code_departement,
+         z.code_insee, z.population
+  FROM `{p}.{ds}.ads_volumes` a
+  JOIN `{p}.referentiel.zones_dataforseo` z USING (location_code)
+  WHERE z.actif AND z.zone_type IN ('departement', 'ville')),
+parts AS (SELECT * FROM `{p}.referentiel.parts_departement_juridiction`),
+pop AS (SELECT type_juridiction, juridiction, SUM(population) AS population FROM parts GROUP BY 1, 2),
+dep AS (
+  SELECT zv.run_id, p.type_juridiction AS type_territoire, p.juridiction AS code_territoire,
+         IF(p.type_juridiction = 'departement', zv.nom, p.juridiction) AS territoire,
+         zv.keyword, zv.keyword_norm, zv.search_volume * p.part AS volume
+  FROM zv JOIN parts p ON p.code_departement = zv.code_departement
+  WHERE zv.zone_type = 'departement')
+SELECT d.run_id, d.type_territoire, d.code_territoire, ANY_VALUE(d.territoire) AS territoire, d.keyword_norm,
+       ANY_VALUE(d.keyword) AS keyword, SUM(d.volume) AS volume_estime, ANY_VALUE(pop.population) AS population,
+       'repartition_population' AS methode
+FROM dep d LEFT JOIN pop ON pop.type_juridiction = d.type_territoire AND pop.juridiction = d.code_territoire
+GROUP BY d.run_id, d.type_territoire, d.code_territoire, d.keyword_norm
+UNION ALL
+SELECT run_id, 'ville', code_insee, nom, keyword_norm, keyword, CAST(search_volume AS FLOAT64), population,
+       'mesure_directe'
+FROM zv WHERE zone_type = 'ville'"""
+
+
+def create_geo_view(project: str, dataset: str, location: str) -> None:
+    from google.cloud import bigquery
+    try:
+        bigquery.Client(project=project, location=location).query(
+            GEO_VIEW.format(p=project, ds=dataset)).result()
+        log("  vue volumes_territoires à jour (A6 par département, juridiction et grande ville)")
+    except Exception as exc:  # référentiels territoriaux pas encore chargés
+        log(f"  ⚠ vue volumes_territoires non créée : {str(exc)[:200]}")
 
 
 def month_rows(monthly: list[dict] | None) -> list[dict]:
@@ -370,6 +413,7 @@ def main() -> None:
     log(f"\n✔ {len(run_ids)} collecte(s) chargée(s) dans {a.project}.{a.dataset}")
     for table, n in counts:
         log(f"  {table:<20} {n:>8} lignes")
+    create_geo_view(a.project, a.dataset, a.location)
 
 
 if __name__ == "__main__":

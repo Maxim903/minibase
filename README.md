@@ -128,9 +128,15 @@ saisi dans la console (onglet *Notions*) ; la colonne `requete`, si renseignée,
 | A4 | Volumes, CPC, 12 mois | Keywords Data : Google Ads Search Volume | file standard, 1 000 mots-clés/tâche (0,06 $) |
 | A3 | Intention de recherche | Labs : Search Intent | live, 1 000 mots-clés/tâche |
 | A5 | Historique mensuel | Labs : Historical Keyword Data | live, 700 mots-clés/tâche |
+| A6 | Volumes par département et grande ville | Keywords Data : Google Ads Search Volume | file standard, 1 tâche par zone (0,06 $) |
 
 A1 et A2 forment l'univers dédoublonné ; A4 (le moins cher par mot-clé) le couvre en entier ; A3 et A5
 ne portent que sur les mots-clés dont le volume atteint `--min-volume` (10 par défaut).
+A6 mesure les `--geo-top` mots-clés retenus les plus recherchés (1 000 par défaut) dans chaque zone de
+`referentiel.zones_dataforseo` : `--geo departements` (96 départements, ≈ 5,8 $) ou
+`--geo departements_villes` (+ 39 villes de plus de 100 000 habitants, ≈ 8,1 $). Défaut en ligne de
+commande : `--geo aucune` ; la console propose `departements_villes`. Seul Google Ads donne des volumes
+infranationaux : les endpoints Labs (A1, A3, A5) ne connaissent que la France entière.
 
 ```bash
 python3 univers_mots_cles.py --max-notions 300 --dry-run
@@ -144,7 +150,7 @@ python3 univers_mots_cles.py --max-notions 300 --max-cost 25
   ou `--notions-csv fichier.csv` (colonnes `id_notion`, `libelle_notion`) au lieu de la table BigQuery.
   Le libellé est nettoyé avant envoi (« Faute inexcusable de l'employeur (recours) » → « faute inexcusable de l'employeur »).
 - **Budget** : `--dry-run` affiche l'estimation ; `--max-cost` (25 $ par défaut) bloque toute étape qui ferait dépasser le plafond.
-- **Tout est conservé** : chaque réponse brute est écrite dans `gs://minibase/univers_mots_cles/<run_id>/{a1..a5}/` (et en local).
+- **Tout est conservé** : chaque réponse brute est écrite dans `gs://minibase/univers_mots_cles/<run_id>/{a1..a6}/` (et en local).
 - **Reprise** : `--run-id <run_id>` reprend une collecte interrompue sans repayer, tâches en file comprises.
 - Autres options : `--limit` (100), `--related-depth` (1), `--ads-locations 2250,1006094` (plusieurs zones), `--live`, `--steps a1,a2`.
 
@@ -172,7 +178,7 @@ Options : `--dataset`, `--project`, `--location`, `--bucket`, `--prefix`.
 | `keyword_notions` | mot-clé × notion × source | `contains_seed` = lien fort (le mot-clé contient les termes de la notion) |
 | `autocomplete` | suggestion | A2, rang et pertinence |
 | `search_intent` | mot-clé | A3, probabilité et intentions secondaires |
-| `ads_volumes` | mot-clé × zone | A4, CPC, enchères, 12 derniers mois |
+| `ads_volumes` | mot-clé × zone | A4 (France) et A6 (départements, villes), CPC, enchères, 12 derniers mois |
 | `historical_volumes` | mot-clé × mois | A5, série mensuelle (depuis mi-2020 environ) |
 
 Toutes les tables portent `run_id` et `collected_at` (partition par jour) : chaque collecte s'ajoute aux
@@ -180,6 +186,38 @@ précédentes, recharger une collecte ne crée pas de doublons.
 
 Les liens venant de *Keyword Ideas* sont souvent larges (« arrêt maladie » pour « faute inexcusable ») :
 filtrer sur `contains_seed` pour mesurer la demande propre à une notion.
+
+La vue `volumes_territoires` (recréée à chaque chargement) donne, par mot-clé, le volume estimé de chaque
+département, tribunal judiciaire, conseil de prud'hommes, cour d'appel, tribunal administratif, cour
+administrative d'appel et grande ville. Pour les juridictions, le volume de chaque département est réparti
+entre les ressorts au prorata de la population des communes rattachées (vue
+`referentiel.parts_departement_juridiction`) ; les grandes villes sont des mesures directes, déjà
+comprises dans leur département : ne pas les additionner.
+
+# Référentiels territoriaux (`referentiels_territoires.py`)
+
+Construit et charge dans `test-barometre-juridique.referentiel` :
+
+| Objet | Contenu | Source |
+|---|---|---|
+| `communes` | 34 969 communes : population, département, région ; TJ, tribunal de proximité, CPH, cour d'appel ; TA, CAA | geo.api.gouv.fr ; ministère de la Justice (data.gouv.fr, « compétences territoriales », dernier fichier) ; code de justice administrative R221-3 et R221-7 |
+| `zones_dataforseo` | zones Google Ads interrogées par A6 : 96 départements et 39 villes de plus de 100 000 habitants (`actif`) | DataForSEO, `keywords_data/google_ads/locations` (gratuit) |
+| `parts_departement_juridiction` (vue) | part de la population de chaque département dans chaque ressort | `communes` |
+
+```bash
+python3 referentiels_territoires.py --check
+```
+
+```bash
+python3 referentiels_territoires.py --load
+```
+
+Contrôles avant tout chargement : couverture des communes, cohérence du fichier ministériel (il a déjà été
+publié avec des lignes mélangées : au-delà de 3 % de communes hors du département de leur tribunal, rien
+n'est chargé), un TJ par cour d'appel, rattachement des zones Google. Les ressorts administratifs sont
+comparés à l'annuaire service-public ; la table légale prévaut (l'annuaire rattache l'Indre, le Gers, les
+Hautes-Pyrénées et le Vaucluse selon la région). Paris, Lyon et Marseille sont regroupés à partir de leurs
+arrondissements. Outre-mer : Google traite les DOM comme des pays, ils n'ont donc pas de zone A6.
 
 # Console web (`console/`)
 
