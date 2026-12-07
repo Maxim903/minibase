@@ -349,7 +349,9 @@ def labs_cost(tasks: int, items: int) -> float:
 
 A1_CALLS = ("keyword_suggestions", "related_keywords", "keyword_ideas")
 # Position de chaque étape dans la barre d'avancement de la console.
-PARTS = {"a1": 1, "a2": 2, "univers": 3, "a4": 4, "a3": 5, "a5": 6}
+PARTS = {"a1": 1, "a2": 2, "univers": 3, "a4": 4, "a3": 5, "a5": 6, "a6": 7}
+DEFAULT_ZONES_TABLE = "test-barometre-juridique.referentiel.zones_dataforseo"
+GEO_CHOICES = ("aucune", "departements", "departements_villes")
 
 
 def part(step: str) -> dict:
@@ -560,6 +562,70 @@ def step_a4(api, store, universe: dict, a) -> None:
               "keywords_data/google_ads/search_volume/live", jobs, a, phase="A4 Google Ads", step="a4")
 
 
+def load_zones(a) -> list[dict]:
+    """Zones de l'étape A6 : départements (et grandes villes) du référentiel referentiel.zones_dataforseo."""
+    if a.geo == "aucune":
+        return []
+    if a.geo_zones_file:
+        zones = json.loads(Path(a.geo_zones_file).read_text(encoding="utf-8"))
+    else:
+        from google.cloud import bigquery
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", a.geo_table):
+            sys.exit("--geo-table : nom de table invalide")
+        client = bigquery.Client(project=a.project)
+        try:
+            zones = [dict(r) for r in client.query(
+                f"SELECT location_code, nom, zone_type, code_departement, code_insee FROM `{a.geo_table}` "
+                "WHERE actif ORDER BY zone_type, nom").result()]
+        except Exception as exc:
+            sys.exit(f"Zones introuvables ({a.geo_table}) : chargez d'abord les référentiels territoriaux "
+                     f"(console, action « Référentiels territoriaux », mode charger). Détail : {exc}")
+    wanted = {"departement"} | ({"ville"} if a.geo == "departements_villes" else set())
+    zones = [z for z in zones if z["zone_type"] in wanted and z.get("actif", True) is not False]
+    if not zones:
+        sys.exit("Aucune zone active pour l'étape A6.")
+    return zones
+
+
+def geo_keywords(store: Store, universe: dict, a) -> list[str]:
+    """Les a.geo_top mots-clés retenus au plus fort volume national, au format accepté par Google Ads."""
+    ranked = sorted(in_scope_keywords(store, universe, a),
+                    key=lambda r: -max((r.get("_volume") or 0), r.get("labs_search_volume") or 0))
+    out = []
+    for r in ranked:
+        k = ads_keyword(r["keyword"])
+        if k and k not in out:
+            out.append(k)
+        if len(out) >= a.geo_top:
+            break
+    return out
+
+
+def step_a6(api, store, universe: dict, a) -> None:
+    zones = store.read("a6/_zones.json")
+    if zones is None:  # figées au premier passage : une reprise interroge les mêmes zones
+        zones = load_zones(a)
+        store.write("a6/_zones.json", zones)
+    keywords = store.read("a6/_keywords.json")
+    if keywords is None:
+        keywords = geo_keywords(store, universe, a)
+        store.write("a6/_keywords.json", keywords)
+    jobs = {}
+    for z in zones:
+        for i, batch in enumerate(batches(keywords, ADS_BATCH)):
+            jobs[f"{z['location_code']}_{i:02d}"] = {"keywords": batch, "location_code": z["location_code"],
+                                                     "language_code": a.lang}
+    todo = sum(not store.exists(f"a6/{k}.json") for k in jobs)
+    villes = sum(1 for z in zones if z["zone_type"] == "ville")
+    log(f"A6 volumes par zone : {len(keywords)} mots-clés × {len(zones)} zone(s) "
+        f"({len(zones) - villes} départements, {villes} villes) = {len(jobs)} tâche(s), "
+        f"{todo} à faire (≤ {todo * PRICE['ads_task']:.2f} $)")
+    api.guard(todo * PRICE["ads_task"])
+    run_queue(api, store, "a6", "keywords_data/google_ads/search_volume/task_post",
+              "keywords_data/google_ads/search_volume/task_get",
+              "keywords_data/google_ads/search_volume/live", jobs, a, phase="A6 volumes par zone", step="a6")
+
+
 def ads_index(store: Store, location: int) -> dict[str, dict]:
     out = {}
     for name in track(store.list("a4"), "Lecture des volumes Google Ads"):
@@ -578,7 +644,7 @@ def in_scope_keywords(store: Store, universe: dict, a) -> list[dict]:
         vol = max((ads.get(r["keyword_norm"]) or {}).get("search_volume") or 0,
                   r["labs_search_volume"] or 0)
         if vol >= a.min_volume:
-            kept.append(r)
+            kept.append({**r, "_volume": vol})
     return kept
 
 
@@ -639,6 +705,19 @@ def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float
          "après filtre de volume" + ("" if universe else " (hypothèse : 50 %)")),
         ("A5 historique", k_scope, labs_cost(math.ceil(k_scope / HISTORY_BATCH), k_scope), ""),
     ]
+    if a.geo != "aucune":
+        zones = store.read("a6/_zones.json") or load_zones(a)
+        n_kw = min(a.geo_top, k_scope)
+        jobs = len(zones) * math.ceil(n_kw / ADS_BATCH)
+        done = len([n for n in store.list("a6") if not n.startswith("_")]) if store.exists("a6/_zones.json") else 0
+        villes = sum(1 for z in zones if z["zone_type"] == "ville")
+        rows.append(("A6 volumes par zone (Google Ads)", n_kw * len(zones),
+                     max(0, jobs - done) * PRICE["ads_task"],
+                     f"{n_kw} mots-clés × {len(zones) - villes} départements + {villes} villes"))
+    steps = set(a.steps.split(","))
+    # Étapes non demandées : rien ne sera dépensé pour elles.
+    rows = [(n, v, c if (n[:2].lower() in steps) else 0.0, note if n[:2].lower() in steps else "non demandée")
+            for n, v, c, note in rows]
     return rows
 
 
@@ -696,7 +775,7 @@ def cmd_collect(a) -> None:
                      "protégé ») : essayez par exemple 'licenciement|rupture'.")
         manifest = {"run_id": run_id, "started_at": now_iso(), "total_cost": 0.0, "steps": {},
                     "params": {k: getattr(a, k) for k in ("location", "lang", "limit", "related_depth",
-                                                          "min_volume", "ads_locations")},
+                                                          "min_volume", "ads_locations", "geo", "geo_top")},
                     "notions_source": a.notions_csv or a.notions_bq}
 
     a.a1_redo = 0
@@ -783,6 +862,13 @@ def cmd_collect(a) -> None:
                     step_labs_batch(api, store, folder, endpoint, scope, size, extra, label, a)
                 finally:
                     checkpoint(step, before, keywords=len(scope))
+
+        if "a6" in steps and a.geo != "aucune":
+            before = api.spent
+            try:
+                step_a6(api, store, universe, a)
+            finally:
+                checkpoint("a6", before, geo=a.geo, geo_top=a.geo_top)
     except BudgetExceeded as exc:
         log(f"\n⛔ {exc}\n   Rien n'est perdu : relancez avec --run-id {run_id} et un --max-cost plus élevé.")
         sys.exit(2)
@@ -806,7 +892,12 @@ def main() -> None:
     p.add_argument("--notion-ids", help="liste d'id_notion séparés par des virgules")
     p.add_argument("--match", help="expression régulière sur le libellé (ex. 'licenciement|rupture')")
     p.add_argument("--max-notions", type=int, help="garder les N premières notions (ordre alphabétique)")
-    p.add_argument("--steps", default="a1,a2,a3,a4,a5", help="étapes à exécuter")
+    p.add_argument("--steps", default="a1,a2,a3,a4,a5,a6", help="étapes à exécuter")
+    p.add_argument("--geo", choices=GEO_CHOICES, default="aucune",
+                   help="A6 : volumes Google Ads par département (et grandes villes) pour les mots-clés principaux")
+    p.add_argument("--geo-top", type=int, default=1000, help="A6 : nombre de mots-clés mesurés dans chaque zone")
+    p.add_argument("--geo-table", default=DEFAULT_ZONES_TABLE, help="A6 : table BigQuery des zones")
+    p.add_argument("--geo-zones-file", help="A6 : zones lues dans un fichier JSON (tests) au lieu de BigQuery")
     p.add_argument("--keep-collected", action="store_true",
                    help="avec --run-id : terminer la collecte sur les seules notions dont A1 a abouti")
     p.add_argument("--location", type=int, default=2250, help="location_code (2250 = France)")

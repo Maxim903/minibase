@@ -130,54 +130,121 @@ def load_judiciaire() -> tuple[dict[str, dict], dict]:
                      "tj_id": r[6].strip() or None, "tj_nom": r[7].strip() or None,
                      "tprx_id": r[9].strip() or None, "tprx_nom": r[10].strip() or None,
                      "cph_id": r[12].strip() or None, "cph_nom": r[13].strip() or None}
+    # Paris, Lyon et Marseille sont décrits par arrondissement (75101…, 69381…, 13201…) : on reporte
+    # leurs juridictions sur le code de la commune, quand tous les arrondissements concordent.
+    for commune, prefix in (("75056", "751"), ("69123", "6938"), ("13055", "132")):
+        arr = [v for k, v in out.items() if k.startswith(prefix) and k != commune]
+        if commune not in out and arr:
+            out[commune] = {k: (arr[0][k] if all(a[k] == arr[0][k] for a in arr) else None) for k in arr[0]}
     meta = {"fichier": res["title"], "url": res["url"], "modifie_le": res.get("last_modified", "")[:10]}
     log(f"Ressorts judiciaires : {len(out)} communes ({meta['fichier']}, {meta['modifie_le']})")
     return out, meta
 
 
-def annuaire(service: str) -> list[dict]:
-    """Fiches de l'annuaire service-public d'un type donné, avec les communes de leur zone de compétence."""
-    out, offset = [], 0
-    where = urllib.parse.quote(f'pivot like "{service}"')
-    while True:
-        res = get_json(f"{ANNUAIRE}?limit=100&offset={offset}&where={where}")
-        for rec in res.get("results", []):
-            pivots = rec.get("pivot")
-            pivots = json.loads(pivots) if isinstance(pivots, str) else (pivots or [])
-            communes = sorted({c for p in pivots if p.get("type_service_local") == service
-                               for c in (p.get("code_insee_commune") or [])})
-            if communes:
-                out.append({"nom": rec.get("nom"), "communes": communes, "id": rec.get("id"),
-                            "hierarchie": rec.get("hierarchie")})
-        offset += 100
-        if offset >= (res.get("total_count") or 0):
-            return out
+# Ressorts des tribunaux administratifs (code de justice administrative, art. R221-3) : département -> siège.
+# Les seules exceptions infra-départementales (emprises des aéroports d'Orly et de Roissy) sont négligées.
+TA_DEPARTEMENTS = {
+    "Amiens": "02 60 80", "Bastia": "2A 2B", "Besançon": "25 39 70 90", "Bordeaux": "24 33 47",
+    "Caen": "14 50 61", "Cergy-Pontoise": "92 95", "Châlons-en-Champagne": "08 10 51 52",
+    "Clermont-Ferrand": "03 15 43 63", "Dijon": "21 58 71 89", "Grenoble": "26 38 73 74", "Lille": "59 62",
+    "Limoges": "19 23 36 87", "Lyon": "01 07 42 69", "Marseille": "04 05 13", "Melun": "77 94",
+    "Montpellier": "11 34 66", "Montreuil": "93", "Nancy": "54 55 88", "Nantes": "44 49 53 72 85",
+    "Nice": "06", "Nîmes": "30 48 84", "Orléans": "18 28 37 41 45", "Paris": "75", "Pau": "32 40 64 65",
+    "Poitiers": "16 17 79 86", "Rennes": "22 29 35 56", "Rouen": "27 76", "Strasbourg": "57 67 68",
+    "Toulon": "83", "Toulouse": "09 12 31 46 81 82", "Versailles": "78 91",
+    "la Guadeloupe": "971", "la Martinique": "972", "la Guyane": "973", "La Réunion": "974", "Mayotte": "976",
+}
+# Ressorts des cours administratives d'appel (art. R221-7) : siège de la CAA -> tribunaux administratifs.
+CAA_TRIBUNAUX = {
+    "Bordeaux": ["Bordeaux", "Limoges", "Pau", "Poitiers", "la Guadeloupe", "la Martinique", "la Guyane",
+                 "La Réunion", "Mayotte"],
+    "Douai": ["Amiens", "Lille", "Rouen"], "Lyon": ["Clermont-Ferrand", "Dijon", "Grenoble", "Lyon"],
+    "Marseille": ["Bastia", "Marseille", "Nice", "Toulon"],
+    "Nancy": ["Besançon", "Châlons-en-Champagne", "Nancy", "Strasbourg"],
+    "Nantes": ["Caen", "Nantes", "Orléans", "Rennes"], "Paris": ["Melun", "Paris"],
+    "Toulouse": ["Montpellier", "Nîmes", "Toulouse"], "Versailles": ["Cergy-Pontoise", "Montreuil", "Versailles"],
+}
+SIEGES_OUTRE_MER = {"la Guadeloupe": "Basse-Terre", "la Martinique": "Schoelcher", "la Guyane": "Cayenne",
+                    "La Réunion": "Saint-Denis", "Mayotte": "Mamoudzou"}
+COMPETENCE = ("https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/"
+              "api-lannuaire-administration-locale-competence-geographique/records")
 
 
-def court_name(nom: str, prefix: str) -> str:
-    """« Tribunal administratif - Lille » -> « Tribunal administratif de Lille »."""
-    place = re.sub(rf"^{prefix}\s*[-:–]?\s*(de |d'|du )?", "", nom or "", flags=re.I).strip()
-    article = "d'" if norm(place)[:1] in "aeiouy" else "de "
-    return f"{prefix} {article}{place}".replace("de Le ", "du ")
+def court_name(prefix: str, place: str) -> str:
+    """(« Tribunal administratif », « Orléans ») -> « Tribunal administratif d'Orléans »."""
+    if place[:3].lower() in ("la ", "le "):
+        return f"{prefix} de {place}"
+    return f"{prefix} {'d' + chr(39) if norm(place)[:1] in 'aeiouy' else 'de '}{place}"
 
 
-def load_administratif() -> tuple[dict[str, dict], dict]:
-    progress("Téléchargement des juridictions administratives (annuaire service-public)", force=True)
-    ta, caa = annuaire("ta"), annuaire("caa")
-    out: dict[str, dict] = defaultdict(dict)
-    for rec in ta:
-        for c in rec["communes"]:
-            out[c]["ta_nom"] = court_name(rec["nom"], "Tribunal administratif")
-    for rec in caa:
-        for c in rec["communes"]:
-            out[c]["caa_nom"] = court_name(rec["nom"], "Cour administrative d'appel")
-    meta = {"ta": len(ta), "caa": len(caa),
-            "ta_communes": {court_name(r["nom"], "Tribunal administratif"): len(r["communes"]) for r in ta},
-            "caa_communes": {court_name(r["nom"], "Cour administrative d'appel"): len(r["communes"]) for r in caa},
-            "caa_hierarchie": [str(r.get("hierarchie"))[:300] for r in caa[:2]],
-            "ta_hierarchie": [str(r.get("hierarchie"))[:300] for r in ta[:2]]}
-    log(f"Juridictions administratives : {len(ta)} TA, {len(caa)} CAA")
-    return dict(out), meta
+def ressorts_administratifs() -> dict[str, dict]:
+    """Code département -> {ta_nom, caa_nom}."""
+    caa_of = {ta: caa for caa, tas in CAA_TRIBUNAUX.items() for ta in tas}
+    out = {}
+    for ta, deps in TA_DEPARTEMENTS.items():
+        for d in deps.split():
+            out[d] = {"ta_nom": court_name("Tribunal administratif", ta),
+                      "caa_nom": court_name("Cour administrative d'appel", caa_of[ta]),
+                      "ta_siege": ta, "caa_siege": caa_of[ta]}
+    return out
+
+
+def annuaire_noms(ids: set[str], cache: dict) -> list[str]:
+    todo = [i for i in ids if i not in cache]
+    if todo:
+        where = urllib.parse.quote(" or ".join(f'id="{i}"' for i in todo))
+        for rec in get_json(f"{ANNUAIRE}?limit=20&select=id,nom&where={where}").get("results", []):
+            cache[rec["id"]] = rec.get("nom") or ""
+    return [cache.get(i, "") for i in ids]
+
+
+def controle_annuaire(communes: dict, ressorts: dict) -> tuple[list[str], int]:
+    """Compare la table légale au jeu « compétence géographique » de l'annuaire service-public,
+    pour la commune la plus peuplée de chaque département."""
+    top = {}
+    for c in communes.values():
+        d = c["code_departement"]
+        if d in ressorts and (d not in top or c["population"] > top[d]["population"]):
+            top[d] = c
+    cache, ecarts, verifies = {}, [], 0
+    for d, c in progress_iter(sorted(top.items()), "Contrôle des ressorts administratifs (annuaire)"):
+        try:
+            where = urllib.parse.quote(f'code_insee_commune="{c["code_insee"]}" and '
+                                       f'(code_type_service_local="ta" or code_type_service_local="caa")')
+            recs = get_json(f"{COMPETENCE}?limit=10&where={where}").get("results", [])
+        except Exception as exc:
+            ecarts.append(f"{d} {c['nom']} : annuaire injoignable ({exc})")
+            continue
+        for rec in recs:
+            ids = rec.get("id_service_local")
+            ids = set(json.loads(ids) if isinstance(ids, str) else (ids or []))
+            noms = annuaire_noms(ids, cache)
+            kind = rec.get("code_type_service_local")
+            attendu = ressorts[d]["ta_siege" if kind == "ta" else "caa_siege"]
+            variantes = {norm(attendu), norm(SIEGES_OUTRE_MER.get(attendu, attendu))}
+            if not any(v in norm(n) for v in variantes for n in noms):
+                ecarts.append(f"{d} {c['nom']} ({kind}) : table légale « {attendu} », annuaire {noms}")
+            else:
+                verifies += 1
+    return ecarts, verifies
+
+
+def progress_iter(items, phase):
+    items = list(items)
+    for i, it in enumerate(items):
+        progress(phase, i, len(items))
+        yield it
+    progress(phase, len(items), len(items))
+
+
+def load_administratif(communes: dict) -> tuple[dict[str, dict], dict]:
+    ressorts = ressorts_administratifs()
+    out = {code: {k: ressorts[c["code_departement"]][k] for k in ("ta_nom", "caa_nom")}
+           for code, c in communes.items() if c["code_departement"] in ressorts}
+    ecarts, verifies = controle_annuaire(communes, ressorts)
+    log(f"Juridictions administratives : {len({r['ta_nom'] for r in ressorts.values()})} TA, "
+        f"{len(CAA_TRIBUNAUX)} CAA (CJA R221-3 et R221-7)")
+    return out, {"ecarts": ecarts, "verifies": verifies, "departements": sorted(ressorts)}
 
 
 def load_dfs_locations() -> list[dict]:
@@ -300,10 +367,12 @@ def check(rows: list[dict], zones: list[dict], judiciaire_meta, admin_meta, zone
         report.append("  ✗ moins de 90 départements rattachés")
     report += [f"  ⚠ {w}" for w in zone_warnings[:30]]
     report.append(f"Source judiciaire : {judiciaire_meta['fichier']} (modifié le {judiciaire_meta['modifie_le']})")
-    report.append(f"Annuaire : {admin_meta['ta']} TA, {admin_meta['caa']} CAA ; communes par CAA : "
-                  + ", ".join(f"{k} {v}" for k, v in admin_meta["caa_communes"].items()))
-    report.append("  Communes par TA : " + ", ".join(f"{k.removeprefix('Tribunal administratif ')} {v}"
-                                                      for k, v in sorted(admin_meta["ta_communes"].items())))
+    report.append(f"Ressorts administratifs : {admin_meta['verifies']} rattachements confirmés par l'annuaire "
+                  f"service-public, {len(admin_meta['ecarts'])} écart(s)")
+    report += [f"  ⚠ {e}" for e in admin_meta["ecarts"][:20]]
+    if len(admin_meta["ecarts"]) > 5:
+        ok = False
+        report.append("  ✗ trop d'écarts avec l'annuaire : table des ressorts administratifs à revoir")
     return ok, report
 
 
@@ -383,28 +452,13 @@ def write_bq(project: str, communes: list[dict], zones: list[dict], meta: dict) 
 
 # --------------------------------------------------------------------------- #
 def inspect() -> None:
-    base = ("https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/"
-            "api-lannuaire-administration-locale-competence-geographique")
-    meta = get_json(base)
-    log("Jeu « compétence géographique » : champs")
-    for f in meta.get("fields", []):
-        log(f"  {f.get('name')} ({f.get('type')}) : {f.get('label')} {f.get('description') or ''}"[:300])
-    recs = get_json(f"{base}/records?limit=3")
-    log(f"  {recs.get('total_count')} enregistrements ; exemples :")
-    for r in recs.get("results", []):
-        log(f"  {json.dumps(r, ensure_ascii=False)[:1200]}")
-    for q in ('"ta"', '"caa"', '"Lille"'):
-        try:
-            res = get_json(f"{base}/records?limit=3&where=" + urllib.parse.quote(f"search({q})"))
-            log(f"  search({q}) : {res.get('total_count')}")
-            for r in res.get("results", [])[:2]:
-                log(f"    {json.dumps(r, ensure_ascii=False)[:900]}")
-        except Exception as exc:
-            log(f"  search({q}) : ✗ {exc}")
-    text = get("https://fr.wikipedia.org/w/index.php?title=Tribunal_administratif_(France)&action=raw").decode("utf-8")
-    i = text.find("== Liste et ressort des tribunaux administratifs")
-    log("\nWikipédia, section des ressorts :")
-    log(text[i:i + 9000])
+    """Aperçu brut des sources : en-tête du fichier des juridictions et table des ressorts administratifs."""
+    meta = latest_csv(JURIDICTIONS_DATASET)
+    log(f"Fichier des juridictions : {meta.get('title')} ({meta.get('last_modified')})")
+    log("\n".join(decode(get(meta["url"])).splitlines()[:5]))
+    log("\nRessorts administratifs (CJA R221-3 / R221-7) :")
+    for d, r in sorted(ressorts_administratifs().items()):
+        log(f"  {d:<4} {r['ta_nom']:<45} {r['caa_nom']}")
 
 
 def main() -> None:
@@ -421,7 +475,7 @@ def main() -> None:
         return inspect()
     communes, departements = load_communes()
     judiciaire, jmeta = load_judiciaire()
-    administratif, ameta = load_administratif()
+    administratif, ameta = load_administratif(communes)
     zones, zwarn = build_zones(load_dfs_locations(), communes, departements, a.min_population)
     rows = build_communes(communes, judiciaire, administratif)
     ok, report = check(rows, zones, jmeta, ameta, zwarn)

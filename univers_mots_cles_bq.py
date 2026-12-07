@@ -116,7 +116,8 @@ TABLES: dict[str, dict] = {
         ("probability", "FLOAT64", "Probabilité"),
         ("secondary_intents", "ARRAY<STRUCT<intent STRING, probability FLOAT64>>",
          "Intentions secondaires")]},
-    "ads_volumes": {"description": "A4 : volumes et CPC Google Ads, 12 mois d'historique, par zone",
+    "ads_volumes": {"description": "A4 (France) et A6 (départements, grandes villes) : volumes et CPC Google Ads, "
+                                   "12 mois d'historique, par zone (location_code, voir referentiel.zones_dataforseo)",
                     "cluster": ["location_code", "keyword_norm"], "columns": RUN + [
         ("location_code", "INT64", "Zone")] + KW + [
         ("search_volume", "INT64", "Volume mensuel moyen"),
@@ -153,10 +154,13 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
     def stamped(doc):
         return {"run_id": run_id, "collected_at": bq_ts(doc.get("collected_at") or manifest["started_at"])}
 
-    # A4
+    # A4 (France) et A6 (départements, grandes villes) : même format Google Ads, distingués par location_code
     ads_rows, ads_main = [], {}
-    for name in track(store.list("a4"), "Lecture des volumes Google Ads (A4)"):
-        doc = store.read(f"a4/{name}")
+    files = [("a4", n) for n in store.list("a4")] + [("a6", n) for n in store.list("a6") if not n.startswith("_")]
+    for folder, name in track(files, "Lecture des volumes Google Ads (A4, A6)"):
+        if name.startswith("_"):
+            continue
+        doc = store.read(f"{folder}/{name}")
         for r in doc.get("result") or []:
             row = {**stamped(doc), "location_code": to_int(r.get("location_code")),
                    "keyword": r.get("keyword"), "keyword_norm": normalize(r.get("keyword") or ""),
