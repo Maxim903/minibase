@@ -577,9 +577,17 @@ def step_labs_batch(api, store, folder: str, endpoint: str, keywords: list[str],
 # Estimation
 # --------------------------------------------------------------------------- #
 def estimate(store: Store, notions: list[dict], a) -> list[tuple[str, int, float, str]]:
-    n_a1 = sum(not store.exists(f"a1/{n['notion_id']}.json") for n in notions)
-    n_a2 = sum(not store.exists(f"a2/{n['notion_id']}.json")
-               or a2_failed(store.read(f"a2/{n['notion_id']}.json")) for n in notions)
+    # Fichier absent ou écrit avec un refus de crédit : la notion sera (re)collectée et payée.
+    def todo(n: dict) -> tuple[bool, bool]:
+        a1 = store.exists(f"a1/{n['notion_id']}.json")
+        a2 = store.exists(f"a2/{n['notion_id']}.json")
+        return (not a1 or a1_failed(store.read(f"a1/{n['notion_id']}.json")),
+                not a2 or a2_failed(store.read(f"a2/{n['notion_id']}.json")))
+    with ThreadPoolExecutor(max_workers=max(a.workers, 16)) as pool:
+        flags = list(pool.map(todo, notions))
+    n_a1 = sum(f[0] for f in flags)
+    n_a2 = sum(f[1] for f in flags)
+    a.a1_redo = sum(f[0] and store.exists(f"a1/{n['notion_id']}.json") for f, n in zip(flags, notions))
     universe = store.read("universe.json")
     if universe:
         k, how = len(universe["keywords"]), "univers réel"
@@ -650,6 +658,7 @@ def cmd_collect(a) -> None:
                                                           "min_volume", "ads_locations")},
                     "notions_source": a.notions_csv or a.notions_bq}
 
+    a.a1_redo = 0
     rows = estimate(store, notions, a)
     log(f"\nExécution {run_id} · {len(notions)} notions · stockage {store.uri}")
     log(f"{'Étape':<38}{'volume':>10}{'coût max':>11}")
@@ -668,6 +677,7 @@ def cmd_collect(a) -> None:
     (store.local / "estimate.json").write_text(json.dumps({
         "run_id": run_id, "notions": len(notions), "total": round(total, 4), "max_cost": a.max_cost,
         "spent": round(spent, 4), "needed_cap": math.ceil(spent + total) if spent else None,
+        "a1_redo": a.a1_redo, "keep_collected": bool(a.keep_collected),
         "rows": [{"step": n, "volume": v, "cost": round(c, 4), "note": note} for n, v, c, note in rows],
         "sample": [n["libelle_notion"] for n in notions[:12]]}, ensure_ascii=False), encoding="utf-8")
     if a.dry_run:

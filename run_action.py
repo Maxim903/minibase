@@ -316,10 +316,18 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
                                   "columns": ["Étape", "Volume", "Coût max", "Hypothèse"],
                                   "rows": [[r["step"], fmt_int(r["volume"]), money(r["cost"]), r["note"]]
                                            for r in e["rows"]]})
+            notes = []
+            if e.get("a1_redo") and not e.get("keep_collected"):
+                notes.append(f"Attention : {fmt_int(e['a1_redo'])} notion(s) de cette collecte n'ont aucun résultat A1 "
+                             "(crédit épuisé) et seraient recollectées, ce qui est compté ci-dessus. Pour ne garder que "
+                             "les notions déjà collectées, relancez l'estimation en cochant « seulement les notions "
+                             "déjà collectées ».")
             if e.get("sample"):
                 more = e["notions"] - len(e["sample"])
-                res["notes"] = ["Notions retenues : " + ", ".join(e["sample"])
-                                + (f" et {more} autre(s)." if more > 0 else ".")]
+                notes.append("Notions retenues : " + ", ".join(e["sample"])
+                             + (f" et {more} autre(s)." if more > 0 else "."))
+            if notes:
+                res["notes"] = notes
     elif action in ("famille_a_collecte", "famille_a_bq"):
         run_id = ctx.get("run_id")
         local = ROOT / "resultats" / "univers_mots_cles" / (run_id or "")
