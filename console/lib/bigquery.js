@@ -35,8 +35,11 @@ export function project() {
 
 const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
 
+// Un seul jeton pour BigQuery et la lecture du bucket ; les droits réels viennent des rôles IAM.
+const SCOPES = "https://www.googleapis.com/auth/bigquery https://www.googleapis.com/auth/devstorage.read_only";
+
 let pendingToken = null;
-function accessToken() {
+export function accessToken() {
   const now = Math.floor(Date.now() / 1000);
   if (cachedToken.value && cachedToken.exp - 60 > now) return Promise.resolve(cachedToken.value);
   // Requêtes parallèles : un seul échange de jeton.
@@ -48,7 +51,7 @@ async function fetchToken(now) {
   const key = serviceAccount();
   const aud = key.token_uri || "https://oauth2.googleapis.com/token";
   const unsigned = `${b64url({ alg: "RS256", typ: "JWT" })}.${b64url({
-    iss: key.client_email, scope: "https://www.googleapis.com/auth/bigquery", aud, iat: now, exp: now + 3600,
+    iss: key.client_email, scope: SCOPES, aud, iat: now, exp: now + 3600,
   })}`;
   const signature = createSign("RSA-SHA256").update(unsigned).sign(key.private_key, "base64url");
   const res = await fetch(aud, {
@@ -73,6 +76,20 @@ function convert(value, field) {
     case "TIMESTAMP": return new Date(Number(value) * 1000).toISOString();
     default: return value;
   }
+}
+
+async function rest(path) {
+  const api = (process.env.BIGQUERY_API || "https://bigquery.googleapis.com").replace(/\/$/, "");
+  const res = await fetch(`${api}/bigquery/v2/projects/${project()}${path}`, {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`BigQuery : ${data.error?.message || `erreur ${res.status}`}`);
+  return data;
+}
+
+export function dataset(name) {
+  return rest(`/datasets/${encodeURIComponent(name)}`);
 }
 
 export async function query(sql) {

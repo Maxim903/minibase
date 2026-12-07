@@ -429,12 +429,142 @@ async function loadDashboard(refresh = false) {
 }
 $("dashboard-refresh").addEventListener("click", () => loadDashboard(true));
 
+/* Inventaire : datasets, bucket, comparaison ------------------------------------------ */
+function bytes(n) {
+  if (!n) return "0 o";
+  const units = ["o", "Ko", "Mo", "Go", "To"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: i ? 1 : 0 }).format(n / 1024 ** i)} ${units[i]}`;
+}
+const stamp = (when) => (when ? dateFmt.format(new Date(when)) : "–");
+
+const RUN_STATUS = {
+  charge: ["success", "Chargé", "Fichiers présents dans le bucket et lignes présentes dans BigQuery."],
+  a_charger: ["running", "À charger", "Fichiers complets dans le bucket, rien dans BigQuery : lancez le chargement."],
+  incomplet: ["queued", "Incomplet", "Collecte interrompue ou en cours : fichiers incomplets, rien à charger pour l'instant."],
+  absent_bucket: ["failure", "Absent du bucket", "Lignes dans BigQuery mais plus aucun fichier dans le bucket."],
+  bq_inconnu: ["cancelled", "Inconnu", "BigQuery n'a pas pu être lu."],
+  bucket_inconnu: ["cancelled", "Inconnu", "Le bucket n'a pas pu être lu."],
+};
+
+function datasetCard(d) {
+  const rows = d.tables.reduce((a, t) => a + (t.rows || 0), 0);
+  const size = d.tables.reduce((a, t) => a + (t.bytes || 0), 0);
+  return el("section", { class: "panel wide inv" },
+    el("h3", {}, el("span", { text: d.label }), " ", el("code", { text: `${d.project}.${d.name}` })),
+    d.description ? el("p", { class: "result-note", text: d.description }) : null,
+    el("p", { class: "inv-summary", text: `${d.tables.length} tables · ${num(rows)} lignes · ${bytes(size)} · région ${d.location || "?"}` }),
+    el("div", { class: "tbl-list", role: "list" },
+      el("div", { class: "tbl-row tbl-head", "aria-hidden": "true" },
+        ...["Table", "Lignes", "Colonnes", "Taille", "Modifiée"].map((h, i) => el("span", { class: i ? "num" : null, text: h }))),
+      d.tables.map((t) => el("details", { class: "tbl", role: "listitem" },
+        el("summary", { class: "tbl-row" },
+          el("span", {}, el("code", { text: t.name }), t.kind === "vue" ? " (vue)" : "",
+            t.description ? el("small", { text: t.description }) : null),
+          el("span", { class: "num", text: num(t.rows) }),
+          el("span", { class: "num", text: num(t.columns.length) }),
+          el("span", { class: "num", text: bytes(t.bytes) }),
+          el("span", { class: "num", text: stamp(t.modified) })),
+        el("div", { class: "table-wrap" }, el("table", { class: "result-table cols" },
+          el("thead", {}, el("tr", {}, ["Colonne", "Type", "Description"].map((h) => el("th", { scope: "col", text: h })))),
+          el("tbody", {}, t.columns.map((c) => el("tr", {},
+            el("td", {}, el("code", { text: c.name }),
+              c.partition ? el("span", { class: "badge", text: "partition" }) : null,
+              c.cluster ? el("span", { class: "badge", text: `cluster ${c.cluster}` }) : null),
+            el("td", { class: "type", text: c.type }),
+            el("td", { text: c.description || "–" }))))))))));
+}
+
+function bucketCard(b) {
+  return el("section", { class: "panel wide inv" },
+    el("h3", {}, el("span", { text: "Bucket" }), " ", el("code", { text: `gs://${b.name}` })),
+    el("p", { class: "inv-summary", text: `${num(b.objects)} objets · ${bytes(b.bytes)}${b.truncated ? " · liste tronquée (bucket très volumineux)" : ""}` }),
+    table([
+      ["Dossier", (p) => p.prefix], ["Objets", (p) => num(p.objects) + (p.truncated ? " +" : ""), true],
+      ["Taille", (p) => bytes(p.bytes), true], ["Dernière modification", (p) => stamp(p.updated), true],
+    ], b.prefixes, "Le bucket est vide."),
+    el("p", {}, extLink(`https://console.cloud.google.com/storage/browser/${b.name}`, "Ouvrir le bucket dans la console Google Cloud")));
+}
+
+async function reloadRun(reload, button, note) {
+  button.disabled = true;
+  try {
+    await api("/api/dispatch", { method: "POST", body: { action: reload.action, params: { target: reload.target } } });
+    note.textContent = "Chargement lancé : suivez-le dans l'onglet « Lancer et suivre ».";
+    setTimeout(refreshRuns, 3000);
+  } catch (err) {
+    note.textContent = err.message;
+    button.disabled = false;
+  }
+}
+
+function comparisonCard(c) {
+  const t = c.totals;
+  const note = el("p", { class: "result-note", role: "status" });
+  const rows = c.rows.map((r) => {
+    const [cls, label, help] = RUN_STATUS[r.status];
+    const bqTables = r.bq ? Object.entries(r.bq).sort(([a], [b]) => a.localeCompare(b)) : [];
+    const action = r.reload ? el("button", { type: "button", class: "copy", text: "Charger dans BigQuery" }) : null;
+    if (action) action.addEventListener("click", () => reloadRun(r.reload, action, note));
+    return el("tr", {},
+      el("td", {}, el("code", { text: r.run })),
+      el("td", { class: "num" }, r.bucket ? `${num(r.bucket.objects)} fichiers · ${bytes(r.bucket.bytes)}` : "–",
+        r.bucket ? el("small", { text: Object.entries(r.bucket.folders).map(([f, n]) => `${f} ${n}`).join(" · ") }) : null),
+      el("td", {}, r.bucket?.ndjson.length ? r.bucket.ndjson.join(", ") : "–"),
+      el("td", { class: "num" }, r.bq ? num(r.bq_rows) : "–",
+        bqTables.length ? el("small", { text: bqTables.map(([k, n]) => `${k} ${num(n)}`).join(" · ") }) : null),
+      el("td", {}, el("span", { class: `stamp ${cls}`, title: help, text: label }), action ? el("br") : null, action));
+  });
+  return el("section", { class: "panel wide inv" },
+    el("h3", { text: `Bucket ↔ BigQuery : ${c.label}` }),
+    el("p", { class: "inv-summary", text: `${t.bucket} exécution(s) dans gs://…/${c.prefix} · ${t.bigquery} dans le dataset ${c.dataset} · `
+      + `${t.charge} chargée(s), ${t.a_charger} à charger, ${t.incomplet} incomplète(s), ${t.absent_bucket} absente(s) du bucket` }),
+    c.partial ? el("p", { class: "result-error", text: "Comparaison partielle : l'un des deux côtés n'a pas pu être lu (voir ci-dessus)." }) : null,
+    rows.length ? el("div", { class: "table-wrap" }, el("table", { class: "result-table compare" },
+      el("thead", {}, el("tr", {}, ["Exécution", "Bucket", "NDJSON préparés", "Lignes BigQuery", "Statut"].map((h, i) =>
+        el("th", { scope: "col", class: i === 1 || i === 3 ? "num" : null, text: h })))),
+      el("tbody", {}, rows))) : el("p", { class: "empty", text: "Aucune exécution, ni dans le bucket ni dans BigQuery." }),
+    note,
+    el("p", { class: "legend-status" }, Object.entries(RUN_STATUS).slice(0, 4).map(([, [cls, label, help]]) =>
+      el("span", {}, el("span", { class: `stamp ${cls}`, text: label }), ` ${help}`))));
+}
+
+function renderInventory(d) {
+  const parts = [];
+  if (d.bigquery_error) parts.push(el("p", { class: "banner", text: `BigQuery : ${d.bigquery_error}` }));
+  else parts.push(...d.datasets.map(datasetCard));
+  if (d.bucket_error) parts.push(el("p", { class: "banner", text: `Bucket : ${d.bucket_error}` }));
+  else parts.push(bucketCard(d.bucket));
+  parts.push(...d.comparison.map(comparisonCard));
+  $("inventory").replaceChildren(el("div", { class: "panels" }, parts));
+  $("inventory-when").textContent = `Lu à ${new Date(d.generated_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · `;
+}
+
+async function loadInventory(refresh = false) {
+  const button = $("inventory-refresh");
+  button.disabled = true;
+  $("inventory-loading").hidden = false;
+  try {
+    renderInventory(await api(`/api/inventory${refresh ? "?refresh=1" : ""}`));
+    state.inventoryAt = Date.now();
+  } catch (err) {
+    if (err.message !== "Session expirée") {
+      $("inventory").replaceChildren(el("p", { class: "banner", text: `Inventaire indisponible : ${err.message}` }));
+    }
+  } finally {
+    $("inventory-loading").hidden = true;
+    button.disabled = false;
+  }
+}
+$("inventory-refresh").addEventListener("click", () => loadInventory(true));
+
 function showView(name) {
   for (const v of ["dashboard", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
   if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
+  if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));

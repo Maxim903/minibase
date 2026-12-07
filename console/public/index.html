@@ -47,6 +47,15 @@
       <p class="banner" id="dashboard-error" role="alert" hidden></p>
       <dl class="kpis" id="kpis"></dl>
       <div class="panels" id="panels"></div>
+
+      <div class="inventory-head">
+        <h2 id="inventory-title">Contenu des données</h2>
+        <p class="ledger-refresh"><span id="inventory-when" aria-live="polite"></span>
+          <button type="button" class="link-button" id="inventory-refresh">Actualiser l'inventaire</button></p>
+      </div>
+      <p class="section-note">Ce que contiennent réellement les datasets BigQuery et le bucket, et pour chaque exécution, si ses fichiers ont bien été chargés.</p>
+      <p class="loading" id="inventory-loading">Inventaire en cours de lecture…</p>
+      <div id="inventory" aria-labelledby="inventory-title"></div>
     </section>
 
     <div class="workspace" id="workspace" hidden>
