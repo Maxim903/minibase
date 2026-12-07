@@ -74,7 +74,16 @@ base64 -w0 cle-lecture.json; echo
 rm cle-lecture.json
 ```
 
-Coller la ligne base64 dans la variable Vercel `GCP_SA_KEY` (cocher *Sensitive*), puis redéployer. Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
+Coller la ligne base64 dans la variable Vercel `GCP_SA_KEY` (cocher *Sensitive*), puis redéployer.
+
+La section *Contenu des données* (inventaire des datasets, du bucket et comparaison exécution par exécution,
+cache de 5 minutes) lit aussi le bucket : donner au même compte la lecture seule sur `gs://minibase` :
+
+```bash
+gcloud storage buckets add-iam-policy-binding gs://minibase --member=serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com --role=roles/storage.objectViewer
+```
+
+Variable facultative : `GCS_BUCKET` (défaut `minibase`). Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
 
 ## Sécurité
 
