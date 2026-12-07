@@ -65,10 +65,10 @@
   "referentiels_territoires": {
     "group": "Référentiels",
     "label": "Référentiels territoriaux",
-    "description": "Communes, ressorts des juridictions (tribunal judiciaire, prud'hommes, cour d'appel, tribunal administratif, cour administrative d'appel) et zones DataForSEO. « inspecter » affiche la structure des sources publiques, sans rien écrire.",
+    "description": "Communes, ressorts des juridictions (tribunal judiciaire, prud'hommes, cour d'appel, tribunal administratif, cour administrative d'appel) et zones DataForSEO. « verifier » construit les tables et affiche les contrôles sans rien écrire ; « charger » les écrit dans le dataset referentiel (rien n'est écrit si les contrôles échouent).",
     "cost": "gratuit",
     "params": [
-      {"name": "mode", "label": "Mode", "type": "string", "required": true, "max_length": 20, "pattern": "^(inspecter)$", "default": "inspecter"}
+      {"name": "mode", "label": "Mode", "type": "string", "required": true, "max_length": 20, "pattern": "^(verifier|charger|inspecter)$", "default": "verifier", "placeholder": "verifier, charger ou inspecter"}
     ]
   }
 }

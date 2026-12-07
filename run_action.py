@@ -145,7 +145,8 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
             ctx["run_id"] = p["target"]
         return [[PY, "univers_mots_cles_bq.py", *(["--all"] if p["target"] == "all" else [p["target"]])]], ctx
     if action == "referentiels_territoires":
-        return [[PY, "referentiels_territoires.py", "--inspect"]], ctx
+        flag = {"inspecter": "--inspect", "verifier": "--check", "charger": "--load"}[p["mode"]]
+        return [[PY, "referentiels_territoires.py", flag]], ctx
     raise InvalidParams(f"action sans plan : {action}")
 
 
