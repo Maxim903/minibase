@@ -121,10 +121,12 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
             ctx["run_key"] = "/".join(p["target"].rstrip("/").split("/")[-2:])
         return [[PY, "keyword_360_bq.py", *(["--all"] if p["target"] == "all" else [p["target"]])]], ctx
     if action == "famille_a_estimation":
-        run_id = "estimation-" + new_run_id()
+        # Avec run_id : coût restant d'une collecte existante (rien n'est écrit, --dry-run).
+        run_id = p.get("run_id") or "estimation-" + new_run_id()
         ctx.update(estimate=ROOT / "resultats" / "univers_mots_cles" / run_id / "estimate.json")
         return [[PY, "univers_mots_cles.py", "--dry-run", "--run-id", run_id, *selection_args(p),
-                 "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"])]], ctx
+                 "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]),
+                 *(["--keep-collected"] if p.get("keep_collected") else [])]], ctx
     if action == "famille_a_collecte":
         run_id = p.get("run_id") or new_run_id()
         ctx.update(manifest=ROOT / "resultats" / "univers_mots_cles" / run_id / "manifest.json",
@@ -132,7 +134,8 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         cmds = [[PY, "univers_mots_cles.py", "--run-id", run_id, *selection_args(p),
                  "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]),
                  "--ads-locations", p["ads_locations"], "--steps", p["steps"],
-                 "--max-cost", str(p["max_cost"])]]
+                 "--max-cost", str(p["max_cost"]),
+                 *(["--keep-collected"] if p.get("keep_collected") else [])]]
         if p.get("load_bq"):
             cmds.append([PY, "univers_mots_cles_bq.py", run_id])
         return cmds, ctx
@@ -306,6 +309,9 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
         if e:
             fig("Notions sélectionnées", fmt_int(e["notions"]))
             fig("Coût maximal estimé", money(e["total"]))
+            if e.get("spent"):
+                fig("Déjà dépensé (collecte existante)", money(e["spent"]))
+                fig("Plafond de dépense à saisir", f"au moins {e['needed_cap']} $")
             res["tables"].append({"title": "Estimation par étape (plafonds)",
                                   "columns": ["Étape", "Volume", "Coût max", "Hypothèse"],
                                   "rows": [[r["step"], fmt_int(r["volume"]), money(r["cost"]), r["note"]]

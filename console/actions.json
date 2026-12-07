@@ -30,7 +30,9 @@
       {"name": "max_notions", "label": "Nombre max de notions (vide = toutes)", "type": "int", "min": 1, "max": 5000},
       {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture (vide = aucun filtre)"},
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
-      {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10}
+      {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10},
+      {"name": "run_id", "label": "Collecte existante à évaluer (run_id, vide = nouvelle collecte)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$", "placeholder": "ex. : 20261207-204443"},
+      {"name": "keep_collected", "label": "Avec un run_id : seulement les notions déjà collectées", "type": "bool", "default": false}
     ]
   },
   "famille_a_collecte": {
@@ -46,6 +48,7 @@
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10},
       {"name": "ads_locations", "label": "Zones Google Ads (codes séparés par des virgules)", "type": "string", "max_length": 100, "pattern": "^[0-9]+(,[0-9]+)*$", "default": "2250"},
       {"name": "steps", "label": "Étapes", "type": "string", "max_length": 20, "pattern": "^a[1-5](,a[1-5])*$", "default": "a1,a2,a3,a4,a5"},
+      {"name": "keep_collected", "label": "Avec un run_id : terminer la collecte sur les seules notions déjà collectées (les autres sont abandonnées)", "type": "bool", "default": false},
       {"name": "max_cost", "label": "Plafond de dépense ($)", "type": "float", "min": 0.1, "max": 500, "default": 25, "required": true},
       {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
     ]
