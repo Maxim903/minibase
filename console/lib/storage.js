@@ -42,3 +42,12 @@ export async function list(prefix = "", { delimiter, maxPages = 10 } = {}) {
   } while (pageToken && pages < maxPages);
   return { items, prefixes: [...prefixes], truncated: Boolean(pageToken) };
 }
+
+/** Lit un objet JSON du bucket ; null s'il n'existe pas (ou plus). */
+export async function readJson(name) {
+  const url = `${API()}/storage/v1/b/${encodeURIComponent(bucketName())}/o/${encodeURIComponent(name)}?alt=media`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken()}` } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Cloud Storage : erreur ${res.status}`);
+  return res.json().catch(() => null);
+}

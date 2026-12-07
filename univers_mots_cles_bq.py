@@ -46,6 +46,7 @@ from pathlib import Path
 from bq_utils import bq_ts, build_load_sql, check_columns, run_sql, to_float, to_int, to_ndjson
 from keyword_360 import (DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, light_stem, normalize,
                          tokens)
+from progress import progress, track
 from univers_mots_cles import DEFAULT_OUT, DEFAULT_PREFIX, INTENT_FR, Store, a2_suggestions, log, now_iso
 
 DEFAULT_DATASET = "univers_mots_cles"
@@ -154,7 +155,7 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
 
     # A4
     ads_rows, ads_main = [], {}
-    for name in store.list("a4"):
+    for name in track(store.list("a4"), "Lecture des volumes Google Ads (A4)"):
         doc = store.read(f"a4/{name}")
         for r in doc.get("result") or []:
             row = {**stamped(doc), "location_code": to_int(r.get("location_code")),
@@ -171,7 +172,7 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
 
     # A3
     intent_rows, intent_of = [], {}
-    for name in store.list("a3"):
+    for name in track(store.list("a3"), "Lecture des intentions (A3)"):
         doc = store.read(f"a3/{name}")
         for res in doc.get("result") or []:
             for it in res.get("items") or []:
@@ -188,7 +189,7 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
 
     # A5 : chaque relevé mensuel donne 12 mois ; le relevé le plus récent fait foi pour un mois donné
     hist_rows = []
-    for name in store.list("a5"):
+    for name in track(store.list("a5"), "Lecture de l'historique (A5)"):
         doc = store.read(f"a5/{name}")
         for res in doc.get("result") or []:
             for it in res.get("items") or []:
@@ -206,7 +207,7 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
     # A2
     seed_of = {n["notion_id"]: n["seed"] for n in notions}
     ac_rows = []
-    for n in notions:
+    for n in track(notions, "Lecture des suggestions (A2)"):
         doc = store.read(f"a2/{n['notion_id']}.json") or {}
         for it in a2_suggestions(doc):
             ac_rows.append({**stamped(doc), "notion_id": n["notion_id"], "seed": seed_of[n["notion_id"]],
@@ -360,6 +361,7 @@ def main() -> None:
     if a.sql_only:
         print(sql)
         return
+    progress("Chargement dans BigQuery (requête unique, quelques secondes à quelques minutes)", force=True)
     counts = run_sql(sql, a.project, a.location)
     log(f"\n✔ {len(run_ids)} collecte(s) chargée(s) dans {a.project}.{a.dataset}")
     for table, n in counts:

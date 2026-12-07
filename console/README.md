@@ -90,6 +90,13 @@ L'onglet *Données* présente le contenu d'une analyse mot-clé 360° ou d'une c
 le même compte `console-lecture`, sans droit supplémentaire ; l'identifiant de l'exécution choisie
 est passé à BigQuery comme paramètre de requête.
 
+### Barre d'avancement
+
+Pendant une exécution, les scripts signalent leur avancement (lignes `##progress`, module `progress.py`) :
+`run_action.py` dépose le dernier état toutes les 4 s dans `gs://minibase/_console/progress/<id GitHub>.json`,
+la console le lit à chaque actualisation du registre (toutes les 5 s) et le fichier est supprimé à la fin.
+Aucun droit supplémentaire : le compte GitHub Actions écrit déjà dans le bucket, `console-lecture` le lit.
+
 ### 4. Référentiel des notions (onglet *Notions*)
 
 La table `test-barometre-juridique.referentiel.notions` est la liste de référence des collectes famille A :

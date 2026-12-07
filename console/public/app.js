@@ -303,6 +303,35 @@ async function loadDetail(run, box) {
   }
 }
 
+/* Barre d'avancement d'une exécution en cours (état déposé par run_action.py dans le bucket) */
+function progressBlock(run) {
+  if (run.status !== "in_progress") return null;
+  const p = run.progress;
+  const known = p && Number.isFinite(p.total) && p.total > 0 && Number.isFinite(p.done);
+  const ratio = known ? Math.min(1, p.done / p.total) : null;
+  const fill = el("span", { class: "progress-fill" });
+  if (ratio !== null) fill.style.width = `${Math.max(1, ratio * 100)}%`; // CSSOM, permis par la CSP
+  const bar = el("span", { class: `progress-track${ratio === null ? " indeterminate" : ""}`, role: "progressbar",
+    "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": ratio === null ? null : String(Math.round(ratio * 100)),
+    "aria-label": "Avancement" }, fill);
+  const head = [];
+  if (p?.command) head.push(p.commands > 1 ? `${p.command} (${p.command_index}/${p.commands})` : p.command);
+  if (p?.part) head.push(`étape ${p.part}/${p.parts}`);
+  const line = [];
+  line.push(p?.phase || (p ? "Démarrage…" : "Démarrage de l'exécution…"));
+  if (known) line.push(`${num(p.done)} / ${num(p.total)} (${Math.floor(ratio * 100)} %)`);
+  if (Number.isFinite(p?.cost)) line.push(`dépensé : ${usd(p.cost)}`);
+  let stale = null;
+  if (p?.updated_at) {
+    const mins = Math.floor((Date.now() - new Date(p.updated_at)) / 60000);
+    if (mins >= 2) stale = el("small", { class: "progress-stale", text: ` · dernière nouvelle il y a ${mins} min` });
+  }
+  return el("div", { class: "progress", "aria-live": "polite" },
+    head.length ? el("span", { class: "progress-head", text: head.join(" · ") }) : null,
+    bar,
+    el("span", { class: "progress-text" }, line.join(" · "), stale));
+}
+
 function renderRuns() {
   const list = $("ledger-list");
   $("ledger-empty").hidden = state.runs.length > 0;
@@ -324,7 +353,7 @@ function renderRuns() {
       if (open) loadDetail(run, detail);
     });
     if (state.open.has(run.id)) loadDetail(run, detail);
-    return el("li", { class: "entry" }, row, detail);
+    return el("li", { class: "entry" }, row, progressBlock(run), detail);
   }));
 }
 

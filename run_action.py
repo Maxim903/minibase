@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import sys
 from collections import deque
 from datetime import datetime, timezone
@@ -146,12 +147,98 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
     raise InvalidParams(f"action sans plan : {action}")
 
 
-def run(cmd: list[str]) -> tuple[int, list[str]]:
+PROGRESS_PREFIX = "##progress "
+COMMAND_LABELS = {
+    "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
+    "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
+}
+
+
+class ProgressReporter:
+    """
+    Dépose l'avancement dans gs://<bucket>/_console/progress/<GITHUB_RUN_ID>.json toutes les 4 s
+    (fil séparé : le traitement n'attend jamais le bucket). La console le lit pendant l'exécution ;
+    le fichier est supprimé à la fin. Sans GITHUB_RUN_ID (exécution locale) : rien n'est écrit.
+    """
+
+    def __init__(self, commands: list[list[str]]):
+        self.commands = commands
+        self.state: dict = {"started_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        self.dirty = False
+        self.blob = None
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        run_id = os.getenv("GITHUB_RUN_ID")
+        if not run_id or not run_id.isdigit():
+            return
+        try:
+            from google.cloud import storage
+            bucket = storage.Client(project=os.getenv("GOOGLE_CLOUD_PROJECT")).bucket(BUCKET)
+            self.blob = bucket.blob(f"_console/progress/{run_id}.json")
+            self.blob.cache_control = "no-store"
+        except Exception as exc:  # l'avancement n'est jamais bloquant
+            print(f"(avancement indisponible : {exc})", flush=True)
+            return
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+
+    def command(self, index: int, cmd: list[str]) -> None:
+        with self.lock:
+            self.state.update(command=COMMAND_LABELS.get(cmd[1], cmd[1]), command_index=index + 1,
+                              commands=len(self.commands), phase=None, done=None, total=None,
+                              part=None, parts=None, cost=None)
+            self.dirty = True
+
+    def update(self, line: str) -> None:
+        try:
+            data = json.loads(line[len(PROGRESS_PREFIX):])
+        except json.JSONDecodeError:
+            return
+        with self.lock:
+            if data.get("part") is None:
+                data.update(part=None, parts=None)
+            self.state.update({k: data.get(k) for k in ("phase", "done", "total", "part", "parts")})
+            if data.get("cost") is not None:
+                self.state["cost"] = data["cost"]
+            self.dirty = True
+
+    def _write(self) -> None:
+        with self.lock:
+            if not self.dirty:
+                return
+            self.dirty = False
+            body = json.dumps({**self.state, "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+                              ensure_ascii=False)
+        try:
+            self.blob.upload_from_string(body, content_type="application/json")
+        except Exception as exc:
+            print(f"(avancement non déposé : {exc})", flush=True)
+
+    def _loop(self) -> None:
+        while not self.stop.wait(4):
+            self._write()
+
+    def close(self) -> None:
+        if not self.blob:
+            return
+        self.stop.set()
+        self.thread.join(timeout=10)
+        try:
+            self.blob.delete()
+        except Exception:
+            pass
+
+
+def run(cmd: list[str], reporter: ProgressReporter | None = None) -> tuple[int, list[str]]:
     print(f"\n$ {' '.join(cmd[1:])}", flush=True)
     tail: deque[str] = deque(maxlen=60)
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             bufsize=1)
     for line in proc.stdout:
+        if line.startswith(PROGRESS_PREFIX):  # avancement : pour la console, pas pour le journal
+            if reporter:
+                reporter.update(line.strip())
+            continue
         print(line, end="", flush=True)
         tail.append(line.rstrip("\n"))
     return proc.wait(), list(tail)
@@ -387,11 +474,16 @@ def main() -> int:
                          ensure_ascii=False, indent=1))
         return 0
 
-    for cmd in cmds:
-        code, tail = run(cmd)
-        steps.append((cmd, code, tail))
-        if code != 0:
-            break
+    reporter = ProgressReporter(cmds)
+    try:
+        for i, cmd in enumerate(cmds):
+            reporter.command(i, cmd)
+            code, tail = run(cmd, reporter)
+            steps.append((cmd, code, tail))
+            if code != 0:
+                break
+    finally:
+        reporter.close()
     write_summary(summary(action, params, steps, ctx))
     emit_result(build_result(action, params, steps, ctx))
     return 0 if all(code == 0 for _, code, _ in steps) else 1
