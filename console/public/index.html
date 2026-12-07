@@ -33,6 +33,22 @@
       </form>
     </section>
 
+    <nav class="tabs" id="tabs" hidden aria-label="Vues">
+      <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
+      <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
+    </nav>
+
+    <section class="dashboard" id="dashboard" hidden aria-labelledby="dashboard-title">
+      <div class="dashboard-head">
+        <h2 id="dashboard-title">Tableau de bord</h2>
+        <p class="ledger-refresh"><span id="dashboard-when" aria-live="polite"></span>
+          <button type="button" class="link-button" id="dashboard-refresh">Actualiser</button></p>
+      </div>
+      <p class="banner" id="dashboard-error" role="alert" hidden></p>
+      <dl class="kpis" id="kpis"></dl>
+      <div class="panels" id="panels"></div>
+    </section>
+
     <div class="workspace" id="workspace" hidden>
       <section class="launch" aria-labelledby="launch-title">
         <h2 id="launch-title">Lancer</h2>

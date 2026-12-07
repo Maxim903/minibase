@@ -39,6 +39,8 @@ function showLogin(message) {
   stopPolling();
   $("loading").hidden = true;
   $("workspace").hidden = true;
+  $("dashboard").hidden = true;
+  $("tabs").hidden = true;
   $("logout").hidden = true;
   $("login").hidden = false;
   const err = $("login-error");
@@ -137,7 +139,10 @@ function renderActions() {
         try {
           const res = await api("/api/dispatch", { method: "POST", body: { action: key, params } });
           message.className = "form-ok";
-          message.textContent = `Lancée : ${res.label || spec.label}. Elle apparaît dans le registre d'ici quelques secondes.`;
+          const sent = spec.params.filter((p) => p.name in params)
+            .map((p) => `${p.label.replace(/ \(.*\)$/, "")} : ${p.type === "bool" ? (params[p.name] ? "oui" : "non") : params[p.name]}`);
+          message.textContent = `Lancée : ${res.label || spec.label}. Elle apparaît dans le registre d'ici quelques secondes.`
+            + (sent.length ? ` Paramètres envoyés : ${sent.join(" · ")}.` : "");
           setTimeout(refreshRuns, 3000);
           setTimeout(refreshRuns, 8000);
         } catch (err) {
@@ -328,6 +333,112 @@ function schedule(ms) {
 function stopPolling() { clearTimeout(state.timer); state.timer = null; }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("workspace").hidden) refreshRuns(); });
 
+/* Tableau de bord ------------------------------------------------------------------- */
+const nf = new Intl.NumberFormat("fr-FR");
+const num = (n) => (n === null || n === undefined ? "–" : nf.format(n));
+const usd = (n, d = 2) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n || 0)} $`;
+const day = (iso) => (iso ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(iso)) : "–");
+
+function panel(title, body, wide = false) {
+  return el("section", { class: `panel${wide ? " wide" : ""}` }, el("h3", { text: title }), body);
+}
+
+function table(columns, rows, empty) {
+  if (!rows.length) return el("p", { class: "empty", text: empty });
+  return el("div", { class: "table-wrap" }, el("table", { class: "result-table" },
+    el("thead", {}, el("tr", {}, columns.map(([label, , isNum]) => el("th", { scope: "col", class: isNum ? "num" : null, text: label })))),
+    el("tbody", {}, rows.map((r) => el("tr", {}, columns.map(([, get, isNum]) =>
+      el("td", { class: isNum ? "num" : null, text: get(r) })))))));
+}
+
+function bar(kind, ratio) {
+  const node = el("span", { class: `bar ${kind}` });
+  node.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`; // CSSOM : permis par la CSP, contrairement à style=""
+  return node;
+}
+
+function spendBars(rows) {
+  if (!rows.length) return el("p", { class: "empty", text: "Aucune dépense enregistrée dans BigQuery." });
+  const max = Math.max(...rows.map((r) => r.kw + r.a), 0.0001);
+  const monthName = (s) => {
+    const [yy, mm] = s.split("-").map(Number);
+    return new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric" }).format(new Date(yy, mm - 1, 1));
+  };
+  return el("div", {},
+    el("ul", { class: "bars" }, [...rows].reverse().map((r) => el("li", {},
+      el("span", { class: "bar-label", text: monthName(r.month) }),
+      el("span", { class: "bar-track", "aria-hidden": "true" },
+        bar("kw", r.kw / max), bar("a", r.a / max)),
+      el("span", { class: "bar-value", text: usd(r.kw + r.a) }))),
+    ),
+    el("p", { class: "legend" }, el("span", { class: "swatch kw" }), "Mot-clé 360° ", el("span", { class: "swatch a" }), "Famille A"));
+}
+
+function renderDashboard(d) {
+  const t = d.totals || {};
+  const kpis = [
+    ["Analyses mot-clé", num(t.kw_runs)],
+    ["Mots-clés analysés", num(t.kw_keywords)],
+    ["Collectes famille A", num(t.a_runs)],
+    ["Notions couvertes", num(t.a_notions)],
+    ["Mots-clés de l'univers", num(t.a_keywords)],
+    ["Dépense DataForSEO", usd((t.kw_cost || 0) + (t.a_cost || 0))],
+    ["Dernier chargement", day(t.last_load)],
+  ];
+  $("kpis").replaceChildren(...kpis.map(([label, value]) =>
+    el("div", { class: "kpi" }, el("dt", { text: label }), el("dd", { text: value }))));
+  $("panels").replaceChildren(
+    panel("Dépenses DataForSEO par mois", spendBars(d.spend || [])),
+    panel("Dernières analyses mot-clé", table([
+      ["Mot-clé", (r) => r.seed], ["Date", (r) => day(r.collected_at)],
+      ["Mots-clés", (r) => num(r.total_keywords), true], ["Recherches/mois", (r) => num(r.total_search_volume), true],
+      ["Coût", (r) => usd(r.api_cost_usd, 3), true],
+    ], d.kw_runs || [], "Aucune analyse chargée dans BigQuery.")),
+    panel("Dernières collectes famille A", table([
+      ["Collecte", (r) => r.run_id], ["Date", (r) => day(r.collected_at)],
+      ["Notions", (r) => num(r.notions_count), true], ["Mots-clés", (r) => num(r.keywords_count), true],
+      ["Retenus", (r) => num(r.keywords_in_scope), true], ["Coût", (r) => usd(r.cost_total), true],
+    ], d.a_runs || [], "Aucune collecte famille A chargée dans BigQuery pour l'instant. Lancez « Estimer le coût » puis « Lancer / reprendre la collecte ».")),
+    panel("Notions les plus demandées (dernière collecte)", table([
+      ["Notion", (r) => r.libelle_notion], ["Mots-clés", (r) => num(r.keywords_strong), true],
+      ["Recherches/mois", (r) => num(r.search_volume_strong), true],
+    ], d.top_notions || [], "Disponible après la première collecte famille A.")),
+    panel("Mots-clés les plus recherchés (analyses mot-clé)", table([
+      ["Mot-clé", (r) => r.keyword], ["Analyse", (r) => r.seed], ["Intention", (r) => r.intent || "–"],
+      ["Recherches/mois", (r) => num(r.search_volume), true],
+    ], d.top_keywords || [], "Aucun mot-clé chargé."), true),
+  );
+  $("dashboard-when").textContent = `Données BigQuery de ${new Date(d.generated_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · `;
+}
+
+async function loadDashboard(refresh = false) {
+  const box = $("dashboard-error");
+  const button = $("dashboard-refresh");
+  button.disabled = true;
+  try {
+    renderDashboard(await api(`/api/dashboard${refresh ? "?refresh=1" : ""}`));
+    box.hidden = true;
+    state.dashboardAt = Date.now();
+  } catch (err) {
+    if (err.message === "Session expirée") return;
+    box.hidden = false;
+    box.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+$("dashboard-refresh").addEventListener("click", () => loadDashboard(true));
+
+function showView(name) {
+  for (const v of ["dashboard", "workspace"]) {
+    $(v).hidden = v !== name;
+    $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
+  }
+  if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
+}
+$("tab-dashboard").addEventListener("click", () => showView("dashboard"));
+$("tab-workspace").addEventListener("click", () => showView("workspace"));
+
 /* Démarrage --------------------------------------------------------------------- */
 async function boot() {
   let session;
@@ -341,9 +452,10 @@ async function boot() {
   state.actions = session.actions;
   $("loading").hidden = true;
   $("login").hidden = true;
-  $("workspace").hidden = false;
+  $("tabs").hidden = false;
   $("logout").hidden = false;
   renderActions();
+  showView("dashboard");
   refreshRuns();
 }
 

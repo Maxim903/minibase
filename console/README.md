@@ -55,8 +55,26 @@ les fichiers produits y sont téléchargeables 30 jours.
 | `GITHUB_REPO` | `Maxim903/minibase` |
 | `GITHUB_REF` | branche dont le code est exécuté (ex. `claude/optimistic-einstein-jdh4ru`) |
 | `GITHUB_WORKFLOW` | facultatif, `console.yml` par défaut |
+| `GCP_SA_KEY` | tableau de bord : clé JSON d'un compte de service **en lecture**, encodée en base64 (voir ci-dessous) |
+| `BQ_LOCATION` | facultatif, `US` par défaut (région des datasets) |
 
-3. Déployer. Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
+3. Déployer.
+
+### 3. Tableau de bord (lecture BigQuery)
+
+L'onglet *Tableau de bord* interroge directement BigQuery (datasets `keyword_360` et `univers_mots_cles`,
+résultats mis en cache une minute). Il utilise un compte de service distinct, en lecture seule :
+
+```bash
+gcloud iam service-accounts create console-lecture --project=test-barometre-juridique --display-name="Console : lecture BigQuery"
+gcloud projects add-iam-policy-binding test-barometre-juridique --member=serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com --role=roles/bigquery.dataViewer
+gcloud projects add-iam-policy-binding test-barometre-juridique --member=serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com --role=roles/bigquery.jobUser
+gcloud iam service-accounts keys create cle-lecture.json --iam-account=console-lecture@test-barometre-juridique.iam.gserviceaccount.com
+base64 -w0 cle-lecture.json; echo
+rm cle-lecture.json
+```
+
+Coller la ligne base64 dans la variable Vercel `GCP_SA_KEY` (cocher *Sensitive*), puis redéployer. Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
 
 ## Sécurité
 
