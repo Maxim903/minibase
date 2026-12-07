@@ -28,7 +28,7 @@
     "cost": "gratuit",
     "params": [
       {"name": "max_notions", "label": "Nombre max de notions (vide = toutes)", "type": "int", "min": 1, "max": 5000},
-      {"name": "match", "label": "Filtre sur le libellé (expression régulière)", "type": "string", "max_length": 200, "placeholder": "licenciement|rupture"},
+      {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "licenciement|rupture"},
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10}
     ]
@@ -41,7 +41,7 @@
     "params": [
       {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
       {"name": "max_notions", "label": "Nombre max de notions (vide = toutes)", "type": "int", "min": 1, "max": 5000},
-      {"name": "match", "label": "Filtre sur le libellé (expression régulière)", "type": "string", "max_length": 200, "placeholder": "licenciement|rupture"},
+      {"name": "match", "label": "Filtre sur le libellé de la notion (expression régulière, ex. licenciement|période d.essai)", "type": "string", "max_length": 200, "placeholder": "licenciement|rupture"},
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10},
       {"name": "ads_locations", "label": "Zones Google Ads (codes séparés par des virgules)", "type": "string", "max_length": 100, "pattern": "^[0-9]+(,[0-9]+)*$", "default": "2250"},
