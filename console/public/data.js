@@ -29,17 +29,25 @@ function withTip(node, lines) {
 window.addEventListener("scroll", hideTip, { passive: true });
 
 /* Barres horizontales (grandeur, une seule teinte) ---------------------------------------- */
-function hbars(rows, { label, value, fmt = num, sub, tipLines, empty = "Aucune donnée." }) {
+function hbars(rows, { label, value, fmt = num, sub, tipLines, empty = "Aucune donnée.", onPick, picked }) {
   if (!rows.length) return el("p", { class: "empty", text: empty });
   const max = Math.max(...rows.map(value), 1);
   return el("ol", { class: "hbars" }, rows.map((r) => {
     const fill = el("span", { class: "hbar-fill" });
     fill.style.width = `${Math.max(0.5, (value(r) / max) * 100)}%`;
-    return withTip(el("li", {},
+    const item = withTip(el("li", {},
       el("span", { class: "hbar-label" }, label(r), sub ? el("small", { text: sub(r) }) : null),
       el("span", { class: "hbar-track", "aria-hidden": "true" }, fill),
       el("span", { class: "hbar-value", text: fmt(value(r)) })),
     () => (tipLines ? tipLines(r) : [label(r), fmt(value(r))]));
+    if (onPick) {
+      item.classList.add("pickable");
+      item.setAttribute("role", "button");
+      if (picked && picked(r)) item.setAttribute("aria-pressed", "true");
+      item.addEventListener("click", () => onPick(r));
+      item.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(r); } });
+    }
+    return item;
   }));
 }
 
@@ -305,12 +313,107 @@ function renderFamilleA(d) {
   ];
 }
 
+/* Vue Territoires et juridictions -------------------------------------------------------- */
+const TERRITORY_TYPES = [
+  ["departement", "Départements"], ["tj", "Tribunaux judiciaires"], ["cph", "Prud'hommes"],
+  ["ca", "Cours d'appel"], ["ta", "Tribunaux administratifs"], ["caa", "Cours administratives d'appel"],
+  ["ville", "Grandes villes"],
+];
+const terrState = { type: "departement", metric: "volume", code: null, run: null };
+const dec1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+
+function renderTerritoires(d) {
+  if (terrState.run !== d.run) Object.assign(terrState, { run: d.run, code: null });
+  const all = d.territories || [];
+  const tops = new Map();
+  for (const r of d.top || []) {
+    const k = `${r.type_territoire}|${r.code_territoire}`;
+    if (!tops.has(k)) tops.set(k, []);
+    tops.get(k).push(r);
+  }
+  const per1000 = (r) => (r.population ? (r.volume / r.population) * 1000 : 0);
+  const root = el("div");
+
+  function draw() {
+    const list = all.filter((r) => r.type_territoire === terrState.type);
+    const value = terrState.metric === "volume" ? (r) => r.volume : per1000;
+    const fmt = terrState.metric === "volume" ? (n) => num(Math.round(n)) : (n) => dec1.format(n);
+    const sorted = [...list].sort((a, b) => value(b) - value(a));
+    if (!sorted.some((r) => r.code_territoire === terrState.code)) terrState.code = sorted[0]?.code_territoire || null;
+    const cur = sorted.find((r) => r.code_territoire === terrState.code);
+    const total = list.reduce((a, r) => a + r.volume, 0);
+    const pop = list.reduce((a, r) => a + (r.population || 0), 0);
+    const isCity = terrState.type === "ville";
+
+    const typeSel = el("div", { class: "segmented wrap", role: "group", "aria-label": "Découpage" },
+      TERRITORY_TYPES.map(([id, label]) => {
+        const n = all.filter((r) => r.type_territoire === id).length;
+        const b = el("button", { type: "button", "aria-selected": String(id === terrState.type), text: `${label} (${n})`, disabled: !n });
+        b.addEventListener("click", () => { terrState.type = id; terrState.code = null; draw(); });
+        return b;
+      }));
+    const metricSel = el("div", { class: "segmented", role: "group", "aria-label": "Mesure" },
+      [["volume", "Recherches/mois"], ["per1000", "Pour 1 000 habitants"]].map(([id, label]) => {
+        const b = el("button", { type: "button", "aria-selected": String(id === terrState.metric), text: label });
+        b.addEventListener("click", () => { terrState.metric = id; draw(); });
+        return b;
+      }));
+
+    const top = cur ? tops.get(`${cur.type_territoire}|${cur.code_territoire}`) || [] : [];
+    const detail = cur ? el("div", {},
+      kpiList([
+        ["Recherches/mois", num(Math.round(cur.volume)), isCity ? "mesure Google Ads de la ville" : "estimation"],
+        ["Pour 1 000 habitants", cur.population ? dec1.format(per1000(cur)) : "–",
+          total && pop ? `moyenne du découpage : ${dec1.format((total / pop) * 1000)}` : ""],
+        ["Population", num(cur.population)],
+        ...(isCity ? [] : [["Part du total", pct(cur.volume, total)]]),
+      ]),
+      top.length ? table([
+        ["Mot-clé", (r) => r.keyword],
+        ["Recherches/mois", (r) => num(Math.round(r.volume)), true],
+        ["Spécificité", (r) => (r.indice === null ? "–" : `${num(r.indice)}`), true],
+      ], top, "") : el("p", { class: "empty", text: "Aucun mot-clé avec un volume mesuré." }),
+      el("p", { class: "result-note", text: "Spécificité : poids du mot-clé dans ce territoire rapporté à son poids en France (100 = comme la moyenne nationale, 150 = une fois et demie plus recherché ici, en proportion)." }))
+      : el("p", { class: "empty", text: "Aucun territoire." });
+
+    root.replaceChildren(
+      el("div", { class: "terr-bar" }, typeSel, metricSel),
+      el("p", { class: "result-note", text: isCity
+        ? "Grandes villes (plus de 100 000 habitants) : volumes mesurés directement par Google Ads pour la ville. Ils sont déjà inclus dans le département et ne doivent pas lui être ajoutés."
+        : "Volumes Google Ads mesurés par département (A6). Pour les juridictions, le volume de chaque département est réparti entre les ressorts au prorata de leur population (communes rattachées selon les ressorts officiels : ministère de la Justice pour TJ, prud'hommes et cours d'appel ; code de justice administrative pour TA et CAA)." }),
+      el("div", { class: "panels" },
+        panel(`${TERRITORY_TYPES.find(([id]) => id === terrState.type)[1]} : classement`, hbars(sorted, {
+          label: (r) => r.territoire, value, fmt,
+          sub: (r) => `${num(r.population)} hab. · ${num(r.keywords)} mots-clés`,
+          tipLines: (r) => [r.territoire, `${num(Math.round(r.volume))} recherches/mois`,
+            r.population ? `${dec1.format(per1000(r))} pour 1 000 habitants` : "", isCity ? "" : `${pct(r.volume, total)} du total`].filter(Boolean),
+          onPick: (r) => { terrState.code = r.code_territoire; draw(); },
+          picked: (r) => r.code_territoire === terrState.code,
+          empty: "Aucun territoire de ce type dans cette collecte.",
+        })),
+        panel(cur ? cur.territoire : "Détail", detail)));
+  }
+  draw();
+  const info = d.run_info || {};
+  return [
+    kpiList([
+      ["Collecte", day(info.collected_at), `coût ${money(info.cost_total)}`],
+      ["Départements mesurés", num(all.filter((r) => r.type_territoire === "departement").length)],
+      ["Grandes villes mesurées", num(all.filter((r) => r.type_territoire === "ville").length)],
+      ["Mots-clés mesurés par zone", num(Math.max(0, ...all.map((r) => r.keywords || 0)))],
+    ]),
+    root,
+  ];
+}
+
 /* Chargement et navigation --------------------------------------------------------------- */
 const DATA_VIEWS = {
   keyword_360: { render: renderKeyword360, runLabel: (r) => `${r.label} · ${day(r.collected_at)}`,
     empty: "Aucune analyse mot-clé chargée dans BigQuery. Lancez « Analyser un mot-clé » dans l'onglet « Lancer et suivre »." },
   famille_a: { render: renderFamilleA, runLabel: (r) => `${r.label} · ${num(r.notions_count)} notions · ${day(r.collected_at)}`,
     empty: "Aucune collecte famille A chargée dans BigQuery. Lancez une collecte, ou chargez une collecte existante depuis « Contenu des données » du tableau de bord." },
+  territoires: { render: renderTerritoires, runLabel: (r) => `${r.label} · ${num(r.zones)} zones · ${day(r.collected_at)}`,
+    empty: "Aucune collecte avec l'étape A6 (volumes par département et grande ville). Lancez « Lancer / reprendre la collecte » avec les étapes a6, ou une nouvelle collecte complète." },
 };
 
 async function loadData(view = dataState.view, run = "", refresh = false) {

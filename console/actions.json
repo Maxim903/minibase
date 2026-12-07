@@ -32,13 +32,16 @@
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10},
       {"name": "run_id", "label": "Collecte existante à évaluer (run_id, vide = nouvelle collecte)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$", "placeholder": "ex. : 20261207-204443"},
+      {"name": "steps", "label": "Étapes à chiffrer", "type": "string", "max_length": 20, "pattern": "^a[1-6](,a[1-6])*$", "default": "a1,a2,a3,a4,a5,a6"},
+      {"name": "geo", "label": "A6 : découpage territorial (volumes Google Ads par zone)", "type": "string", "max_length": 20, "pattern": "^(departements_villes|departements|aucune)$", "default": "departements_villes", "placeholder": "departements_villes, departements ou aucune"},
+      {"name": "geo_top", "label": "A6 : mots-clés mesurés par zone (les plus recherchés)", "type": "int", "min": 10, "max": 5000, "default": 1000},
       {"name": "keep_collected", "label": "Avec un run_id : seulement les notions déjà collectées", "type": "bool", "default": false}
     ]
   },
   "famille_a_collecte": {
     "group": "Famille A : univers de mots-clés",
     "label": "Lancer / reprendre la collecte",
-    "description": "Porte sur les notions actives de l'onglet Notions. A1 formulations, A2 autocomplete, A4 Google Ads, A3 intention, A5 historique. Bloquée au-delà du plafond de dépense ; une collecte interrompue se reprend avec son run_id sans repayer.",
+    "description": "Porte sur les notions actives de l'onglet Notions. A1 formulations, A2 autocomplete, A4 Google Ads, A3 intention, A5 historique, A6 volumes par département et grande ville. Bloquée au-delà du plafond de dépense ; une collecte interrompue se reprend avec son run_id sans repayer.",
     "cost": "selon l'estimation, plafonné",
     "params": [
       {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
@@ -47,7 +50,9 @@
       {"name": "limit", "label": "Résultats Labs max par notion", "type": "int", "min": 10, "max": 1000, "default": 100},
       {"name": "min_volume", "label": "Volume minimal pour A3 et A5", "type": "int", "min": 0, "max": 100000, "default": 10},
       {"name": "ads_locations", "label": "Zones Google Ads (codes séparés par des virgules)", "type": "string", "max_length": 100, "pattern": "^[0-9]+(,[0-9]+)*$", "default": "2250"},
-      {"name": "steps", "label": "Étapes", "type": "string", "max_length": 20, "pattern": "^a[1-5](,a[1-5])*$", "default": "a1,a2,a3,a4,a5"},
+      {"name": "steps", "label": "Étapes (a6 = volumes par département / grande ville)", "type": "string", "max_length": 20, "pattern": "^a[1-6](,a[1-6])*$", "default": "a1,a2,a3,a4,a5,a6"},
+      {"name": "geo", "label": "A6 : découpage territorial (volumes Google Ads par zone)", "type": "string", "max_length": 20, "pattern": "^(departements_villes|departements|aucune)$", "default": "departements_villes", "placeholder": "departements_villes, departements ou aucune"},
+      {"name": "geo_top", "label": "A6 : mots-clés mesurés par zone (les plus recherchés)", "type": "int", "min": 10, "max": 5000, "default": 1000},
       {"name": "keep_collected", "label": "Avec un run_id : terminer la collecte sur les seules notions déjà collectées (les autres sont abandonnées)", "type": "bool", "default": false},
       {"name": "max_cost", "label": "Plafond de dépense ($)", "type": "float", "min": 0.1, "max": 500, "default": 25, "required": true},
       {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
@@ -60,6 +65,15 @@
     "cost": "gratuit (BigQuery négligeable)",
     "params": [
       {"name": "target", "label": "run_id de la collecte ou « all »", "type": "string", "required": true, "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$", "default": "all"}
+    ]
+  },
+  "referentiels_territoires": {
+    "group": "Référentiels",
+    "label": "Référentiels territoriaux",
+    "description": "Communes, ressorts des juridictions (tribunal judiciaire, prud'hommes, cour d'appel, tribunal administratif, cour administrative d'appel) et zones DataForSEO. « verifier » construit les tables et affiche les contrôles sans rien écrire ; « charger » les écrit dans le dataset referentiel (rien n'est écrit si les contrôles échouent).",
+    "cost": "gratuit",
+    "params": [
+      {"name": "mode", "label": "Mode", "type": "string", "required": true, "max_length": 20, "pattern": "^(verifier|charger|inspecter)$", "default": "verifier", "placeholder": "verifier, charger ou inspecter"}
     ]
   }
 }
