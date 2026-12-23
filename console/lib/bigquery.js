@@ -104,13 +104,13 @@ function queryParameter(name, value) {
     parameterValue: { value: value === null || value === undefined ? null : String(value) } };
 }
 
-async function run(sql, params, maxResults) {
+async function run(sql, params, maxResults, location) {
   const api = (process.env.BIGQUERY_API || "https://bigquery.googleapis.com").replace(/\/$/, ""); // surcharge : tests
   const res = await fetch(`${api}/bigquery/v2/projects/${project()}/queries`, {
     method: "POST",
     headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      query: sql, useLegacySql: false, location: process.env.BQ_LOCATION || "US",
+      query: sql, useLegacySql: false, location: location || process.env.BQ_LOCATION || "US",
       timeoutMs: 15000, maxResults, labels: { source: "console" },
       ...(Object.keys(params).length ? {
         parameterMode: "NAMED",
@@ -128,15 +128,16 @@ async function run(sql, params, maxResults) {
   return data;
 }
 
-export async function query(sql, params = {}, { maxResults = 500 } = {}) {
-  const data = await run(sql, params, maxResults);
+// location : région du dataset, si elle diffère de BQ_LOCATION (études Vantedge : UE).
+export async function query(sql, params = {}, { maxResults = 500, location } = {}) {
+  const data = await run(sql, params, maxResults, location);
   const fields = data.schema?.fields || [];
   return (data.rows || []).map((row) =>
     Object.fromEntries(fields.map((f, i) => [f.name, convert(row.f[i].v, f)])));
 }
 
 // INSERT / UPDATE / DELETE : renvoie le nombre de lignes touchées.
-export async function execute(sql, params = {}) {
-  const data = await run(sql, params, 0);
+export async function execute(sql, params = {}, { location } = {}) {
+  const data = await run(sql, params, 0, location);
   return Number(data.numDmlAffectedRows || 0);
 }

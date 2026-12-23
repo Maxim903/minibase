@@ -63,6 +63,12 @@ export function describe(action, p) {
         .filter(Boolean).join(", ");
       return action === "famille_a_collecte" ? `${scope}, plafond ${p.max_cost} $` : scope;
     }
+    case "releves_estimation":
+    case "releves_collecte":
+      return [p.etude, p.passage && `reprise de ${p.passage}`, p.phase && p.phase !== "aucune" && p.phase,
+        p.max_cost && `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
+    case "releves_bq":
+      return p.target === "all" ? "toutes les études" : p.target;
     default:
       return "";
   }

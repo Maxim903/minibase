@@ -24,6 +24,9 @@ Définies dans `console/actions.json` (source unique : formulaires, validation c
 | Famille A : estimer le coût | `univers_mots_cles.py --dry-run` |
 | Famille A : lancer / reprendre la collecte | `univers_mots_cles.py`, puis `univers_mots_cles_bq.py` |
 | Famille A : recharger dans BigQuery | `univers_mots_cles_bq.py` |
+| Vantedge : estimer un passage | `releves_visibilite.py --dry-run` |
+| Vantedge : lancer / reprendre un passage | `releves_visibilite.py`, puis `releves_visibilite_bq.py` |
+| Vantedge : recharger dans BigQuery | `releves_visibilite_bq.py` |
 | Référentiels : référentiels territoriaux | `referentiels_territoires.py` (`verifier`, `charger` ou `inspecter`) |
 
 Le résumé de chaque exécution (paramètres, coût, rapport) est sur la page GitHub de l'exécution, et
@@ -102,6 +105,18 @@ Pendant une exécution, les scripts signalent leur avancement (lignes `##progres
 `run_action.py` dépose le dernier état toutes les 4 s dans `gs://minibase/_console/progress/<id GitHub>.json`,
 la console le lit à chaque actualisation du registre (toutes les 5 s) et le fichier est supprimé à la fin.
 Aucun droit supplémentaire : le compte GitHub Actions écrit déjà dans le bucket, `console-lecture` le lit.
+
+L'onglet *Visibilité* présente une étude Vantedge (`vantedge_etudes`, UE) : part de chaque famille de sites
+dans les dix premiers résultats Google et dans les sources de l'IA, réponse de l'IA et résultats de chaque recherche,
+écart entre classement et citations. Tous les passages de l'étude sont cumulés. La région vient de
+`VANTEDGE_LOCATION` (`EU` par défaut), le dataset de `VANTEDGE_DATASET` (`vantedge_etudes` par défaut).
+« Classer les sites » écrit la famille et la date de vérification dans la table `sites` ; ce droit se donne
+une fois, sur cette seule table (requête à exécuter dans BigQuery, région UE) :
+
+```sql
+GRANT `roles/bigquery.dataEditor` ON TABLE `test-barometre-juridique.vantedge_etudes.sites`
+TO "serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com";
+```
 
 ### 4. Référentiel des notions (onglet *Notions*)
 

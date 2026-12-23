@@ -355,7 +355,8 @@ GEO_CHOICES = ("aucune", "departements", "departements_villes")
 
 
 def part(step: str) -> dict:
-    return {"part": PARTS[step], "parts": len(PARTS)}
+    """Vide pour une étape étrangère à la famille A (run_queue sert aussi à releves_visibilite.py)."""
+    return {"part": PARTS[step], "parts": len(PARTS)} if step in PARTS else {}
 FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40[12]\d\d\b")
 
 
@@ -502,7 +503,8 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
         with ThreadPoolExecutor(max_workers=a.workers) as pool:
             for name, task in pool.map(check, list(pending.items())):
                 code = task.get("status_code")
-                if code in (40601, 40602, -1):  # Task Handed / Task In Queue / réseau : on réessaie
+                # Task Created / Task Handed / Task In Queue / réseau : on réessaie
+                if code in (20100, 40601, 40602, -1):
                     continue
                 save(name, task)
                 pending.pop(name)

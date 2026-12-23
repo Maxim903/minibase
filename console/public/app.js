@@ -41,6 +41,8 @@ function showLogin(message) {
   $("workspace").hidden = true;
   $("dashboard").hidden = true;
   $("data").hidden = true;
+  $("visibilite").hidden = true;
+  $("notions").hidden = true;
   $("tabs").hidden = true;
   $("logout").hidden = true;
   $("login").hidden = false;
@@ -610,18 +612,20 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "notions", "workspace"]) {
+  for (const v of ["dashboard", "data", "visibilite", "notions", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
   if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
   if (name === "data") window.loadDataView?.();
+  if (name === "visibilite") window.loadVisibiliteView?.();
   if (name === "notions") window.loadNotionsView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
 $("tab-data").addEventListener("click", () => showView("data"));
+$("tab-visibilite").addEventListener("click", () => showView("visibilite"));
 $("tab-notions").addEventListener("click", () => showView("notions"));
 
 /* Démarrage --------------------------------------------------------------------- */

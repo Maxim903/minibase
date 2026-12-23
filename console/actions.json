@@ -75,5 +75,57 @@
     "params": [
       {"name": "mode", "label": "Mode", "type": "string", "required": true, "max_length": 20, "pattern": "^(verifier|charger|inspecter)$", "default": "verifier", "placeholder": "verifier, charger ou inspecter"}
     ]
+  },
+  "releves_estimation": {
+    "group": "Vantedge : relevés de visibilité",
+    "label": "Estimer un passage",
+    "description": "Coût maximal d'un passage de l'étude (résultats Google, aperçus IA, Mode IA), sans aucun appel payant et sans rien enregistrer.",
+    "cost": "gratuit",
+    "params": [
+      {"name": "etude", "label": "Identifiant de l'étude (ex. travail-lyon)", "type": "string", "required": true, "max_length": 60, "pattern": "^[a-z0-9][a-z0-9-]{1,59}$", "placeholder": "minuscules, chiffres et tirets"},
+      {"name": "requetes", "label": "Nouvelle étude : recherches séparées par des points-virgules, avec thème au choix (recherche | thème)", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},
+      {"name": "collecte", "label": "Nouvelle étude : ou run_id d'une collecte famille A (prend ses recherches les plus demandées)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
+      {"name": "match", "label": "Avec une collecte : filtre sur le libellé des notions", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture"},
+      {"name": "top", "label": "Avec une collecte : nombre de recherches", "type": "int", "min": 1, "max": 1000, "default": 100},
+      {"name": "domaine", "label": "Nouvelle étude : domaine juridique", "type": "string", "max_length": 100, "placeholder": "ex. : droit du travail"},
+      {"name": "location", "label": "Nouvelle étude : code du lieu DataForSEO (1006410 = Lyon, 2250 = France)", "type": "int", "min": 1, "max": 99999999, "default": 1006410},
+      {"name": "appareils", "label": "Nouvelle étude : appareils", "type": "string", "max_length": 20, "pattern": "^(ordinateur,mobile|ordinateur|mobile)$", "default": "ordinateur,mobile"},
+      {"name": "mode_ia_max", "label": "Nouvelle étude : Mode IA sur les N premières recherches (0 = aucun)", "type": "int", "min": 0, "max": 1000, "default": 1000},
+      {"name": "offre", "label": "Nouvelle étude : offre", "type": "string", "max_length": 20, "pattern": "^(synthese|etude|diagnostic|suivi)$", "default": "etude", "placeholder": "synthese, etude, diagnostic ou suivi"},
+      {"name": "client_no", "label": "Nouvelle étude : numéro de client (jamais un nom)", "type": "string", "max_length": 30, "pattern": "^[A-Za-z0-9-]*[0-9][A-Za-z0-9-]*$"},
+      {"name": "passage", "label": "Reprendre un passage interrompu (vide = nouveau passage)", "type": "string", "max_length": 15, "pattern": "^[0-9]{8}-[0-9]{6}$"}
+    ]
+  },
+  "releves_collecte": {
+    "group": "Vantedge : relevés de visibilité",
+    "label": "Lancer / reprendre un passage",
+    "description": "Relève qui apparaît sur Google et qui l'IA cite. Le premier passage crée l'étude et fige sa liste de recherches ; pour les suivants, à d'autres dates, l'identifiant de l'étude suffit.",
+    "cost": "≈ 0,48 $ au plus par passage pour 100 recherches sur ordinateur et mobile, plafonné",
+    "params": [
+      {"name": "etude", "label": "Identifiant de l'étude (ex. travail-lyon)", "type": "string", "required": true, "max_length": 60, "pattern": "^[a-z0-9][a-z0-9-]{1,59}$", "placeholder": "minuscules, chiffres et tirets"},
+      {"name": "requetes", "label": "Nouvelle étude : recherches séparées par des points-virgules, avec thème au choix (recherche | thème)", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},
+      {"name": "collecte", "label": "Nouvelle étude : ou run_id d'une collecte famille A (prend ses recherches les plus demandées)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
+      {"name": "match", "label": "Avec une collecte : filtre sur le libellé des notions", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture"},
+      {"name": "top", "label": "Avec une collecte : nombre de recherches", "type": "int", "min": 1, "max": 1000, "default": 100},
+      {"name": "domaine", "label": "Nouvelle étude : domaine juridique", "type": "string", "max_length": 100, "placeholder": "ex. : droit du travail"},
+      {"name": "location", "label": "Nouvelle étude : code du lieu DataForSEO (1006410 = Lyon, 2250 = France)", "type": "int", "min": 1, "max": 99999999, "default": 1006410},
+      {"name": "appareils", "label": "Nouvelle étude : appareils", "type": "string", "max_length": 20, "pattern": "^(ordinateur,mobile|ordinateur|mobile)$", "default": "ordinateur,mobile"},
+      {"name": "mode_ia_max", "label": "Nouvelle étude : Mode IA sur les N premières recherches (0 = aucun)", "type": "int", "min": 0, "max": 1000, "default": 1000},
+      {"name": "offre", "label": "Nouvelle étude : offre", "type": "string", "max_length": 20, "pattern": "^(synthese|etude|diagnostic|suivi)$", "default": "etude", "placeholder": "synthese, etude, diagnostic ou suivi"},
+      {"name": "client_no", "label": "Nouvelle étude : numéro de client (jamais un nom)", "type": "string", "max_length": 30, "pattern": "^[A-Za-z0-9-]*[0-9][A-Za-z0-9-]*$"},
+      {"name": "passage", "label": "Reprendre un passage interrompu (vide = nouveau passage)", "type": "string", "max_length": 15, "pattern": "^[0-9]{8}-[0-9]{6}$"},
+      {"name": "phase", "label": "Diagnostic : passage avant ou après le changement", "type": "string", "max_length": 10, "pattern": "^(aucune|avant|apres)$", "default": "aucune", "placeholder": "aucune, avant ou apres"},
+      {"name": "max_cost", "label": "Plafond de dépense du passage ($)", "type": "float", "min": 0.01, "max": 100, "default": 5, "required": true},
+      {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
+    ]
+  },
+  "releves_bq": {
+    "group": "Vantedge : relevés de visibilité",
+    "label": "Recharger dans BigQuery",
+    "description": "Recharge une étude, un passage ou tout dans le jeu de données vantedge_etudes (UE). Sans frais DataForSEO, sans doublons.",
+    "cost": "gratuit (BigQuery négligeable)",
+    "params": [
+      {"name": "target", "label": "étude, étude/passage ou « all »", "type": "string", "required": true, "max_length": 80, "pattern": "^[a-z0-9][a-z0-9-]{1,59}(/[0-9]{8}-[0-9]{6})?$", "default": "all"}
+    ]
   }
 }

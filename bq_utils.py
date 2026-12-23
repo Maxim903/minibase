@@ -53,10 +53,10 @@ def to_ndjson(items: list[dict]) -> bytes:
 
 def build_load_sql(project: str, dataset: str, location: str, dataset_description: str,
                    tables: dict[str, dict], key_column: str, keys: list[str],
-                   uris: dict[str, list[str]], generator: str) -> str:
+                   uris: dict[str, list[str]], generator: str, partition: str = "collected_at") -> str:
     """
     tables : {nom: {"description": str, "columns": [Column], "cluster": [str]}}
-    Chaque table doit avoir `collected_at TIMESTAMP` (partition) et `key_column`.
+    Chaque table doit avoir la colonne `partition` (TIMESTAMP, `collected_at` par défaut) et `key_column`.
     uris   : {nom: [gs://…ndjson]} ; une table sans fichier est seulement vidée pour ces clés.
     """
     ds = f"`{project}.{dataset}`"
@@ -69,7 +69,7 @@ def build_load_sql(project: str, dataset: str, location: str, dataset_descriptio
         cols = ",\n".join(f"  {c} {typ} OPTIONS (description = {sql_str(d)})"
                           for c, typ, d in t["columns"])
         out += [f"CREATE TABLE IF NOT EXISTS {ds}.{name} (\n{cols}\n)",
-                "PARTITION BY DATE(collected_at)",
+                f"PARTITION BY DATE({partition})",
                 f"CLUSTER BY {', '.join(t['cluster'])}",
                 f"OPTIONS (description = {sql_str(t['description'])});", ""]
 
