@@ -131,7 +131,7 @@ def load_requetes(a) -> list[dict]:
     if a.requetes_csv:
         rows = requetes_from_csv(a.requetes_csv)
     elif a.requetes:
-        rows = [{"texte": t} for t in a.requetes.split(";")]
+        rows = [dict(zip(("texte", "theme"), t.split("|", 1))) for t in a.requetes.split(";")]
     elif a.collecte:
         rows = requetes_from_collecte(a)
     else:
@@ -412,7 +412,7 @@ def main() -> None:
     g = p.add_argument_group("création de l'étude (ignoré si elle existe déjà)")
     src = g.add_mutually_exclusive_group()
     src.add_argument("--requetes-csv", help="CSV : texte, et au choix domaine, theme, sous_theme, validee_le")
-    src.add_argument("--requetes", help="recherches séparées par des points-virgules")
+    src.add_argument("--requetes", help="« recherche » ou « recherche | thème », séparées par des points-virgules")
     src.add_argument("--collecte", help="run_id d'une collecte famille A : prend ses recherches les plus demandées")
     g.add_argument("--filtre", help="avec --collecte : expression régulière sur le libellé des notions")
     g.add_argument("--top", type=int, default=100, help="avec --collecte : nombre de recherches")

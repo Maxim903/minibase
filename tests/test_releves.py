@@ -93,7 +93,7 @@ class Passage(unittest.TestCase):
         return subprocess.run([sys.executable, "-c", code, "--etude", "essai", "--no-gcs", "--out", str(self.out), *args],
                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
 
-    CREATE = ("--location", "1006410", "--requetes", "licenciement abusif; Licenciement  abusif ;viré sans motif")
+    CREATE = ("--location", "1006410", "--requetes", "licenciement abusif; Licenciement  abusif ;viré sans motif | Licenciement")
 
     def test_passage_complet_puis_second(self):
         r = self.collect(*self.CREATE, "--nouveau-passage", "20261223-100000", "--phase", "avant")
@@ -104,6 +104,8 @@ class Passage(unittest.TestCase):
 
         store = Store(self.out / "essai", "20261223-100000")
         etude = json.loads((self.out / "essai" / "etude.json").read_text())
+        self.assertEqual([(r["texte"], r["theme"]) for r in etude["requetes"]],
+                         [("licenciement abusif", None), ("viré sans motif", "Licenciement")])
         rows = bq.passage_rows(store, etude, store.read("manifest.json"))
         check_columns(bq.TABLES_RELEVE, rows)
         check_columns(bq.TABLES_ETUDE, bq.etude_rows(etude))

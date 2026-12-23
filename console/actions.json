@@ -83,7 +83,7 @@
     "cost": "gratuit",
     "params": [
       {"name": "etude", "label": "Identifiant de l'étude (ex. travail-lyon)", "type": "string", "required": true, "max_length": 60, "pattern": "^[a-z0-9][a-z0-9-]{1,59}$", "placeholder": "minuscules, chiffres et tirets"},
-      {"name": "requetes", "label": "Nouvelle étude : recherches, séparées par des points-virgules", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},
+      {"name": "requetes", "label": "Nouvelle étude : recherches séparées par des points-virgules, avec thème au choix (recherche | thème)", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},
       {"name": "collecte", "label": "Nouvelle étude : ou run_id d'une collecte famille A (prend ses recherches les plus demandées)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
       {"name": "match", "label": "Avec une collecte : filtre sur le libellé des notions", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture"},
       {"name": "top", "label": "Avec une collecte : nombre de recherches", "type": "int", "min": 1, "max": 1000, "default": 100},
@@ -103,7 +103,7 @@
     "cost": "≈ 0,36 $ au plus par passage pour 100 recherches sur ordinateur et mobile, plafonné",
     "params": [
       {"name": "etude", "label": "Identifiant de l'étude (ex. travail-lyon)", "type": "string", "required": true, "max_length": 60, "pattern": "^[a-z0-9][a-z0-9-]{1,59}$", "placeholder": "minuscules, chiffres et tirets"},
-      {"name": "requetes", "label": "Nouvelle étude : recherches, séparées par des points-virgules", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},
+      {"name": "requetes", "label": "Nouvelle étude : recherches séparées par des points-virgules, avec thème au choix (recherche | thème)", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},
       {"name": "collecte", "label": "Nouvelle étude : ou run_id d'une collecte famille A (prend ses recherches les plus demandées)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
       {"name": "match", "label": "Avec une collecte : filtre sur le libellé des notions", "type": "string", "max_length": 200, "placeholder": "ex. : licenciement|rupture"},
       {"name": "top", "label": "Avec une collecte : nombre de recherches", "type": "int", "min": 1, "max": 1000, "default": 100},
