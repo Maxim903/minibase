@@ -59,6 +59,11 @@ DEFAULT_LOCATION = "EU"
 # Le manifeste cumule les débits à l'envoi ; la colonne cout de la table releves donne le coût après remboursement.
 PRICE = {"google": 0.0012, "apercu_ia": 0.0006, "mode_ia": 0.0012}
 
+# Opérateurs de recherche : DataForSEO multiplie par 5 le prix du relevé Google qui en contient un.
+OPERATEURS = re.compile(r"\b(allinanchor|allintext|allintitle|allinurl|cache|define|filetype|id|inanchor|info|intext|"
+                        r"intitle|inurl|link|site):", re.I)
+PRIX_OPERATEUR = 5
+
 TYPES = ("google", "mode_ia")
 ENDPOINTS = {"google": "serp/google/organic", "mode_ia": "serp/google/ai_mode"}
 LABELS = {"google": "Résultats Google et aperçus IA", "mode_ia": "Mode IA"}
@@ -240,18 +245,24 @@ def build_jobs(etude: dict) -> dict[str, dict[str, dict]]:
     for r in etude["requetes"]:
         for app in etude["appareils"]:
             jobs["google"][f"{r['requete_id']}_{app}"] = {
-                **base, "keyword": r["texte"], "device": APPAREILS[app], "depth": etude["profondeur"],
+                **base, "keyword": api_keyword(r["texte"]), "device": APPAREILS[app], "depth": etude["profondeur"],
                 "load_async_ai_overview": True}
     # Mode IA : un seul appareil (ordinateur, valeur par défaut de l'API), sur les premières recherches.
     for r in etude["requetes"][:etude["mode_ia_max"]]:
-        jobs["mode_ia"][f"{r['requete_id']}_ordinateur"] = {**base, "keyword": r["texte"]}
+        jobs["mode_ia"][f"{r['requete_id']}_ordinateur"] = {**base, "keyword": api_keyword(r["texte"])}
     return jobs
 
 
-def unit_price(typ: str, etude: dict) -> float:
+def api_keyword(texte: str) -> str:
+    """DataForSEO décode le champ keyword : « % » et « + » doivent être encodés pour rester tels quels."""
+    return texte.replace("%", "%25").replace("+", "%2B")
+
+
+def job_price(typ: str, task: dict) -> float:
     if typ == "mode_ia":
         return PRICE["mode_ia"]
-    return PRICE["google"] * -(-etude["profondeur"] // 10) + PRICE["apercu_ia"]
+    base = PRICE["google"] * -(-task["depth"] // 10) + PRICE["apercu_ia"]
+    return base * (PRIX_OPERATEUR if OPERATEURS.search(task["keyword"]) else 1)
 
 
 def synthese(store: Store, etude: dict, jobs: dict[str, dict]) -> dict:
@@ -342,7 +353,7 @@ def cmd_collect(a) -> None:
     queued = {t: (store.read(f"{t}/_tasks.json", {}) if a.passage else {}) for t in TYPES}
     todo = {t: [k for k in jobs[t] if k in redo[t]
                 or not (a.passage and (k in queued[t] or store.exists(f"{t}/{k}.json")))] for t in TYPES}
-    couts = {t: len(todo[t]) * unit_price(t, etude) for t in TYPES}
+    couts = {t: sum(job_price(t, jobs[t][k]) for k in todo[t]) for t in TYPES}
     total, spent = sum(couts.values()), manifest["total_cost"]
 
     log(f"\nPassage {passage} · lieu {etude['location_code']} · {', '.join(etude['appareils'])} · {store.uri}")

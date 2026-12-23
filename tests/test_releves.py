@@ -157,6 +157,17 @@ class Lecture(unittest.TestCase):
         md = "Un ` [Highlight start] licenciement [Highlight end] ` abusif"
         self.assertEqual(rv.ai_text({"markdown": md}).split(), ["Un", "licenciement", "abusif"])
 
+    def test_prix_avec_operateur(self):
+        etude = {"location_code": 1, "langue": "fr", "appareils": ["mobile"], "profondeur": 10, "mode_ia_max": 0}
+        prix = []
+        for texte in ("divorce : guide", "site:avocat.fr divorce"):
+            jobs = rv.build_jobs({**etude, "requetes": [{"requete_id": "a", "texte": texte}]})
+            prix.append(rv.job_price("google", jobs["google"]["a_mobile"]))
+        self.assertAlmostEqual(prix[1], 5 * prix[0])
+
+    def test_caracteres_encodes(self):
+        self.assertEqual(rv.api_keyword("50 % + prime"), "50 %25 %2B prime")
+
     def test_accents_distincts(self):
         self.assertNotEqual(rv.requete_id("congé payé"), rv.requete_id("conge paye"))
 
