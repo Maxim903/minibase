@@ -1,0 +1,27 @@
+{
+  "licenciement": {
+    "nom": "Le licenciement",
+    "sujet": "le licenciement",
+    "branche": "droit du travail",
+    "mots": ["licenci"],
+    "sous_themes": [
+      ["indemnites", "Indemnités, calcul et barème", "indemn|calcul|simul|bareme|prime|tableau|montant|solde"],
+      ["chomage", "Chômage après licenciement", "chomage|pole emploi|france travail|\\bare\\b|allocation"],
+      ["economique", "Motif économique, CSP, PSE", "econom|\\bcsp\\b|\\bpse\\b|collectif|plan social|liquidation"],
+      ["inaptitude", "Inaptitude et maladie", "inapt|maladie|arret|accident"],
+      ["faute", "Faute et discipline", "faute|abandon|absence|disciplin|blame|avertiss"],
+      ["contestation", "Contestation et nullité", "abusif|cause reelle|nul|contest|prud|injust|discrimin"],
+      ["procedure", "Procédure, préavis, lettre", "procedure|preavis|entretien|lettre|convocation|delai|notif|motif"]
+    ]
+  },
+  "_defaut": {
+    "sous_themes": [
+      ["montants", "Montants, calcul et indemnités", "indemn|calcul|simul|bareme|prime|montant|prix|cout|tarif|taux|salaire|combien"],
+      ["professionnels", "Trouver un professionnel", "avocat|notaire|huissier|commissaire|juriste|expert|syndicat|cabinet"],
+      ["modeles", "Modèles, lettres et formulaires", "modele|lettre|formulaire|exemple|cerfa|pdf|imprimer|word|type\\b"],
+      ["contestation", "Contester et saisir le juge", "contest|recours|prud|tribunal|plainte|litige|abusi|nul|annul|jurisprudence"],
+      ["procedure", "Procédure, démarches et délais", "procedure|demarche|delai|declar|duree|preavis|comment|convocation|entretien|dossier|quand"],
+      ["definition", "Définitions et règles", "definition|c est quoi|qu est|loi|article|code|droit|reglement|obligation"]
+    ]
+  }
+}

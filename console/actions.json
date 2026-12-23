@@ -127,5 +127,23 @@
     "params": [
       {"name": "target", "label": "étude, étude/passage ou « all »", "type": "string", "required": true, "max_length": 80, "pattern": "^[a-z0-9][a-z0-9-]{1,59}(/[0-9]{8}-[0-9]{6})?$", "default": "all"}
     ]
+  },
+  "rapport": {
+    "group": "Rapports",
+    "label": "Rapport sur un thème",
+    "description": "Fabrique un rapport Word et PDF à partir des données déjà collectées. Aucun appel payant. La partie juridique est remplie pour le licenciement ; pour un autre thème, elle reste à rédiger par un juriste.",
+    "cost": "gratuit (BigQuery négligeable)",
+    "params": [
+      {"name": "theme", "label": "Thème", "type": "string", "required": true, "max_length": 60, "pattern": "^[^<>*_\\[\\]]*[A-Za-zÀ-ÿ]{3}[^<>*_\\[\\]]*$", "placeholder": "ex. : licenciement, accident du travail"},
+      {"name": "mots", "label": "Mots à rechercher, séparés par des points-virgules (vide = le thème)", "type": "string", "max_length": 200, "placeholder": "ex. : harcelement ; discrimination"},
+      {"name": "etude", "label": "Étude de visibilité (vide = la plus récente sur ce thème)", "type": "string", "max_length": 60, "pattern": "^[a-z0-9][a-z0-9-]{1,59}$", "placeholder": "ex. : travail-lyon"}
+    ]
+  },
+  "rapport_modele": {
+    "group": "Rapports",
+    "label": "Modèle vierge",
+    "description": "Le même rapport sans données, avec tous les champs à remplir, en Word et en PDF.",
+    "cost": "gratuit",
+    "params": []
   }
 }

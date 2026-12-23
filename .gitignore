@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 resultats/
 .venv/
+node_modules/

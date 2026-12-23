@@ -179,6 +179,21 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         if "/" in p["target"]:
             ctx["passage_id"] = p["target"]
         return [[PY, "releves_visibilite_bq.py", "--all" if p["target"] == "all" else p["target"]]], ctx
+    if action in ("rapport", "rapport_modele"):
+        run_id = new_run_id()
+        cmd = [PY, "rapport_theme.py", f"--id={run_id}"]
+        if action == "rapport_modele":
+            cle, cmd = "modele", [*cmd, "--modele"]
+        else:
+            from rapport_theme import Arret, definir_theme
+            try:
+                cle = definir_theme(p["theme"], p.get("mots"))["cle"]
+            except Arret as exc:
+                raise InvalidParams(str(exc)) from None
+            cmd += [f"--{k}={p[k]}" for k in ("theme", "mots", "etude") if k in p]
+        ctx.update(rapport=ROOT / "resultats" / "rapports" / cle / run_id / "rapport.json",
+                   gcs=f"gs://{BUCKET}/rapports/{cle}/{run_id}/")
+        return [cmd], ctx
     raise InvalidParams(f"action sans plan : {action}")
 
 
@@ -186,6 +201,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
+    "rapport_theme.py": "Fabrication du rapport",
     "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 
@@ -497,6 +513,18 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
         if "univers_mots_cles_bq.py" in tails:
             res["bigquery"] = bq_block("univers_mots_cles", tails["univers_mots_cles_bq.py"],
                                        famille_a_queries(run_id))
+    elif action in ("rapport", "rapport_modele"):
+        r = read_json(ctx.get("rapport", ""))
+        if r and ok:
+            fig("Pages", fmt_int(r["pages"]))
+            if action == "rapport":
+                fig("Recherches/mois", fmt_int(r["recherches"]))
+                fig("Formulations comparées", fmt_int(r["formulations"]))
+            notes = ["Rapport prêt : téléchargez-le en Word ou en PDF dans l'onglet « Rapports »."]
+            if action == "rapport" and not r["droit"]:
+                notes.append("Brouillon : la partie juridique est à rédiger et à valider par un juriste.")
+            res["notes"] = notes
+            res["gcs"].append(gcs_link(ctx["gcs"]))
     elif action == "releves_estimation":
         e = read_json(ctx.get("estimate", ""))
         if e:

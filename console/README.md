@@ -27,6 +27,7 @@ Définies dans `console/actions.json` (source unique : formulaires, validation c
 | Vantedge : estimer un passage | `releves_visibilite.py --dry-run` |
 | Vantedge : lancer / reprendre un passage | `releves_visibilite.py`, puis `releves_visibilite_bq.py` |
 | Vantedge : recharger dans BigQuery | `releves_visibilite_bq.py` |
+| Rapports : rapport sur un thème, modèle vierge | `rapport_theme.py` (onglet « Rapports », voir `rapports/README.md`) |
 | Référentiels : référentiels territoriaux | `referentiels_territoires.py` (`verifier`, `charger` ou `inspecter`) |
 
 Le résumé de chaque exécution (paramètres, coût, rapport) est sur la page GitHub de l'exécution, et

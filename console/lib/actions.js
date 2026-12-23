@@ -69,6 +69,8 @@ export function describe(action, p) {
         p.max_cost && `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
     case "releves_bq":
       return p.target === "all" ? "toutes les études" : p.target;
+    case "rapport":
+      return [p.theme, p.mots && `mots ${p.mots}`, p.etude && `étude ${p.etude}`].filter(Boolean).join(", ");
     default:
       return "";
   }

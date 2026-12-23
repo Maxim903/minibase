@@ -42,6 +42,7 @@ function showLogin(message) {
   $("dashboard").hidden = true;
   $("data").hidden = true;
   $("visibilite").hidden = true;
+  $("rapports").hidden = true;
   $("notions").hidden = true;
   $("tabs").hidden = true;
   $("logout").hidden = true;
@@ -145,9 +146,10 @@ function renderActions() {
     if (!groups.has(spec.group)) groups.set(spec.group, []);
     groups.get(spec.group).push([key, spec]);
   }
-  const root = $("action-groups");
-  root.replaceChildren(...[...groups].map(([name, items]) => el("div", { class: "group" },
-    el("h3", { text: name }),
+  // Les rapports se lancent depuis leur onglet, à côté des fichiers à télécharger.
+  for (const [root, keep] of [["action-groups", (g) => g !== "Rapports"], ["rap-forms", (g) => g === "Rapports"]])
+    $(root).replaceChildren(...[...groups].filter(([name]) => keep(name)).map(([name, items]) => el("div", { class: "group" },
+    name === "Rapports" ? null : el("h3", { text: name }),
     ...items.map(([key, spec]) => {
       const message = el("p", { role: "status", hidden: true });
       const submit = el("button", { type: "submit", class: "primary", text: "Lancer" });
@@ -365,6 +367,7 @@ async function refreshRuns() {
     state.runs = runs;
     $("ledger-error").hidden = true;
     renderRuns();
+    window.onRunsRefreshed?.(runs);
     state.lastRefresh = new Date();
   } catch (err) {
     if (err.message === "Session expirée") return;
@@ -612,7 +615,7 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "visibilite", "notions", "workspace"]) {
+  for (const v of ["dashboard", "data", "visibilite", "rapports", "notions", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
@@ -620,12 +623,14 @@ function showView(name) {
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
   if (name === "data") window.loadDataView?.();
   if (name === "visibilite") window.loadVisibiliteView?.();
+  if (name === "rapports") window.loadRapportsView?.();
   if (name === "notions") window.loadNotionsView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
 $("tab-data").addEventListener("click", () => showView("data"));
 $("tab-visibilite").addEventListener("click", () => showView("visibilite"));
+$("tab-rapports").addEventListener("click", () => showView("rapports"));
 $("tab-notions").addEventListener("click", () => showView("notions"));
 
 /* Démarrage --------------------------------------------------------------------- */
