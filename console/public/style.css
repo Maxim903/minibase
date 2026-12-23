@@ -432,3 +432,4 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
 .rap-run { background: var(--sheet); border-radius: 6px; padding: 1rem 1.25rem; }
 .rap-files { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 .rap-files a { color: var(--greffe); font-weight: 600; white-space: nowrap; }
+.rap-run .progress { padding: 0.5rem 0 0; margin: 0; }

@@ -15,10 +15,10 @@ function renderReports({ rapports, total }) {
   const etat = (r) => (r.theme === "modele" ? "À remplir" : r.droit ? "Partie juridique remplie, à valider" : "Brouillon, partie juridique à rédiger");
   const body = rapports.length
     ? el("div", { class: "table-wrap" }, el("table", { class: "result-table" },
-      el("thead", {}, el("tr", {}, ["Rapport", "Fabriqué le", "État", "Pages", "Télécharger"].map((c) => el("th", { scope: "col", class: c === "Pages" ? "num" : null, text: c })))),
+      el("thead", {}, el("tr", {}, ["Rapport", "Télécharger", "État", "Pages", "Fabriqué le"].map((c) => el("th", { scope: "col", class: c === "Pages" ? "num" : null, text: c })))),
       el("tbody", {}, rapports.map((r) => el("tr", {},
-        el("td", {}, el("strong", { text: r.nom || r.theme })), el("td", { text: dateFmt.format(new Date(r.cree_le)) }), el("td", { text: etat(r) }),
-        el("td", { class: "num", text: num(r.pages) }), el("td", {}, el("span", { class: "rap-files" }, r.fichiers.map(downloadLink))))))))
+        el("td", {}, el("strong", { text: r.nom || r.theme })), el("td", {}, el("span", { class: "rap-files" }, r.fichiers.map(downloadLink))), el("td", { text: etat(r) }),
+        el("td", { class: "num", text: num(r.pages) }), el("td", { text: dateFmt.format(new Date(r.cree_le)) }))))))
     : el("p", { class: "empty", text: "Aucun rapport pour l'instant. Ouvrez « Rapport sur un thème » ci-dessus, tapez un thème et lancez." });
   $("rap-list").replaceChildren(panel("Rapports à télécharger", body, true));
   if (total > rapports.length) $("rap-list").append(el("p", { class: "section-note", text: `Les ${rapports.length} plus récents sur ${total}.` }));

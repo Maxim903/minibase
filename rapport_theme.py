@@ -388,6 +388,9 @@ def convertir_pdf(docx: Path) -> Path:
     pdf = docx.with_suffix(".pdf")
     if not pdf.exists():
         raise Arret("LibreOffice n'a pas produit le PDF")
+    polices = executer(["pdffonts", str(pdf)])
+    if manquantes := [p for p in ("Carlito", "Caladea") if p not in polices]:
+        raise Arret(f"police(s) absente(s) de la machine : {', '.join(manquantes)} ; la mise en page serait déformée")
     return pdf
 
 
