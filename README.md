@@ -219,6 +219,81 @@ comparés à l'annuaire service-public ; la table légale prévaut (l'annuaire r
 Hautes-Pyrénées et le Vaucluse selon la région). Paris, Lyon et Marseille sont regroupés à partir de leurs
 arrondissements. Outre-mer : Google traite les DOM comme des pays, ils n'ont donc pas de zone A6.
 
+# Relevés de visibilité Vantedge (`releves_visibilite.py`)
+
+Relève, pour une liste figée de recherches et un lieu, **qui apparaît sur Google et qui l'IA cite** :
+résultats naturels, cabinets locaux, questions associées, aperçus IA, Mode IA et sources citées.
+
+- **Étude** : recherches, lieu et appareils, figés à la création. **Passage** : une vague datée de toute l'étude.
+  Une réponse de l'IA varie d'un jour à l'autre : prévoir trois passages à des dates différentes.
+- Un passage n'en écrase jamais un autre. Les réponses brutes sont dans
+  `gs://minibase-eu/vantedge_etudes/<etude>/<passage>/`.
+
+## Mise en service (une fois)
+
+Bucket dans l'UE, distinct de `minibase` (États-Unis) : BigQuery exige que fichiers et tables soient au même endroit,
+et l'emplacement ne se change plus ensuite. Pour Paris, remplacer `eu` par `europe-west9` et définir
+`VANTEDGE_LOCATION=europe-west9`.
+
+```bash
+gcloud storage buckets create gs://minibase-eu --project=test-barometre-juridique --location=eu --uniform-bucket-level-access
+```
+
+Donner au compte de service des collectes (celui du secret `GCP_SA_KEY` de GitHub) les droits sur ce bucket :
+
+```bash
+gcloud storage buckets add-iam-policy-binding gs://minibase-eu --member=serviceAccount:COMPTE_DES_COLLECTES --role=roles/storage.objectUser
+```
+
+Autre nom de bucket : variable `VANTEDGE_BUCKET` (en local, ou variable de dépôt GitHub).
+
+## Utilisation
+
+```bash
+python3 releves_visibilite.py --etude travail-lyon --location 1006410 --domaine "droit du travail" --requetes-csv requetes.csv --dry-run
+```
+
+Sans `--dry-run`, la même commande crée l'étude et fait le premier passage. Pour les suivants :
+
+```bash
+python3 releves_visibilite.py --etude travail-lyon
+```
+
+```bash
+python3 releves_visibilite_bq.py travail-lyon
+```
+
+- **Recherches** : `--requetes-csv` (colonne `texte`, et au choix `domaine`, `theme`, `sous_theme`, `validee_le`),
+  `--requetes "a ; b ; c"`, ou `--collecte <run_id> --filtre 'licenciement|rupture' --top 100` pour reprendre les
+  recherches les plus demandées d'une collecte famille A.
+- **Coût** : au plus 0,36 $ environ par passage pour 100 recherches sur ordinateur et mobile. `--max-cost` (5 $) bloque
+  avant toute dépense. `--passage <AAAAMMJJ-HHMMSS>` termine un passage interrompu sans repayer.
+- **Avant/après** : `--phase avant` puis `--phase apres` sur la même étude.
+
+## Tables (`test-barometre-juridique.vantedge_etudes`, UE)
+
+| Objet | Grain |
+|---|---|
+| `etudes`, `requetes` | étude ; recherche d'une étude |
+| `releves` | appel à l'API : date, appareil, tâche DataForSEO, présence de l'IA, fichier brut |
+| `resultats` | site affiché par Google |
+| `reponses_ia`, `sources_ia` | réponse de l'IA ; source citée |
+| `sites` | site et sa famille, entretenue par l'équipe |
+| `visibilite_familles` (vue) | part des dix premiers résultats par famille de sites |
+| `presence_ia` (vue) | fréquence d'affichage de l'IA par recherche |
+| `citations` (vue) | « cité dans 2 relevés sur 3 », par recherche et par site |
+| `ecart_citation` (vue) | sites bien classés mais non cités, et l'inverse |
+
+Les nouveaux sites entrent dans `sites` avec une famille seulement **proposée** (`verifie_le` vide). À confirmer ou
+corriger à la main ; le chargement ne modifie jamais une ligne existante :
+
+```sql
+UPDATE `test-barometre-juridique.vantedge_etudes.sites`
+SET famille = 'média', verifie_le = CURRENT_DATE() WHERE site = 'exemple.fr';
+```
+
+Tests (fausse API, aucun appel payant) : `python3 -m unittest discover tests`
+
 # Console web (`console/`)
 
 Interface hébergée sur Vercel pour lancer les actions ci-dessus (analyse d'un mot-clé, estimation et

@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent
 ACTIONS = json.loads((ROOT / "console" / "actions.json").read_text(encoding="utf-8"))
 PY = sys.executable
 BUCKET = os.getenv("GCS_BUCKET", "minibase")
+VANTEDGE_BUCKET = os.getenv("VANTEDGE_BUCKET") or "minibase-eu"
 
 
 class InvalidParams(ValueError):
@@ -153,6 +154,31 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
     if action == "referentiels_territoires":
         flag = {"inspecter": "--inspect", "verifier": "--check", "charger": "--load"}[p["mode"]]
         return [[PY, "referentiels_territoires.py", flag]], ctx
+    if action in ("releves_estimation", "releves_collecte"):
+        if p.get("requetes") and p.get("collecte"):
+            raise InvalidParams("indiquez des recherches ou une collecte famille A, pas les deux")
+        passage = p.get("passage") or new_run_id()
+        local = ROOT / "resultats" / "vantedge_etudes" / p["etude"] / passage
+        flags = {"requetes": "--requetes", "collecte": "--collecte", "match": "--filtre", "top": "--top",
+                 "domaine": "--domaine", "location": "--location", "appareils": "--appareils",
+                 "mode_ia_max": "--mode-ia-max", "offre": "--offre", "client_no": "--client-no", "phase": "--phase"}
+        cmd = [PY, "releves_visibilite.py", f"--etude={p['etude']}",
+               *(f"{flag}={p[k]}" for k, flag in flags.items() if k in p)]
+        cmd.append(f"--passage={passage}" if p.get("passage") else f"--nouveau-passage={passage}")
+        if action == "releves_estimation":
+            ctx["estimate"] = local / "estimate.json"
+            return [[*cmd, "--dry-run"]], ctx
+        ctx.update(manifest=local / "manifest.json", synthese=local / "synthese.json",
+                   passage_id=f"{p['etude']}/{passage}",
+                   gcs=f"gs://{VANTEDGE_BUCKET}/vantedge_etudes/{p['etude']}/{passage}/")
+        cmds = [[*cmd, f"--max-cost={p['max_cost']}"]]
+        if p.get("load_bq"):
+            cmds.append([PY, "releves_visibilite_bq.py", ctx["passage_id"]])
+        return cmds, ctx
+    if action == "releves_bq":
+        if "/" in p["target"]:
+            ctx["passage_id"] = p["target"]
+        return [[PY, "releves_visibilite_bq.py", "--all" if p["target"] == "all" else p["target"]]], ctx
     raise InvalidParams(f"action sans plan : {action}")
 
 
@@ -160,6 +186,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
+    "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 
 
@@ -269,9 +296,10 @@ def summary(action: str, params: dict, steps: list[tuple[list[str], int, list[st
         lines += [f"Fichiers : `{ctx['gcs']}`", ""]
     if ctx.get("manifest") and Path(ctx["manifest"]).exists():
         m = json.loads(Path(ctx["manifest"]).read_text())
-        lines += [f"### Collecte `{m['run_id']}` — coût total {m['total_cost']:.4f} $", "",
+        steps_cost = m.get("steps") or {t: {"cost": c} for t, c in m.get("couts", {}).items()}
+        lines += [f"### Collecte `{m.get('run_id') or ctx.get('passage_id')}` — coût total {m['total_cost']:.4f} $", "",
                   "| Étape | Coût ($) |", "|---|---:|",
-                  *(f"| {s} | {v.get('cost', 0):.4f} |" for s, v in sorted(m.get("steps", {}).items())), ""]
+                  *(f"| {s} | {v.get('cost', 0):.4f} |" for s, v in sorted(steps_cost.items())), ""]
     if ctx.get("report") and Path(ctx["report"]).exists():
         lines += ["---", "", Path(ctx["report"]).read_text(encoding="utf-8")]
     return "\n".join(lines)
@@ -355,6 +383,26 @@ def famille_a_queries(run_id: str | None) -> list[tuple[str, str]]:
         ("Mots-clés les plus recherchés", f"SELECT keyword, search_volume, intent, notion_ids\n"
                                           f"FROM {ds}.keywords`\nWHERE run_id = '{r}'\n"
                                           f"ORDER BY search_volume DESC\nLIMIT 50"),
+    ]
+
+
+def releves_queries(passage_id: str | None) -> list[tuple[str, str]]:
+    ds = f"`{PROJECT}.vantedge_etudes"
+    if not passage_id:
+        return [("Passages chargés", f"SELECT passage_id, MIN(releve_le) AS debut, COUNT(*) AS releves, "
+                                     f"COUNTIF(ia_presente) AS avec_ia, SUM(cout) AS cout\n"
+                                     f"FROM {ds}.releves`\nGROUP BY passage_id\nORDER BY debut DESC")]
+    etude = passage_id.split("/")[0]
+    return [
+        ("Visibilité par famille de sites", f"SELECT appareil, famille, part, sites\nFROM {ds}.visibilite_familles`\n"
+                                            f"WHERE passage_id = '{passage_id}'\nORDER BY appareil, part DESC"),
+        ("Sites cités par l'IA, tous passages", f"SELECT texte, origine, appareil, site, famille, libelle\n"
+                                                f"FROM {ds}.citations`\nWHERE etude_id = '{etude}'\n"
+                                                f"ORDER BY cite_dans DESC\nLIMIT 100"),
+        ("Classés mais non cités", f"SELECT appareil, site, famille, classe_non_cite, cite_non_classe, rang_moyen\n"
+                                   f"FROM {ds}.ecart_citation`\nWHERE etude_id = '{etude}'\n"
+                                   f"ORDER BY classe_non_cite DESC\nLIMIT 50"),
+        ("Sites à classer", f"SELECT site, famille\nFROM {ds}.sites`\nWHERE verifie_le IS NULL\nORDER BY site"),
     ]
 
 
@@ -449,6 +497,39 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
         if "univers_mots_cles_bq.py" in tails:
             res["bigquery"] = bq_block("univers_mots_cles", tails["univers_mots_cles_bq.py"],
                                        famille_a_queries(run_id))
+    elif action == "releves_estimation":
+        e = read_json(ctx.get("estimate", ""))
+        if e:
+            fig("Recherches", fmt_int(e["recherches"]))
+            fig("Coût maximal du passage", money(e["total"]))
+            res["tables"].append({"title": "Estimation (plafonds)", "columns": ["Relevé", "Nombre", "Coût max"],
+                                  "rows": [[label, fmt_int(n), money(c)] for label, n, c in e["rows"]]})
+            res["notes"] = [("Nouvelle étude. " if e["creation"] else "Étude existante, liste figée. ")
+                            + "Recherches : " + ", ".join(e["sample"])
+                            + (f" et {e['recherches'] - len(e['sample'])} autre(s)."
+                               if e["recherches"] > len(e["sample"]) else ".")]
+    elif action in ("releves_collecte", "releves_bq"):
+        s, m = read_json(ctx.get("synthese", "")), read_json(ctx.get("manifest", ""))
+        if m:
+            fig("Passage", ctx["passage_id"])
+            fig("Coût", money(m.get("total_cost"), 4))
+            res["gcs"].append(gcs_link(ctx["gcs"]))
+        if s:
+            for typ, label in (("google", "Aperçu IA affiché"), ("mode_ia", "Réponse du Mode IA")):
+                t = s["types"][typ]
+                if t["releves"]:
+                    fig(label, f"{t['avec_ia']} relevé(s) sur {t['valables']}")
+            for key, title in (("top_google", "Sites les plus présents dans les dix premiers résultats"),
+                               ("top_cites", "Sites les plus cités par l'IA")):
+                res["tables"].append({"title": title, "columns": ["Site", "Recherches"],
+                                      "rows": [[site, fmt_int(n)] for site, n in s[key]]})
+            erreurs = sum(t["releves"] - t["valables"] for t in s["types"].values())
+            if erreurs:
+                res["notes"] = [f"{erreurs} relevé(s) en erreur : relancez avec le passage "
+                                f"{ctx['passage_id'].split('/')[1]} pour les refaire."]
+        if "releves_visibilite_bq.py" in tails:
+            res["bigquery"] = bq_block("vantedge_etudes", tails["releves_visibilite_bq.py"],
+                                       releves_queries(ctx.get("passage_id")))
     return res
 
 

@@ -43,6 +43,9 @@ jobs:
     env:
       GOOGLE_CLOUD_PROJECT: test-barometre-juridique
       GCS_BUCKET: minibase
+      # Relevés Vantedge : bucket et jeu de données dans l'UE (variables du dépôt, facultatives).
+      VANTEDGE_BUCKET: ${{ vars.VANTEDGE_BUCKET || 'minibase-eu' }}
+      VANTEDGE_LOCATION: ${{ vars.VANTEDGE_LOCATION || 'EU' }}
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4

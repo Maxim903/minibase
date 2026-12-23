@@ -24,6 +24,9 @@ Définies dans `console/actions.json` (source unique : formulaires, validation c
 | Famille A : estimer le coût | `univers_mots_cles.py --dry-run` |
 | Famille A : lancer / reprendre la collecte | `univers_mots_cles.py`, puis `univers_mots_cles_bq.py` |
 | Famille A : recharger dans BigQuery | `univers_mots_cles_bq.py` |
+| Vantedge : estimer un passage | `releves_visibilite.py --dry-run` |
+| Vantedge : lancer / reprendre un passage | `releves_visibilite.py`, puis `releves_visibilite_bq.py` |
+| Vantedge : recharger dans BigQuery | `releves_visibilite_bq.py` |
 | Référentiels : référentiels territoriaux | `referentiels_territoires.py` (`verifier`, `charger` ou `inspecter`) |
 
 Le résumé de chaque exécution (paramètres, coût, rapport) est sur la page GitHub de l'exécution, et
