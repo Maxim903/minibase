@@ -107,44 +107,54 @@ function classifyPanel(d) {
   let left = todo.length;
   const refresh = () => { count.textContent = left ? `${plural(left, "site à vérifier", "sites à vérifier")}, les plus présents d'abord` : "Tous les sites sont vérifiés."; };
   refresh();
+  // Choisir une famille l'enregistre aussitôt ; « Annuler » rend au site son état d'avant (proposé ou vide).
   const row = (s) => {
-    const select = el("select", { "aria-label": `Famille de ${s.site}` }, el("option", { value: "", text: "Choisir…" }),
-      d.familles.map((f) => el("option", { value: f, text: f, selected: f === s.famille })));
-    const save = el("button", { type: "button", class: "secondary", text: "Valider", disabled: !s.famille });
+    const before = s.famille;
+    const select = el("select", { "aria-label": `Famille de ${s.site}` }, el("option", { value: "", text: "Choisir…", disabled: true, selected: !before }),
+      d.familles.map((f) => el("option", { value: f, text: f, selected: f === before })));
+    const confirm = el("button", { type: "button", class: "secondary", text: "Confirmer", "aria-label": `Confirmer ${before} pour ${s.site}`, hidden: !before });
+    const undo = el("button", { type: "button", class: "link-button", text: "Annuler", "aria-label": `Annuler le classement de ${s.site}`, hidden: true });
+    const status = el("span", { class: "classify-status", role: "status" });
     const error = el("span", { class: "form-error", role: "alert", hidden: true });
-    select.addEventListener("change", () => { save.disabled = !select.value; });
-    const tr = el("tr", {},
-      el("td", {}, el("a", { href: `https://${s.site}`, target: "_blank", rel: "noopener noreferrer", text: s.site })),
-      el("td", { class: "num", text: num(s.recherches_google) }), el("td", { class: "num", text: num(s.recherches_ia) }),
-      el("td", {}, select), el("td", {}, save, error));
-    save.addEventListener("click", async () => {
-      save.disabled = select.disabled = true;
+    async function send(body, famille, verified) {
+      const wasVerified = Boolean(s.verifie_le);
+      select.disabled = confirm.disabled = undo.disabled = true;
       error.hidden = true;
+      status.textContent = "Enregistrement…";
       try {
-        await api("/api/visibilite", { method: "POST", body: { op: "classer", site: s.site, famille: select.value } });
-        s.famille = select.value;
-        s.verifie_le = new Date().toISOString().slice(0, 10);
-        left -= 1;
-        const next = tr.nextElementSibling?.querySelector("select");
-        tr.remove();
-        next?.focus();
+        await api("/api/visibilite", { method: "POST", body: { site: s.site, ...body } });
+        s.famille = famille;
+        s.verifie_le = verified ? new Date().toISOString().slice(0, 10) : null;
+        left += Number(wasVerified) - Number(verified);
         refresh();
         drawFamilies(d);
         visState.drawSites();
       } catch (err) {
-        error.textContent = err.message;
+        error.textContent = `Non enregistré. ${err.message}`;
         error.hidden = false;
-        save.disabled = select.disabled = false;
       }
-    });
-    return tr;
+      select.value = s.famille || "";
+      status.textContent = s.verifie_le ? "Enregistré " : "";
+      undo.hidden = !s.verifie_le;
+      confirm.hidden = Boolean(s.verifie_le) || !s.famille;
+      select.disabled = confirm.disabled = undo.disabled = false;
+      if (document.activeElement === document.body) select.focus({ preventScroll: true });
+    }
+    const save = () => send({ op: "classer", famille: select.value }, select.value, true);
+    select.addEventListener("change", save);
+    confirm.addEventListener("click", save);
+    undo.addEventListener("click", () => send({ op: "annuler", famille: before || "" }, before, false));
+    return el("tr", {},
+      el("td", {}, el("a", { href: `https://${s.site}`, target: "_blank", rel: "noopener noreferrer", text: s.site })),
+      el("td", { class: "num", text: num(s.recherches_google) }), el("td", { class: "num", text: num(s.recherches_ia) }),
+      el("td", {}, select), el("td", {}, confirm, status, undo, error));
   };
   const body = el("tbody", {}, todo.slice(0, 40).map(row));
   let shown = 40;
   const more = el("button", { type: "button", class: "secondary more", text: "Afficher plus", hidden: todo.length <= shown,
     onclick: () => { body.append(...todo.slice(shown, shown + 100).map(row)); shown += 100; more.hidden = todo.length <= shown; } });
-  return el("div", { class: "classify" }, count, todo.length ? el("div", { class: "table-wrap" }, el("table", { class: "result-table" },
-    el("thead", {}, el("tr", {}, [["Site"], ["Recherches Google", 1], ["Recherches citées", 1], ["Famille"], [""]].map(([t, n]) =>
+  return el("div", { class: "classify" }, el("p", { class: "section-note", text: "Choisissez une famille : elle est enregistrée aussitôt. Si la famille proposée est juste, cliquez sur « Confirmer »." }), count, todo.length ? el("div", { class: "table-wrap" }, el("table", { class: "result-table" },
+    el("thead", {}, el("tr", {}, [["Site"], ["Recherches Google", 1], ["Recherches citées", 1], ["Famille"], ["Enregistrement"]].map(([t, n]) =>
       el("th", { scope: "col", class: n ? "num" : null, text: t })))), body)) : "", more);
 }
 

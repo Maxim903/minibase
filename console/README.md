@@ -110,7 +110,7 @@ L'onglet *Visibilité* présente une étude Vantedge (`vantedge_etudes`, UE) : p
 dans les dix premiers résultats Google et dans les sources de l'IA, réponse de l'IA et résultats de chaque recherche,
 écart entre classement et citations. Tous les passages de l'étude sont cumulés. La région vient de
 `VANTEDGE_LOCATION` (`EU` par défaut), le dataset de `VANTEDGE_DATASET` (`vantedge_etudes` par défaut).
-« Classer les sites » écrit la famille et la date de vérification dans la table `sites` ; ce droit se donne
+« Classer les sites » enregistre la famille dès qu'elle est choisie (« Annuler » revient en arrière) ; l'onglet écrit la famille et la date de vérification dans la table `sites` ; ce droit se donne
 une fois, sur cette seule table (requête à exécuter dans BigQuery, région UE) :
 
 ```sql

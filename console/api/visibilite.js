@@ -2,6 +2,7 @@
 //   GET  /api/visibilite[?etude=<id>]              synthèse d'une étude (sans identifiant : la plus récente)
 //   GET  /api/visibilite?etude=<id>&requete=<id>   une recherche : réponses de l'IA, sites cités, résultats Google
 //   POST /api/visibilite {op: "classer", site, famille}   famille d'un site, vérifiée ce jour
+//   POST /api/visibilite {op: "annuler", site, famille}   retour à la famille d'avant (ou vide), non vérifiée
 // Seuls les relevés valables comptent. Toutes les valeurs passent en paramètres de requête BigQuery.
 import { guard } from "../lib/auth.js";
 import { configured, execute, project, query } from "../lib/bigquery.js";
@@ -88,11 +89,12 @@ export default async function handler(req, res) {
 
 async function classer(req, res, t) {
   const { op, site, famille } = req.body || {};
-  if (op !== "classer") return res.status(400).json({ error: "Opération inconnue" });
+  if (op !== "classer" && op !== "annuler") return res.status(400).json({ error: "Opération inconnue" });
   if (typeof site !== "string" || !SITE.test(site)) return res.status(400).json({ error: "Site invalide" });
-  if (!FAMILLES.includes(famille)) return res.status(400).json({ error: "Famille inconnue" });
-  const changed = await execute(`UPDATE ${t("sites")} SET famille = @famille, verifie_le = CURRENT_DATE('Europe/Paris')
-      WHERE site = @site`, { site, famille }, { location: LOCATION() });
+  if (!FAMILLES.includes(famille) && !(op === "annuler" && famille === "")) return res.status(400).json({ error: "Famille inconnue" });
+  const changed = await execute(`UPDATE ${t("sites")} SET famille = NULLIF(@famille, ''),
+      verifie_le = IF(@verifie, CURRENT_DATE('Europe/Paris'), NULL)
+      WHERE site = @site`, { site, famille, verifie: op === "classer" }, { location: LOCATION() });
   if (!changed) return res.status(404).json({ error: `Site introuvable : ${site}` });
-  return res.status(200).json({ ok: true, message: `${site} : ${famille}` });
+  return res.status(200).json({ ok: true, message: `${site} : ${famille || "à classer"}` });
 }
