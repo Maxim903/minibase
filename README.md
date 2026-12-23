@@ -242,7 +242,7 @@ gcloud storage buckets create gs://minibase-eu --project=test-barometre-juridiqu
 Donner au compte de service des collectes (celui du secret `GCP_SA_KEY` de GitHub) les droits sur ce bucket :
 
 ```bash
-gcloud storage buckets add-iam-policy-binding gs://minibase-eu --member=serviceAccount:COMPTE_DES_COLLECTES --role=roles/storage.objectUser
+gcloud storage buckets add-iam-policy-binding gs://minibase-eu --member=serviceAccount:console-collectes@test-barometre-juridique.iam.gserviceaccount.com --role=roles/storage.objectUser
 ```
 
 Autre nom de bucket : variable `VANTEDGE_BUCKET` (en local, ou variable de dépôt GitHub).
