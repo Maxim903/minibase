@@ -155,7 +155,9 @@ class Lecture(unittest.TestCase):
 
     def test_surlignage_retire(self):
         md = "Un ` [Highlight start] licenciement [Highlight end] ` abusif"
-        self.assertEqual(rv.ai_text({"markdown": md}).split(), ["Un", "licenciement", "abusif"])
+        self.assertEqual(rv.ai_text({"markdown": md}), "Un licenciement abusif")
+        md = "Lyon,  [Début de la mise en surbrillance] le plus fiable [Fin de la mise en surbrillance] ."
+        self.assertEqual(rv.ai_text({"markdown": md}), "Lyon, le plus fiable .")
 
     def test_prix_avec_operateur(self):
         etude = {"location_code": 1, "langue": "fr", "appareils": ["mobile"], "profondeur": 10, "mode_ia_max": 0}

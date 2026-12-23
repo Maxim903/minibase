@@ -287,6 +287,8 @@ python3 releves_visibilite_bq.py travail-lyon
 Les nouveaux sites entrent dans `sites` avec une famille seulement **proposée** (`verifie_le` vide). À confirmer ou
 corriger à la main ; le chargement ne modifie jamais une ligne existante :
 
+Le plus simple : onglet *Visibilité* de la console, panneau « Classer les sites ». En SQL :
+
 ```sql
 UPDATE `test-barometre-juridique.vantedge_etudes.sites`
 SET famille = 'média', verifie_le = CURRENT_DATE() WHERE site = 'exemple.fr';

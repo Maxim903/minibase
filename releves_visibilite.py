@@ -178,6 +178,10 @@ def releve_le(doc: dict) -> str:
     return doc["collected_at"]
 
 
+# Balises ajoutées par DataForSEO autour des passages surlignés, dans la langue de la page.
+SURLIGNAGE = re.compile(r"`?[ \t]*\[(?:Highlight (?:start|end)|(?:Début|Fin) de la mise en surbrillance)\][ \t]*`?")
+
+
 def ai_text(item: dict) -> str | None:
     """Texte complet de la réponse : le markdown global, sinon les blocs mis bout à bout."""
     text = item.get("markdown")
@@ -185,8 +189,7 @@ def ai_text(item: dict) -> str | None:
         parts = [b.get("markdown") or "\n".join(x for x in (b.get("title"), b.get("text")) if x)
                  for b in item.get("items") or [] if b]
         text = "\n\n".join(p for p in parts if p) or item.get("text")
-    # Balises de surlignage ajoutées par DataForSEO : « ` [Highlight start] mot [Highlight end] ` » -> « mot »
-    return re.sub(r"`?\s*\[Highlight start\]\s*(.*?)\s*\[Highlight end\]\s*`?", r" \1", text, flags=re.S) if text else None
+    return re.sub(r"[ \t]{2,}", " ", SURLIGNAGE.sub(" ", text)) if text else None
 
 
 def ai_sources(item: dict) -> list[dict]:

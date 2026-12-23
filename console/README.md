@@ -106,6 +106,18 @@ Pendant une exécution, les scripts signalent leur avancement (lignes `##progres
 la console le lit à chaque actualisation du registre (toutes les 5 s) et le fichier est supprimé à la fin.
 Aucun droit supplémentaire : le compte GitHub Actions écrit déjà dans le bucket, `console-lecture` le lit.
 
+L'onglet *Visibilité* présente une étude Vantedge (`vantedge_etudes`, UE) : part de chaque famille de sites
+dans les dix premiers résultats Google et dans les sources de l'IA, réponse de l'IA et résultats de chaque recherche,
+écart entre classement et citations. Tous les passages de l'étude sont cumulés. La région vient de
+`VANTEDGE_LOCATION` (`EU` par défaut), le dataset de `VANTEDGE_DATASET` (`vantedge_etudes` par défaut).
+« Classer les sites » écrit la famille et la date de vérification dans la table `sites` ; ce droit se donne
+une fois, sur cette seule table (requête à exécuter dans BigQuery, région UE) :
+
+```sql
+GRANT `roles/bigquery.dataEditor` ON TABLE `test-barometre-juridique.vantedge_etudes.sites`
+TO "serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com";
+```
+
 ### 4. Référentiel des notions (onglet *Notions*)
 
 La table `test-barometre-juridique.referentiel.notions` est la liste de référence des collectes famille A :

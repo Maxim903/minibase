@@ -161,10 +161,10 @@ input::placeholder { color: #8a94a6; font-style: italic; }
 .entry-detail a { color: var(--greffe); font-weight: 600; text-underline-offset: 3px; }
 
 /* Onglets ----------------------------------------------------------------------------- */
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin-bottom: 1.75rem; }
+.tabs { overflow-x: auto; overflow-y: hidden; display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin-bottom: 1.75rem; }
 .tab {
   background: none; border: 0; border-bottom: 3px solid transparent; color: var(--ink-soft);
-  padding: 0.6rem 0.9rem; font-weight: 600; margin-bottom: -1px;
+  padding: 0.6rem 0.9rem; font-weight: 600; margin-bottom: -1px; flex: none;
 }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--greffe); }
 .tab:hover { color: var(--ink); }
@@ -401,3 +401,24 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
 .segmented button:disabled { opacity: 0.45; cursor: not-allowed; }
 .hbars li.pickable { cursor: pointer; }
 .hbars li[aria-pressed="true"] { background: var(--paper); box-shadow: inset 3px 0 0 var(--greffe); }
+
+/* Visibilité --------------------------------------------------------------------- */
+.vis-note { margin: 0; }
+.vis-warning { background: #f7efdd; color: #6b4a0c; padding: 0.75rem 1rem; border-radius: 4px; margin: 0 0 1.25rem; }
+.vis-content .panels { margin-bottom: 1rem; }
+.row-button { border: 0; background: none; padding: 0; color: var(--greffe); font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+.vis-selected td { background: var(--paper); }
+.vis-back { margin-bottom: 1rem; }
+.vis-detail-head { margin-bottom: 1.25rem; }
+.vis-detail-head h3 { font-size: var(--step-2); }
+.vis-detail-head p { margin: 0.25rem 0 0; color: var(--ink-soft); }
+.answer { max-width: 75ch; overflow-wrap: anywhere; max-height: 34rem; overflow-y: auto; padding-right: 0.75rem; }
+.answer h4 { margin: 1rem 0 0.35rem; font-size: var(--step-0); }
+.answer p, .answer ul { margin: 0 0 0.65rem; }
+.answer ul { padding-left: 1.2rem; }
+.vis-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+.classify select { font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); color: var(--ink); }
+.classify .secondary { padding: 0.35rem 0.75rem; }
+.classify td { vertical-align: middle; }
+.classify .form-error { display: block; margin: 0.25rem 0 0; }
+.classify a { color: var(--greffe); }
