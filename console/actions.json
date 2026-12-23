@@ -100,7 +100,7 @@
     "group": "Vantedge : relevés de visibilité",
     "label": "Lancer / reprendre un passage",
     "description": "Relève qui apparaît sur Google et qui l'IA cite. Le premier passage crée l'étude et fige sa liste de recherches ; pour les suivants, à d'autres dates, l'identifiant de l'étude suffit.",
-    "cost": "≈ 0,36 $ au plus par passage pour 100 recherches sur ordinateur et mobile, plafonné",
+    "cost": "≈ 0,48 $ au plus par passage pour 100 recherches sur ordinateur et mobile, plafonné",
     "params": [
       {"name": "etude", "label": "Identifiant de l'étude (ex. travail-lyon)", "type": "string", "required": true, "max_length": 60, "pattern": "^[a-z0-9][a-z0-9-]{1,59}$", "placeholder": "minuscules, chiffres et tirets"},
       {"name": "requetes", "label": "Nouvelle étude : recherches séparées par des points-virgules, avec thème au choix (recherche | thème)", "type": "string", "max_length": 20000, "placeholder": "ex. : licenciement abusif ; avocat prud'hommes lyon"},

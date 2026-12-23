@@ -266,7 +266,7 @@ python3 releves_visibilite_bq.py travail-lyon
 - **Recherches** : `--requetes-csv` (colonne `texte`, et au choix `domaine`, `theme`, `sous_theme`, `validee_le`),
   `--requetes "recherche | thème ; autre recherche"`, ou `--collecte <run_id> --filtre 'licenciement|rupture' --top 100` pour reprendre les
   recherches les plus demandées d'une collecte famille A.
-- **Coût** : au plus 0,36 $ environ par passage pour 100 recherches sur ordinateur et mobile. `--max-cost` (5 $) bloque
+- **Coût** : au plus 0,48 $ environ par passage pour 100 recherches sur ordinateur et mobile. `--max-cost` (5 $) bloque
   avant toute dépense. `--passage <AAAAMMJJ-HHMMSS>` termine un passage interrompu sans repayer.
 - **Avant/après** : `--phase avant` puis `--phase apres` sur la même étude.
 

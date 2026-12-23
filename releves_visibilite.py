@@ -55,7 +55,9 @@ DEFAULT_LOCATION = "EU"
 
 # Prix unitaires (déc. 2026, file standard, 10 résultats), pour l'estimation seulement : le coût réel est
 # celui que renvoie l'API. Le supplément aperçu IA est remboursé par DataForSEO quand aucun aperçu ne s'affiche.
-PRICE = {"google": 0.0006, "apercu_ia": 0.0006, "mode_ia": 0.0012}
+# Constaté le 23/12/2026 : 0,0018 $ débités par relevé Google à l'envoi, ramenés à 0,0012 $ dans 23 cas sur 30.
+# Le manifeste cumule les débits à l'envoi ; la colonne cout de la table releves donne le coût après remboursement.
+PRICE = {"google": 0.0012, "apercu_ia": 0.0006, "mode_ia": 0.0012}
 
 TYPES = ("google", "mode_ia")
 ENDPOINTS = {"google": "serp/google/organic", "mode_ia": "serp/google/ai_mode"}
