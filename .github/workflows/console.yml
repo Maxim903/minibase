@@ -58,6 +58,14 @@ jobs:
       - name: Dépendances
         run: pip install -r requirements.txt
 
+      # Mise en page Word (Node), conversion en PDF (LibreOffice), polices de même largeur que Cambria et Calibri.
+      - name: Outils de mise en page
+        if: startsWith(inputs.action, 'rapport')
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui poppler-utils fonts-crosextra-caladea fonts-crosextra-carlito
+          npm ci --prefix rapports --no-audit --no-fund
+
       - name: Authentification Google Cloud
         uses: google-github-actions/auth@v2
         with:

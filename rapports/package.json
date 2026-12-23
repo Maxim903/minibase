@@ -1,0 +1,9 @@
+{
+  "name": "vantedge-rapports",
+  "private": true,
+  "description": "Mise en page des rapports Vantedge (Word), voir README.md",
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "docx": "9.7.1"
+  }
+}

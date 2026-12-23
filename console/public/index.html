@@ -11,6 +11,7 @@
   <script src="/app.js" defer></script>
   <script src="/data.js" defer></script>
   <script src="/visibilite.js" defer></script>
+  <script src="/rapports.js" defer></script>
   <script src="/notions.js" defer></script>
 </head>
 <body>
@@ -40,6 +41,7 @@
       <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
       <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
       <button type="button" class="tab" id="tab-visibilite" aria-controls="visibilite" aria-selected="false">Visibilité</button>
+      <button type="button" class="tab" id="tab-rapports" aria-controls="rapports" aria-selected="false">Rapports</button>
       <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
       <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
     </nav>
@@ -92,6 +94,19 @@
         <label class="run-picker">Étude <select id="vis-etude"></select></label>
       </div>
       <div id="vis-content"></div>
+    </section>
+
+    <section class="data" id="rapports" hidden aria-labelledby="rapports-title">
+      <div class="dashboard-head">
+        <h2 id="rapports-title">Rapports</h2>
+        <p class="ledger-refresh"><span id="rap-status" aria-live="polite"></span>
+          <button type="button" class="link-button" id="rap-refresh">Actualiser</button></p>
+      </div>
+      <p class="section-note">Fabriquez un rapport Word et PDF sur un thème, avec les données déjà collectées. C'est gratuit et prend quelques minutes.
+        Un juriste doit relire chaque rapport avant diffusion.</p>
+      <div id="rap-forms"></div>
+      <div id="rap-progress" aria-live="polite"></div>
+      <div id="rap-list"></div>
     </section>
 
     <section class="notions" id="notions" hidden aria-labelledby="notions-title">
