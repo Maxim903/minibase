@@ -1,0 +1,98 @@
+{
+  "_lisezmoi": "Vocabulaire et sous-thèmes de chaque secteur. « ref » est la référence de contrôle, au masculin singulier. Un secteur absent d'ici emploie « _autre ». Les motifs s'appliquent aux recherches en français ; dans une autre langue, les sous-thèmes viennent des mots les plus cherchés.",
+  "droit": {
+    "nom": "Droit", "marche": "juridique", "ref": "droit positif", "epreuve": "du droit", "relecteur": "un juriste",
+    "acteur": "un cabinet", "acteurs": "des cabinets", "destinataires": "Avocats, juristes, directions juridiques",
+    "unites": "de situations, de litiges ou de clients", "honoraires": "en honoraires", "source": "article ou décision",
+    "recente": "règle récente ou exception mal connue du public", "pied": "Ne constitue pas une consultation juridique.", "remplace": "une consultation",
+    "publications": "Décisions à connaître", "publication": "**[Juridiction, date]**, [numéro]. [Solution en deux phrases.]",
+    "deontologie": "La communication des avocats doit respecter les règles déontologiques de la profession, notamment en matière de publicité et de sollicitation personnalisée. Ce point est à vérifier avant toute campagne."
+  },
+  "sante": {
+    "nom": "Santé", "marche": "de la santé", "ref": "référentiel médical", "relecteur": "un professionnel de santé",
+    "acteur": "un établissement ou un cabinet", "acteurs": "des professionnels", "destinataires": "Professionnels de santé, établissements, mutuelles",
+    "unites": "de malades, de consultations ou de patients", "source": "recommandation officielle", "recente": "recommandation récente ou idée reçue du public",
+    "pied": "Ne constitue pas un avis médical.", "remplace": "un avis médical",
+    "deontologie": "La communication des professions de santé est encadrée, et les données de santé sont protégées. Ces points sont à vérifier avant toute campagne.",
+    "sous_themes": [
+      ["symptomes", "Symptômes et causes", "symptome|signe|cause|douleur|pourquoi|reconnaitre"],
+      ["traitements", "Traitements et remèdes", "traitement|soigner|remede|medicament|guerir|operation|vaccin|naturel"],
+      ["professionnels", "Trouver un professionnel", "medecin|docteur|specialiste|clinique|hopital|centre|rendez vous|urgence"],
+      ["cout", "Coût et remboursement", "prix|tarif|cout|rembours|mutuelle|gratuit|combien"],
+      ["depistage", "Tests et dépistage", "test|depist|analyse|examen|diagnostic|taux"],
+      ["definition", "Définitions et informations", "definition|c est quoi|qu est|risque|duree|contag"]
+    ]
+  },
+  "immobilier": {
+    "nom": "Immobilier", "marche": "immobilier", "ref": "cadre réglementaire", "relecteur": "un professionnel de l’immobilier",
+    "acteur": "une agence", "acteurs": "des agences", "destinataires": "Agences, promoteurs, notaires, investisseurs",
+    "unites": "de projets, de ventes ou de clients", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue du public",
+    "deontologie": "La publicité immobilière obéit à des mentions obligatoires, notamment sur les honoraires et l’énergie. Ce point est à vérifier avant toute campagne.",
+    "sous_themes": [
+      ["prix", "Prix, estimation et frais", "prix|estim|frais|cout|tarif|m2|valeur|combien|calcul|simul"],
+      ["location", "Louer", "louer|location|loyer|locataire|\\bbail|coloc|meuble"],
+      ["achat", "Acheter et vendre", "achat|acheter|vendre|vente|compromis|a vendre|neuf|ancien"],
+      ["financement", "Financer", "pret|credit|taux|emprunt|apport|financ|ptz"],
+      ["professionnels", "Trouver un professionnel", "agence|agent|notaire|syndic|courtier|promoteur|expert"],
+      ["demarches", "Démarches et diagnostics", "diagnostic|\\bdpe\\b|permis|document|demarche|delai|dossier|declar"]
+    ]
+  },
+  "banque-et-assurance": {
+    "nom": "Banque et assurance", "marche": "de la banque et de l’assurance", "ref": "cadre réglementaire", "relecteur": "un spécialiste de la conformité",
+    "acteur": "un établissement", "acteurs": "des établissements", "destinataires": "Banques, assureurs, courtiers, conseillers",
+    "unites": "de contrats, de souscriptions ou de clients", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue du public",
+    "pied": "Ne constitue pas un conseil en investissement.", "remplace": "un conseil personnalisé",
+    "deontologie": "La publicité financière et d’assurance comporte des mentions obligatoires. Ce point est à vérifier avant toute campagne.",
+    "sous_themes": [
+      ["prix", "Prix, taux et simulation", "prix|taux|tarif|cout|simul|calcul|combien|frais|devis"],
+      ["comparer", "Comparer et choisir", "compar|meilleur|avis|choisir|quelle|top\\b|moins cher|pas cher"],
+      ["souscrire", "Souscrire et ouvrir", "souscri|ouvrir|ouverture|en ligne|demande|dossier|condition"],
+      ["resilier", "Résilier et réclamer", "resili|changer|cloture|reclam|litige|rembours|sinistre"],
+      ["professionnels", "Trouver un professionnel", "courtier|conseiller|banque|agence|assureur"],
+      ["definition", "Définitions et règles", "definition|c est quoi|qu est|plafond|obligat|garantie|fiscal|impot"]
+    ]
+  },
+  "tourisme": {
+    "nom": "Tourisme", "marche": "du tourisme", "acteur": "un professionnel du tourisme", "destinataires": "Hébergeurs, offices de tourisme, agences de voyages",
+    "unites": "de voyages, de nuitées ou de clients",
+    "sous_themes": [
+      ["prix", "Prix et bons plans", "prix|tarif|pas cher|promo|budget|gratuit|combien|cout"],
+      ["hebergement", "Se loger", "hotel|camping|gite|location|chambre|airbnb|heberg|dormir|village"],
+      ["activites", "Que faire, que voir", "que faire|visite|activite|musee|plage|randonnee|voir|carte|incontournable"],
+      ["transport", "Y aller", "\\bvol\\b|vols|avion|train|bus|parking|ferry|voiture|aller|distance"],
+      ["periode", "Quand partir", "meteo|quand|saison|climat|temperature|ete|hiver|vacances|week end"],
+      ["reservation", "Réserver et séjourner", "reserv|sejour|circuit|croisiere|agence|tout compris"]
+    ]
+  },
+  "commerce": {
+    "nom": "Commerce", "marche": "du commerce", "acteur": "une enseigne ou une marque", "acteurs": "des marques", "destinataires": "Marques, enseignes, e-commerçants",
+    "unites": "d’achats, de visites ou de clients"
+  },
+  "formation": {
+    "nom": "Formation", "marche": "de la formation", "acteur": "un organisme de formation", "acteurs": "des organismes", "destinataires": "Écoles, organismes de formation, responsables RH",
+    "unites": "d’inscriptions, d’élèves ou de clients",
+    "sous_themes": [
+      ["cout", "Coût et financement", "prix|tarif|cout|cpf|financ|gratuit|bourse|combien"],
+      ["contenu", "Programme et diplômes", "diplome|programme|certif|niveau|\\bbac\\b|\\bbts\\b|master|licence|titre"],
+      ["distance", "En ligne et à distance", "en ligne|distance|e learning|mooc|video"],
+      ["metiers", "Métiers et salaires", "metier|salaire|debouche|emploi|devenir|travail|reconversion"],
+      ["acces", "Inscription et conditions", "inscri|condition|concours|admission|duree|age|dossier|quand"],
+      ["ecoles", "Trouver une école", "ecole|centre|organisme|universite|institut|\\bafpa\\b|meilleur"]
+    ]
+  },
+  "_autre": {
+    "marche": "du secteur", "ref": "cadre de référence", "relecteur": "un spécialiste du secteur", "acteur": "une entreprise du secteur",
+    "acteurs": "des entreprises", "destinataires": "Entreprises et professionnels du secteur", "unites": "de projets, d’achats ou de clients", "honoraires": "en chiffre d’affaires",
+    "source": "source officielle", "recente": "information récente ou point mal connu du public", "pied": "Document d’information, sans valeur de conseil.",
+    "remplace": "un conseil professionnel", "publications": "Publications à connaître", "publication": "**[Organisme, date]**, [titre]. [Apport en deux phrases.]",
+    "deontologie": "La communication du secteur peut être soumise à des règles propres. Ce point est à vérifier avant toute campagne.",
+    "sous_themes": [
+      ["prix", "Prix, devis et bons plans", "prix|tarif|cout|combien|devis|pas cher|promo|solde|budget|gratuit|simul|calcul"],
+      ["comparer", "Comparer et choisir", "avis|compar|meilleur|choisir|top\\b|test|quel|difference|marque"],
+      ["proximite", "Trouver près de chez soi", "pres de|proximite|autour|magasin|boutique|adresse|horaire|ville|centre"],
+      ["acheter", "Acheter et réserver", "achat|achet|vente|vendre|occasion|neuf|commande|reserv|livraison|location|louer"],
+      ["professionnels", "Trouver un professionnel", "entreprise|professionnel|artisan|agence|expert|conseil|societe|cabinet"],
+      ["informer", "Comprendre et faire soi-même", "comment|pourquoi|definition|c est quoi|qu est|guide|tuto|idee|exemple|modele|fonction"]
+    ]
+  }
+}

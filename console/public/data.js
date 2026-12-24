@@ -2,6 +2,9 @@
 // Utilise les fonctions de app.js (el, api, $, num, usd, day).
 "use strict";
 
+/** Secteur et pays d'une collecte, seulement s'ils sortent de l'ordinaire (Droit, France). */
+const contexte = (r) => [secteurDe(r) === "Droit" ? "" : `${r.secteur} · `, r.location_code && r.location_code !== 2250 ? `pays ${r.location_code} · ` : ""].join("");
+
 const dataState = { view: "keyword_360", runs: {}, data: {}, loadedAt: {} };
 
 /* Infobulle partagée ----------------------------------------------------------------- */
@@ -408,9 +411,9 @@ function renderTerritoires(d) {
 
 /* Chargement et navigation --------------------------------------------------------------- */
 const DATA_VIEWS = {
-  keyword_360: { render: renderKeyword360, runLabel: (r) => `${r.label} · ${day(r.collected_at)}`,
+  keyword_360: { render: renderKeyword360, runLabel: (r) => `${r.label} · ${contexte(r)}${day(r.collected_at)}`,
     empty: "Aucune analyse mot-clé chargée dans BigQuery. Lancez « Analyser un mot-clé » dans l'onglet « Lancer et suivre »." },
-  famille_a: { render: renderFamilleA, runLabel: (r) => `${r.label} · ${num(r.notions_count)} notions · ${day(r.collected_at)}`,
+  famille_a: { render: renderFamilleA, runLabel: (r) => `${r.label} · ${contexte(r)}${num(r.notions_count)} notions · ${day(r.collected_at)}`,
     empty: "Aucune collecte famille A chargée dans BigQuery. Lancez une collecte, ou chargez une collecte existante depuis « Contenu des données » du tableau de bord." },
   territoires: { render: renderTerritoires, runLabel: (r) => `${r.label} · ${num(r.zones)} zones · ${day(r.collected_at)}`,
     empty: "Aucune collecte avec l'étape A6 (volumes par département et grande ville). Lancez « Lancer / reprendre la collecte » avec les étapes a6, ou une nouvelle collecte complète." },

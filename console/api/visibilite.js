@@ -9,7 +9,7 @@ import { configured, execute, project, query } from "../lib/bigquery.js";
 
 const DATASET = () => process.env.VANTEDGE_DATASET || "vantedge_etudes";
 const LOCATION = () => process.env.VANTEDGE_LOCATION || "EU";
-export const FAMILLES = ["cabinet", "annuaire", "site public", "média", "autre"];
+export const FAMILLES = ["cabinet", "professionnel", "annuaire", "site public", "média", "autre"];
 const ETUDE = /^[a-z0-9][a-z0-9-]{1,59}$/;
 const REQUETE = /^[0-9a-f]{12}$/;
 const SITE = /^[^\s/'"`<>]{1,253}$/;
@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Identifiant invalide" });
     }
     if (requete) return res.status(200).json(await all(recherche(t), { etude, requete }));
-    const etudes = await query(`SELECT e.etude_id, e.domaine, e.offre, e.location_code, e.appareils, e.nb_requetes, e.creee_le
+    const etudes = await query(`SELECT e.etude_id, IFNULL(e.secteur, 'Droit') AS secteur, e.langue, e.domaine, e.offre, e.location_code, e.appareils, e.nb_requetes, e.creee_le
         FROM ${t("etudes")} e ORDER BY e.creee_le DESC`, {}, { maxResults: 500, location: LOCATION() });
     const id = etude || etudes[0]?.etude_id || null;
     const data = { etudes, etude: id, familles: FAMILLES, generated_at: new Date().toISOString() };

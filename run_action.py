@@ -100,6 +100,11 @@ def geo_args(p: dict) -> list[str]:
     return ["--geo", p.get("geo") or "aucune", "--geo-top", str(p.get("geo_top") or 1000)]
 
 
+def lieu_args(p: dict) -> list[str]:
+    """Secteur, pays et langue : communs à toutes les collectes."""
+    return [f"--{flag}={p[k]}" for k, flag in (("secteur", "secteur"), ("location", "location"), ("langue", "lang")) if k in p]
+
+
 def selection_args(p: dict) -> list[str]:
     args = []
     if "max_notions" in p:
@@ -113,13 +118,14 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
     """Commandes à exécuter dans l'ordre (arrêt à la première en échec) + contexte du résumé."""
     ctx: dict = {}
     if action == "keyword_360":
-        from keyword_360 import normalize
-        run_id, slug = new_run_id(), normalize(p["keyword"]).replace(" ", "-") or "seed"
+        from keyword_360 import slug_of
+        run_id, slug = new_run_id(), slug_of(p["keyword"])
         ctx.update(report=ROOT / "resultats" / slug / run_id / "report.md",
                    analysis=ROOT / "resultats" / slug / run_id / "analysis.json",
                    gcs=f"gs://{BUCKET}/keyword_360/{slug}/{run_id}/", run_key=f"{slug}/{run_id}")
         cmds = [[PY, "keyword_360.py", "--depth", str(p["depth"]), "--limit", str(p["limit"]),
-                 "--expand", str(p["expand"]), "--run-id", run_id, "--", p["keyword"]]]
+                 "--expand", str(p["expand"]), *lieu_args(p),
+                 *([f"--ville={p['ville']}"] if "ville" in p else []), "--run-id", run_id, "--", p["keyword"]]]
         if p.get("load_bq"):
             cmds.append([PY, "keyword_360_bq.py", ctx["gcs"]])
         return cmds, ctx
@@ -132,8 +138,8 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         run_id = p.get("run_id") or "estimation-" + new_run_id()
         ctx.update(estimate=ROOT / "resultats" / "univers_mots_cles" / run_id / "estimate.json")
         return [[PY, "univers_mots_cles.py", "--dry-run", "--run-id", run_id, *selection_args(p),
-                 "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]),
-                 "--steps", p["steps"], *geo_args(p),
+                 "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]), *lieu_args(p),
+                 f"--ads-locations={p.get('ads_locations', '')}", "--steps", p["steps"], *geo_args(p),
                  *(["--keep-collected"] if p.get("keep_collected") else [])]], ctx
     if action == "famille_a_collecte":
         run_id = p.get("run_id") or new_run_id()
@@ -141,7 +147,7 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
                    gcs=f"gs://{BUCKET}/univers_mots_cles/{run_id}/", run_id=run_id)
         cmds = [[PY, "univers_mots_cles.py", "--run-id", run_id, *selection_args(p),
                  "--limit", str(p["limit"]), "--min-volume", str(p["min_volume"]),
-                 "--ads-locations", p["ads_locations"], "--steps", p["steps"], *geo_args(p),
+                 *lieu_args(p), f"--ads-locations={p.get('ads_locations', '')}", "--steps", p["steps"], *geo_args(p),
                  "--max-cost", str(p["max_cost"]),
                  *(["--keep-collected"] if p.get("keep_collected") else [])]]
         if p.get("load_bq"):
@@ -154,16 +160,18 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
     if action == "referentiels_territoires":
         flag = {"inspecter": "--inspect", "verifier": "--check", "charger": "--load"}[p["mode"]]
         return [[PY, "referentiels_territoires.py", flag]], ctx
+    if action == "lieux":
+        return [[PY, "lieux.py", "--load"]], ctx
     if action in ("releves_estimation", "releves_collecte"):
         if p.get("requetes") and p.get("collecte"):
             raise InvalidParams("indiquez des recherches ou une collecte famille A, pas les deux")
         passage = p.get("passage") or new_run_id()
         local = ROOT / "resultats" / "vantedge_etudes" / p["etude"] / passage
         flags = {"requetes": "--requetes", "collecte": "--collecte", "match": "--filtre", "top": "--top",
-                 "domaine": "--domaine", "location": "--location", "appareils": "--appareils",
+                 "domaine": "--domaine", "appareils": "--appareils",
                  "mode_ia_max": "--mode-ia-max", "offre": "--offre", "client_no": "--client-no", "phase": "--phase"}
         cmd = [PY, "releves_visibilite.py", f"--etude={p['etude']}",
-               *(f"{flag}={p[k]}" for k, flag in flags.items() if k in p)]
+               *lieu_args(p), *(f"{flag}={p[k]}" for k, flag in flags.items() if k in p)]
         cmd.append(f"--passage={passage}" if p.get("passage") else f"--nouveau-passage={passage}")
         if action == "releves_estimation":
             ctx["estimate"] = local / "estimate.json"
@@ -183,14 +191,14 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         run_id = new_run_id()
         cmd = [PY, "rapport_theme.py", f"--id={run_id}"]
         if action == "rapport_modele":
-            cle, cmd = "modele", [*cmd, "--modele"]
+            cle, cmd = "modele", [*cmd, "--modele", *lieu_args(p)]
         else:
             from rapport_theme import Arret, definir_theme
             try:
-                cle = definir_theme(p["theme"], p.get("mots"))["cle"]
+                cle = definir_theme(p["theme"], p.get("mots"), p.get("secteur", "Droit"))["cle"]
             except Arret as exc:
                 raise InvalidParams(str(exc)) from None
-            cmd += [f"--{k}={p[k]}" for k in ("theme", "mots", "etude") if k in p]
+            cmd += [*lieu_args(p), *(f"--{k}={p[k]}" for k in ("theme", "mots", "etude") if k in p)]
         ctx.update(rapport=ROOT / "resultats" / "rapports" / cle / run_id / "rapport.json",
                    gcs=f"gs://{BUCKET}/rapports/{cle}/{run_id}/")
         return [cmd], ctx
@@ -201,7 +209,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
-    "rapport_theme.py": "Fabrication du rapport",
+    "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
     "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 

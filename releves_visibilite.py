@@ -43,6 +43,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from keyword_360 import DEFAULT_GCP_PROJECT, gcs_client
+from lieux import langue_google, langue_ia
 from progress import track
 from univers_mots_cles import ApiFatal, BudgetExceeded, DataForSEO, Store, log, now_iso, run_queue
 
@@ -243,7 +244,8 @@ def serp_rows(doc: dict) -> list[dict]:
 # --------------------------------------------------------------------------- #
 def build_jobs(etude: dict) -> dict[str, dict[str, dict]]:
     """{type: {nom_fichier: tâche DataForSEO}} ; le nom est « <requete_id>_<appareil> »."""
-    base = {"location_code": etude["location_code"], "language_code": etude["langue"]}
+    base = {"location_code": etude["location_code"], "language_code": langue_google(etude["langue"])}
+    ia = {**base, "language_code": langue_ia(etude["langue"], etude["location_code"])}
     jobs: dict[str, dict[str, dict]] = {t: {} for t in TYPES}
     for r in etude["requetes"]:
         for app in etude["appareils"]:
@@ -252,7 +254,7 @@ def build_jobs(etude: dict) -> dict[str, dict[str, dict]]:
                 "load_async_ai_overview": True}
     # Mode IA : un seul appareil (ordinateur, valeur par défaut de l'API), sur les premières recherches.
     for r in etude["requetes"][:etude["mode_ia_max"]]:
-        jobs["mode_ia"][f"{r['requete_id']}_ordinateur"] = {**base, "keyword": api_keyword(r["texte"])}
+        jobs["mode_ia"][f"{r['requete_id']}_ordinateur"] = {**ia, "keyword": api_keyword(r["texte"])}
     return jobs
 
 
@@ -317,9 +319,12 @@ def new_etude(a) -> dict:
     if not a.location:
         sys.exit("Nouvelle étude : indiquez son lieu avec --location (code DataForSEO, ex. 1006410 pour Lyon).")
     requetes = load_requetes(a)
+    if a.mode_ia_max and not langue_ia(a.lang, a.location):
+        log(f"Le Mode IA de Google n'existe pas dans cette langue ({a.lang}) : il ne sera pas relevé.")
+        a.mode_ia_max = 0
     appareils = list(dict.fromkeys(a.appareils.split(",")))
     return {"etude_id": a.etude, "creee_le": now_iso(), "client_no": a.client_no or None, "offre": a.offre,
-            "domaine": a.domaine or None, "location_code": a.location, "langue": a.lang, "appareils": appareils,
+            "secteur": a.secteur, "domaine": a.domaine or None, "location_code": a.location, "langue": a.lang, "appareils": appareils,
             "profondeur": a.profondeur, "mode_ia_max": min(a.mode_ia_max, len(requetes)), "requetes": requetes}
 
 
@@ -432,7 +437,8 @@ def main() -> None:
     src.add_argument("--collecte", help="run_id d'une collecte famille A : prend ses recherches les plus demandées")
     g.add_argument("--filtre", help="avec --collecte : expression régulière sur le libellé des notions")
     g.add_argument("--top", type=int, default=100, help="avec --collecte : nombre de recherches")
-    g.add_argument("--domaine", help="domaine juridique, ex. droit du travail")
+    g.add_argument("--secteur", default="Droit", help="secteur d'activité")
+    g.add_argument("--domaine", help="domaine au sein du secteur, ex. droit du travail")
     g.add_argument("--location", type=int, help="location_code DataForSEO (1006410 = Lyon, 2250 = France)")
     g.add_argument("--lang", default="fr")
     g.add_argument("--appareils", default="ordinateur,mobile")

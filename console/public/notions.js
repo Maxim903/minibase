@@ -3,7 +3,7 @@
 "use strict";
 
 const notionsState = { rows: [], loadedAt: 0, loading: null, selected: new Set(), shown: 200,
-  filter: { q: "", categorie: "", statut: "" }, sort: { key: "libelle_notion", dir: 1 } };
+  filter: { q: "", secteur: "", categorie: "", statut: "" }, sort: { key: "libelle_notion", dir: 1 } };
 
 // Même règle que l'API et univers_mots_cles.py : la requête, sinon le libellé sans parenthèses.
 const seedPreview = (libelle, requete) =>
@@ -26,7 +26,7 @@ function seedHint(form, out) {
 
 function formValues(form) {
   const f = form.elements;
-  return { libelle: f.libelle.value, requete: f.requete.value, categorie: f.categorie.value,
+  return { libelle: f.libelle.value, requete: f.requete.value, secteur: f.secteur.value, categorie: f.categorie.value,
     description: f.description.value, actif: f.actif.checked };
 }
 
@@ -93,6 +93,7 @@ function renderKpis(rows) {
 const COLUMNS = [
   ["libelle_notion", "Notion", false],
   ["seed", "Texte envoyé à DataForSEO", false],
+  ["secteur", "Secteur", false],
   ["categorie", "Catégorie", false],
   ["actif", "Statut", false],
   ["last_collected_at", "Dernière collecte", false],
@@ -104,15 +105,16 @@ const COLUMNS = [
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function filtered() {
-  const { q, categorie, statut } = notionsState.filter;
+  const { q, secteur, categorie, statut } = notionsState.filter;
   const words = norm(q).split(/\s+/).filter(Boolean);
   const { key, dir } = notionsState.sort;
   return notionsState.rows.filter((n) => {
+    if (secteur && n.secteur.toLowerCase() !== secteur) return false;
     if (categorie === "__none" ? n.categorie : categorie && n.categorie !== categorie) return false;
     if (statut === "actif" && !n.actif) return false;
     if (statut === "inactif" && n.actif) return false;
     if (statut === "jamais" && n.last_run) return false;
-    const hay = norm(`${n.libelle_notion} ${n.requete || ""} ${n.categorie || ""} ${n.description || ""} ${n.id_notion}`);
+    const hay = norm(`${n.libelle_notion} ${n.requete || ""} ${n.secteur} ${n.categorie || ""} ${n.description || ""} ${n.id_notion}`);
     return words.every((w) => hay.includes(w));
   }).sort((a, b) => {
     const x = a[key], y = b[key];
@@ -142,6 +144,13 @@ function renderNotions() {
     cats.map((c) => el("option", { value: c, text: c })));
   catSel.value = f.categorie;
   catSel.addEventListener("change", () => { f.categorie = catSel.value; notionsState.shown = 200; renderBody(); });
+  const secteurs = new Map(rows.map((n) => [n.secteur.toLowerCase(), n.secteur]));
+  proposerSecteurs([...secteurs.values()]);
+  if (!secteurs.has(f.secteur)) f.secteur = "";
+  const secSel = el("select", { "aria-label": "Secteur" }, el("option", { value: "", text: "Tous les secteurs" }),
+    [...secteurs].map(([k, nom]) => el("option", { value: k, text: nom })));
+  secSel.value = f.secteur;
+  secSel.addEventListener("change", () => { f.secteur = secSel.value; notionsState.shown = 200; renderBody(); });
   const statSel = el("select", { "aria-label": "Statut" },
     el("option", { value: "", text: "Tous les statuts" }),
     el("option", { value: "actif", text: "Actives" }),
@@ -153,7 +162,7 @@ function renderNotions() {
   const bulkBar = el("div", { class: "notion-bulkbar" });
   const count = el("p", { class: "explorer-count", "aria-live": "polite" });
   const body = el("div");
-  box.replaceChildren(el("div", { class: "explorer explorer-filters" }, search, catSel, statSel), bulkBar, count, body);
+  box.replaceChildren(el("div", { class: "explorer explorer-filters" }, search, secSel, catSel, statSel), bulkBar, count, body);
 
   function renderBulkBar() {
     const n = notionsState.selected.size;
@@ -212,6 +221,7 @@ function renderNotions() {
           n.description ? el("small", { class: "desc", text: n.description }) : null,
           el("small", { class: "id", text: n.id_notion })),
         el("td", {}, n.seed, n.requete ? null : el("small", { text: "(libellé)" })),
+        el("td", { text: n.secteur }),
         el("td", { text: n.categorie || "–" }),
         el("td", {}, toggle),
         el("td", {}, n.last_run ? [day(n.last_collected_at), el("small", { text: n.last_run })] : el("span", { class: "muted", text: "jamais" })),
@@ -270,8 +280,9 @@ async function removeNotions(ids, button) {
     try {
       const r = await post({ op: "create", notion }, form.querySelector('button[type="submit"]'));
       say(status, true, r.message);
-      const keep = form.elements.categorie.value;
+      const keep = form.elements.categorie.value, secteur = form.elements.secteur.value;
       form.reset();
+      form.elements.secteur.value = secteur;
       form.elements.categorie.value = keep; // on saisit souvent plusieurs notions de la même catégorie
       refreshSeed();
       form.elements.libelle.focus();
@@ -296,7 +307,7 @@ async function removeNotions(ids, button) {
     status.hidden = true;
     if (!lines()) return say(status, false, "Saisissez au moins une notion.");
     try {
-      const r = await post({ op: "bulk", lignes: form.elements.lignes.value, categorie: form.elements.categorie.value,
+      const r = await post({ op: "bulk", lignes: form.elements.lignes.value, secteur: form.elements.secteur.value, categorie: form.elements.categorie.value,
         actif: form.elements.actif.checked }, form.querySelector('button[type="submit"]'));
       say(status, true, r.message);
       form.elements.lignes.value = "";
@@ -319,6 +330,7 @@ function openEdit(n) {
   $("ne-id").textContent = n.id_notion;
   f.libelle.value = n.libelle_notion;
   f.requete.value = n.requete || "";
+  f.secteur.value = n.secteur;
   f.categorie.value = n.categorie || "";
   f.description.value = n.description || "";
   f.actif.checked = n.actif;

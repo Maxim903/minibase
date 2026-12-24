@@ -45,6 +45,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -52,6 +53,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from keyword_360 import DEFAULT_GCP_PROJECT, DEFAULT_GCS_BUCKET, gcs_client, normalize
+from lieux import FRANCE, langue_ads, langue_google, verifier_labs
 from progress import Counter, progress, track
 
 API_BASE = os.getenv("DATAFORSEO_API", "https://api.dataforseo.com/v3")  # surcharge : tests
@@ -241,9 +243,10 @@ def load_notions(a) -> list[dict]:
             if r.get("actif") is False:
                 continue  # notion désactivée dans la console
             rows.append({"notion_id": r["id_notion"], "libelle_notion": r["libelle_notion"],
-                         "requete": (r.get("requete") or "").strip()})
+                         "requete": (r.get("requete") or "").strip(), "secteur": r.get("secteur") or "Droit"})
+        rows = [r for r in rows if r["secteur"].strip().lower() == a.secteur.strip().lower()]
         if not rows:
-            sys.exit(f"Aucune notion active dans {a.notions_bq} : ajoutez-en dans la console, onglet « Notions ».")
+            sys.exit(f"Aucune notion active du secteur « {a.secteur} » dans {a.notions_bq} : ajoutez-en dans la console, onglet « Notions ».")
     if a.notion_ids:
         wanted = set(a.notion_ids.split(","))
         rows = [r for r in rows if r["notion_id"] in wanted]
@@ -297,7 +300,8 @@ def a2_suggestions(doc: dict):
 def ads_keyword(kw: str) -> str | None:
     """Google Ads refuse certains caractères, plus de 80 caractères ou de 10 mots."""
     k = re.sub(r"\s+", " ", kw.lower().replace("’", "'")).strip()
-    if not k or len(k) > 80 or len(k.split()) > 10 or re.search(r"[^\w\s'\-]", k):
+    if not k or len(k) > 80 or len(k.split()) > 10 or any(
+            not (c.isalnum() or c in "_ '-" or unicodedata.category(c)[0] == "M") for c in k):
         return None
     return k
 
@@ -523,7 +527,7 @@ def a2_failed(doc: dict | None) -> bool:
 
 def step_a2(api, store, notions, a) -> None:
     jobs = {n["notion_id"]: {"keyword": n["seed"], "location_code": a.location,
-                             "language_code": a.lang} for n in notions}
+                             "language_code": langue_google(a.lang)} for n in notions}
     existing = [k for k in jobs if store.exists(f"a2/{k}.json")]
     c = Counter("A2 autocomplete : vérification des fichiers déjà collectés", len(existing), **part("a2"))
 
@@ -554,7 +558,7 @@ def step_a4(api, store, universe: dict, a) -> None:
     for loc in a.ads_locations:
         for i, batch in enumerate(batches(valid, ADS_BATCH)):
             jobs[f"{loc}_{i:04d}"] = {"keywords": batch, "location_code": loc,
-                                      "language_code": a.lang}
+                                      **langue_ads(a.lang)}
     todo = sum(not store.exists(f"a4/{k}.json") for k in jobs)
     log(f"A4 Google Ads : {len(valid)} mots-clés × {len(a.ads_locations)} zone(s) = {len(jobs)} tâche(s), "
         f"{todo} à faire (≤ {todo * PRICE['ads_task']:.2f} $) ; {skipped} refusés par Google Ads (format)")
@@ -634,7 +638,7 @@ def step_a6(api, store, universe: dict, a) -> None:
     for z in zones:
         for i, batch in enumerate(batches(keywords, ADS_BATCH)):
             jobs[f"{z['location_code']}_{i:02d}"] = {"keywords": batch, "location_code": z["location_code"],
-                                                     "language_code": a.lang}
+                                                     **langue_ads(a.lang)}
     todo = sum(not store.exists(f"a6/{k}.json") for k in jobs)
     villes = sum(1 for z in zones if z["zone_type"] == "ville")
     log(f"A6 volumes par zone : {len(keywords)} mots-clés × {len(zones)} zone(s) "
@@ -781,10 +785,13 @@ def cmd_collect(a) -> None:
         p = manifest["params"]
         for k in ("location", "lang", "limit", "related_depth", "min_volume", "ads_locations"):
             setattr(a, k, p[k])
+        a.secteur = p.get("secteur") or "Droit"
         log(f"Reprise de {run_id} : {len(notions)} notions, {manifest['total_cost']:.2f} $ déjà dépensés")
         if a.keep_collected:
             notions = keep_collected(store, manifest, notions, a)
     else:
+        # Le pays d'abord (il sert au filtre de volume), puis les villes demandées en plus.
+        a.ads_locations = list(dict.fromkeys([a.location, *a.ads_locations]))
         if a.keep_collected:
             sys.exit(f"--keep-collected sert à terminer une collecte existante : {run_id} est introuvable dans {store.uri}.")
         notions = load_notions(a)
@@ -796,9 +803,13 @@ def cmd_collect(a) -> None:
                      "protégé ») : essayez par exemple 'licenciement|rupture'.")
         manifest = {"run_id": run_id, "started_at": now_iso(), "total_cost": 0.0, "steps": {},
                     "params": {k: getattr(a, k) for k in ("location", "lang", "limit", "related_depth",
-                                                          "min_volume", "ads_locations", "geo", "geo_top")},
+                                                          "min_volume", "ads_locations", "geo", "geo_top", "secteur")},
                     "notions_source": a.notions_csv or a.notions_bq}
 
+    if a.location != FRANCE and a.geo != "aucune":
+        log("A6 (départements et grandes villes) n'existe que pour la France : étape ignorée. "
+            "Pour d'autres pays, ajoutez des villes à l'étape Google Ads.")
+        a.geo = manifest["params"]["geo"] = "aucune"
     a.a1_redo = 0
     rows = estimate(store, notions, a)
     log(f"\nExécution {run_id} · {len(notions)} notions · stockage {store.uri}")
@@ -821,6 +832,8 @@ def cmd_collect(a) -> None:
         "a1_redo": a.a1_redo, "keep_collected": bool(a.keep_collected),
         "rows": [{"step": n, "volume": v, "cost": round(c, 4), "note": note} for n, v, c, note in rows],
         "sample": [n["libelle_notion"] for n in notions[:12]]}, ensure_ascii=False), encoding="utf-8")
+    if os.getenv("DATAFORSEO_LOGIN"):
+        verifier_labs(a.location, a.lang)
     if a.dry_run:
         return
 
@@ -927,8 +940,9 @@ def main() -> None:
     p.add_argument("--related-depth", type=int, default=1, choices=range(0, 5))
     p.add_argument("--min-volume", type=int, default=10,
                    help="volume mensuel minimal pour A3 et A5 (Google Ads ou Labs)")
-    p.add_argument("--ads-locations", default="2250",
-                   help="zones Google Ads séparées par des virgules (la 1re sert au filtre)")
+    p.add_argument("--secteur", default="Droit", help="secteur des notions à collecter")
+    p.add_argument("--ads-locations", default="",
+                   help="villes ou zones Google Ads mesurées en plus du pays, séparées par des virgules")
     p.add_argument("--live", action="store_true",
                    help="A2 et A4 en live (plus rapide, plus cher) au lieu de la file standard")
     p.add_argument("--queue-timeout", type=int, default=2700, help="attente max de la file standard (s)")

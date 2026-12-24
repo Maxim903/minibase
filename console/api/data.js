@@ -12,7 +12,7 @@ const cache = new Map();
 const VIEWS = {
   keyword_360: {
     dataset: "keyword_360", key: "run_key", runPattern: /^[A-Za-z0-9._-]+\/[A-Za-z0-9_-]+$/,
-    runs: (t) => `SELECT run_key AS id, seed AS label, collected_at, total_keywords, total_search_volume
+    runs: (t) => `SELECT run_key AS id, seed AS label, IFNULL(secteur, 'Droit') AS secteur, location_code, collected_at, total_keywords, total_search_volume
       FROM ${t("runs")} ORDER BY collected_at DESC LIMIT 100`,
     detail: (t) => ({
       run: [`SELECT run_key, seed, collected_at, depth, limit_per_endpoint, expand, total_keywords,
@@ -32,7 +32,7 @@ const VIEWS = {
   },
   famille_a: {
     dataset: "univers_mots_cles", key: "run_id", runPattern: /^[A-Za-z0-9_-]+$/,
-    runs: (t) => `SELECT run_id AS id, run_id AS label, collected_at, notions_count, keywords_count, keywords_in_scope
+    runs: (t) => `SELECT run_id AS id, run_id AS label, IFNULL(secteur, 'Droit') AS secteur, location_code, collected_at, notions_count, keywords_count, keywords_in_scope
       FROM ${t("runs")} ORDER BY collected_at DESC LIMIT 100`,
     detail: (t) => ({
       run: [`SELECT run_id, collected_at, notions_count, keywords_count, keywords_in_scope, min_volume,
