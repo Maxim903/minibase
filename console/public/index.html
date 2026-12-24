@@ -14,6 +14,7 @@
   <script src="/rapports.js" defer></script>
   <script src="/notions.js" defer></script>
   <script src="/lieux.js" defer></script>
+  <script src="/guide.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -46,6 +47,7 @@
       <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
       <button type="button" class="tab" id="tab-lieux" aria-controls="lieux" aria-selected="false">Pays et villes</button>
       <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
+      <button type="button" class="tab" id="tab-guide" aria-controls="guide" aria-selected="false">Guide</button>
     </nav>
 
     <section class="dashboard" id="dashboard" hidden aria-labelledby="dashboard-title">
@@ -174,6 +176,22 @@
       <div class="panels" id="lieux-villes"></div>
     </section>
     <datalist id="secteurs"></datalist>
+
+    <section class="data" id="guide" hidden aria-labelledby="guide-title">
+      <div class="dashboard-head">
+        <h2 id="guide-title">Guide d'utilisation</h2>
+        <button type="button" class="link-button" id="guide-imprimer">Imprimer ou enregistrer en PDF</button>
+      </div>
+      <div class="guide-corps">
+        <nav class="guide-cote" aria-label="Sommaire du guide">
+          <label for="guide-q">Chercher dans le guide</label>
+          <input type="search" id="guide-q" placeholder="ex. : plafond" autocomplete="off">
+          <p class="hint" id="guide-compte" aria-live="polite"></p>
+          <ul id="guide-sommaire"></ul>
+        </nav>
+        <div class="guide-texte" id="guide-texte"><p class="loading">Chargement…</p></div>
+      </div>
+    </section>
 
     <div class="workspace" id="workspace" hidden>
       <section class="launch" aria-labelledby="launch-title">

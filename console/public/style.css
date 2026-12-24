@@ -446,3 +446,51 @@ input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
 #lieux-villes { margin-top: 1rem; }
 .action form [role="status"] { overflow-wrap: anywhere; }
 .lieux-scroll .link-button { text-align: left; }
+
+/* Guide ------------------------------------------------------------------------------------ */
+.guide-corps { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.guide-cote { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.guide-cote input[type="search"] { width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.5rem 0.6rem; }
+#guide-sommaire { list-style: none; margin: 0.75rem 0 0; padding: 0; font-size: var(--step--1); }
+#guide-sommaire a { display: block; padding: 0.3rem 0; color: var(--ink); text-decoration: none; }
+#guide-sommaire a:hover { text-decoration: underline; }
+.guide-texte { background: var(--sheet); border-radius: 6px; padding: 0.5rem 2rem 2rem; }
+.g-partie { padding: 1.75rem 0; scroll-margin-top: 1rem; }
+.g-partie + .g-partie { border-top: 1px solid var(--rule); }
+.g-partie:focus { outline: none; }
+.g-partie h3 { font-size: var(--step-2); margin-bottom: 0.75rem; }
+.g-partie h4 { font-size: var(--step-0); margin: 1.35rem 0 0.4rem; }
+.g-partie p, .g-partie li, .g-partie dd { max-width: 72ch; }
+.g-partie p { margin: 0 0 0.75rem; }
+.g-partie ul, .g-partie ol { margin: 0 0 0.75rem; padding-left: 1.35rem; }
+.g-partie li { margin-bottom: 0.4rem; }
+.g-etapes li::marker { font-weight: 600; color: var(--greffe); }
+.g-partie .row-button { font: inherit; font-weight: 600; }
+.g-partie code { overflow-wrap: anywhere; }
+.g-attention { background: #f7efdd; color: #6b4a0c; border-radius: 4px; padding: 0.7rem 1rem; }
+.g-liste { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.5rem 1.25rem; margin: 0 0 0.75rem; }
+.g-liste.g-large { grid-template-columns: 17rem minmax(0, 1fr); }
+.g-liste dt { font-weight: 600; }
+.g-liste dd { margin: 0; }
+.g-table { margin-bottom: 0.75rem; }
+.g-table td { vertical-align: top; white-space: normal; }
+.g-action { border-top: 1px solid var(--rule); padding: 0.7rem 0; }
+.g-action summary { cursor: pointer; }
+.g-action[open] summary { margin-bottom: 0.6rem; }
+.g-groupe { display: block; color: var(--ink-soft); font-size: var(--step--1); }
+@media (max-width: 900px) {
+  .guide-corps { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .guide-cote { position: static; max-height: none; }
+  .guide-texte { padding: 0.25rem 1.1rem 1.25rem; }
+  .g-liste, .g-liste.g-large { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  .g-liste dd { margin-bottom: 0.6rem; }
+}
+@media print {
+  html { background: #fff; }
+  .masthead, .tabs, .guide-cote, #guide-imprimer, .g-action > button { display: none; }
+  main, .guide-texte { padding: 0; max-width: none; }
+  .guide-corps { display: block; }
+  .table-wrap { overflow: visible; }
+  .g-partie h3, .g-partie h4 { break-after: avoid; }
+  .g-partie li, .g-partie tr, .g-attention { break-inside: avoid; }
+}
