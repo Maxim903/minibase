@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 import mots_client as mc  # noqa: E402
 import rapport_theme as rt  # noqa: E402
 import run_action  # noqa: E402
-from univers_mots_cles import FAILED_A1, Store  # noqa: E402
+from univers_mots_cles import FAILED_A1, DataForSEO, Store  # noqa: E402
 
 THEME = rt.definir_theme("licenciement")
 
@@ -78,7 +78,10 @@ class Regles(unittest.TestCase):
 class Parcours(unittest.TestCase):
     def test_absence_de_resultat_n_est_pas_un_refus(self):
         self.assertFalse(mc.fatal_status(40102))
+        self.assertFalse(mc.fatal_status(40101))
         self.assertTrue(mc.fatal_status(40100) and mc.fatal_status(40200))
+        with mock.patch.object(DataForSEO, "_request", side_effect=[{"tasks": [{"status_code": c}]} for c in (40101, 40101, 20000)]), mock.patch("univers_mots_cles.time.sleep"):
+            self.assertEqual(DataForSEO("a", "b", 1).live("x", {})["status_code"], 20000)
         self.assertFalse(FAILED_A1.search("40102 No Search Results."))
         self.assertTrue(FAILED_A1.search("40200 Payment Required"))
 

@@ -99,10 +99,14 @@ FATAL_HTTP = {401: "identifiants DataForSEO refusés", 402: "crédit DataForSEO 
               403: "accès DataForSEO refusé"}
 
 
+# Codes 401xx et 402xx qui ne sont pas des refus d'accès ou de crédit (docs.dataforseo.com/v3/appendix/errors).
+PASSAGERS = {40101, 40103, 40202, 40209}            # panne du moteur, échec d'exécution, trop de requêtes : à réessayer
+SANS_REFUS = PASSAGERS | {40102, 40105, 40106, 40107}  # aucun résultat, tâche effacée, résultat partiel, délai dépassé
+
+
 def fatal_status(code) -> bool:
-    """Codes DataForSEO 401xx (authentification) et 402xx (paiement, crédit insuffisant).
-    40102 fait exception : il veut dire « aucun résultat » pour cette recherche."""
-    return isinstance(code, int) and 40100 <= code < 40300 and code != 40102
+    """Refus d'accès (401xx) ou de crédit (402xx) qui vaudra pour tous les appels suivants."""
+    return isinstance(code, int) and 40100 <= code < 40300 and code not in SANS_REFUS
 
 
 class DataForSEO:
@@ -147,9 +151,13 @@ class DataForSEO:
                                  f"+{upcoming:.2f} $ prévus > --max-cost {self.max_cost:.2f} $")
 
     def live(self, endpoint: str, task: dict) -> dict:
-        """Une tâche live ; renvoie la tâche (status_code, cost, result…)."""
-        self.guard()
-        return self._request(endpoint, [task])["tasks"][0]
+        """Une tâche live ; renvoie la tâche (status_code, cost, result…). Une panne passagère est réessayée deux fois."""
+        for attente in (2, 5, None):
+            self.guard()
+            t = self._request(endpoint, [task])["tasks"][0]
+            if t.get("status_code") not in PASSAGERS or attente is None:
+                return t
+            time.sleep(attente)
 
     def post(self, endpoint: str, tasks: list[dict]) -> list[dict]:
         """File standard : poste les tâches (par 100) et renvoie les tâches créées."""
@@ -522,8 +530,9 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
 
 
 def a2_failed(doc: dict | None) -> bool:
-    """Fichier A2 écrit avec un refus d'accès ou de crédit (code 401xx/402xx) : à recollecter."""
-    return bool(doc) and fatal_status(doc.get("status_code")) and not doc.get("result")
+    """Fichier A2 écrit avec un refus ou une panne passagère (code 401xx/402xx) : à recollecter."""
+    code = (doc or {}).get("status_code")
+    return (fatal_status(code) or code in PASSAGERS) and not doc.get("result")
 
 
 def step_a2(api, store, notions, a) -> None:
