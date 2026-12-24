@@ -445,3 +445,4 @@ input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
 .lieux-scroll tr.choisi td { background: var(--paper); }
 #lieux-villes { margin-top: 1rem; }
 .action form [role="status"] { overflow-wrap: anywhere; }
+.lieux-scroll .link-button { text-align: left; }

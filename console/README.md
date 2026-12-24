@@ -160,7 +160,7 @@ La famille A ne collecte que les notions du secteur choisi. Les noms proposés s
 |---|---|---|
 | Mot-clé 360° | 94 pays (base de mots-clés Labs) | résultats Google et suggestions |
 | Famille A | les mêmes 94 pays | volumes Google Ads, en plus du pays (0,06 $ par ville et par millier de mots-clés) |
-| Relevés de visibilité | tous, sauf la Biélorussie (pas de code de pays) | toutes celles que Google accepte |
+| Relevés de visibilité | 240 pays et territoires (absents chez Google : Biélorussie, Syrie, Soudan, Soudan du Sud, Saint-Barthélemy) | toutes celles que Google accepte |
 
 L'étape A6 (départements et juridictions) n'existe que pour la France ; ailleurs elle est ignorée. Un pays ou une langue
 sans base de mots-clés est refusé avant toute dépense. Les facettes et l'intention par mots de l'analyse 360° reposent sur

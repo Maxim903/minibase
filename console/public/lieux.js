@@ -70,7 +70,7 @@ async function brancherLieux(form, spec) {
   note.remove();
   const code = form.elements[pPays.name];
   const labs = !pLieu; // ces collectes passent par la base de mots-clés, limitée à certains pays
-  const possibles = d.pays.filter((p) => (labs ? p.langues_labs.length : p.services & SERVICE.google || p.lieux));
+  const possibles = d.pays.filter((p) => (labs ? p.langues_labs.length : p.services & SERVICE.google));
   const idPays = `${code.id}-pays`;
   const select = el("select", { id: idPays }, possibles.map((p) => el("option", { value: p.iso, "data-code": p.code, text: `${p.fr} (${p.iso}, ${p.code ?? "sans code"})` })));
   select.value = "FR";
