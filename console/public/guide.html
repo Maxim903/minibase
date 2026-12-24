@@ -1,0 +1,249 @@
+<section class="g-partie" id="g-bref"><h3>1. En bref</h3>
+  <p>La console sert à savoir ce que le public cherche sur Google, qui lui répond, et à en tirer un rapport. Elle suit toujours le même chemin.</p>
+  <ol class="g-etapes">
+    <li><strong>Préparer.</strong> Vous dites quoi observer : des notions, un secteur, un pays. C'est gratuit.</li>
+    <li><strong>Collecter.</strong> La console interroge DataForSEO, qui fournit les données de Google. C'est la seule partie payante.</li>
+    <li><strong>Lire.</strong> Les résultats s'affichent dans Données et Visibilité. C'est gratuit.</li>
+    <li><strong>Rédiger.</strong> La console fabrique un rapport Word et PDF. C'est gratuit.</li>
+  </ol>
+  <div class="table-wrap"><table class="result-table g-table">
+    <caption>À quoi sert chaque onglet</caption>
+    <thead><tr><th scope="col">Onglet</th><th scope="col">Ce que vous y faites</th></tr></thead>
+    <tbody>
+      <tr><td><button type="button" data-vue="dashboard">Tableau de bord</button></td><td>Voir l'essentiel : dernières collectes, dépenses, données à charger.</td></tr>
+      <tr><td><button type="button" data-vue="data">Données</button></td><td>Lire les mots-clés, les volumes et les territoires.</td></tr>
+      <tr><td><button type="button" data-vue="visibilite">Visibilité</button></td><td>Voir quels sites Google affiche et lesquels l'IA cite.</td></tr>
+      <tr><td><button type="button" data-vue="rapports">Rapports</button></td><td>Fabriquer et télécharger les rapports.</td></tr>
+      <tr><td><button type="button" data-vue="notions">Notions</button></td><td>Tenir la liste des sujets à collecter.</td></tr>
+      <tr><td><button type="button" data-vue="lieux">Pays et villes</button></td><td>Trouver le code d'un pays ou d'une ville.</td></tr>
+      <tr><td><button type="button" data-vue="workspace">Lancer et suivre</button></td><td>Lancer les collectes et voir où elles en sont.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="g-partie" id="g-connexion"><h3>2. Se connecter</h3>
+  <ul>
+    <li>Entrez le mot de passe de l'équipe. La connexion dure 12 heures, puis la console le redemande.</li>
+    <li>Après plusieurs heures sans l'utiliser, un message « Votre session a expiré » est normal. Les collectes lancées continuent.</li>
+    <li>Sur un ordinateur partagé, cliquez sur « Se déconnecter » en haut à droite.</li>
+  </ul>
+</section>
+
+<section class="g-partie" id="g-parcours"><h3>3. Premier parcours : de la notion au rapport</h3>
+  <p>Exemple avec le thème « licenciement », en France. Comptez moins de 1 $ avec trois notions, si vous suivez l'étape 3.</p>
+  <ol class="g-etapes">
+    <li><strong>Ajoutez trois notions</strong> dans <button type="button" data-vue="notions">Notions</button>, par exemple « Licenciement abusif », « Licenciement économique » et « Indemnité de licenciement ». Laissez-les actives.</li>
+    <li><strong>Ouvrez <button type="button" data-lancer="famille_a_estimation">Estimer le coût</button></strong>. Dans « Filtre sur le libellé », tapez <code>licenciement</code>, pour ne prendre que ces notions.</li>
+    <li><strong>Retirez l'étape a6</strong> : dans « Étapes à chiffrer », laissez <code>a1,a2,a3,a4,a5</code>. L'étape a6 mesure chaque département et coûte environ 8 $ à elle seule.</li>
+    <li><strong>Lancez l'estimation</strong>, puis cliquez sur sa ligne dans le registre pour lire le prix.</li>
+    <li><strong>Ouvrez <button type="button" data-lancer="famille_a_collecte">Lancer / reprendre la collecte</button></strong>, remettez exactement les mêmes réglages, et mettez un plafond juste au-dessus de l'estimation. Laissez « Charger ensuite dans BigQuery » coché.</li>
+    <li><strong>Attendez le statut « Terminé »</strong>. Vous pouvez fermer la page : la collecte continue sans vous.</li>
+    <li><strong>Lisez les résultats</strong> dans <button type="button" data-vue="data">Données</button>, « Famille A ».</li>
+    <li><strong>Fabriquez le rapport</strong> dans <button type="button" data-vue="rapports">Rapports</button> avec le thème <code>licenciement</code>, puis téléchargez le Word.</li>
+  </ol>
+  <p>Pour que le rapport montre aussi les sites visibles et les réponses de l'IA, faites avant l'étape 8 un relevé de visibilité sur le même thème (voir <a href="#g-visibilite">Visibilité</a>).</p>
+</section>
+
+<section class="g-partie" id="g-dashboard"><h3>4. Tableau de bord</h3>
+  <p>En haut, les chiffres clés, les dépenses par mois, les dernières collectes et les sujets les plus demandés.</p>
+  <p class="g-attention"><strong>À savoir :</strong> la dépense affichée additionne le mot-clé 360° et la famille A. Le coût des relevés de visibilité se lit dans l'onglet Visibilité.</p>
+  <h4>Contenu des données</h4>
+  <p>Cette partie compare le bucket (les fichiers collectés) et BigQuery (la base que la console affiche), collecte par collecte.</p>
+  <dl class="g-liste">
+    <dt>Chargé</dt><dd>Tout est en ordre.</dd>
+    <dt>À charger</dt><dd>La collecte est faite mais n'apparaît pas dans Données. Cliquez sur « Charger dans BigQuery ». C'est gratuit.</dd>
+    <dt>Incomplet</dt><dd>La collecte est en cours ou s'est arrêtée. Reprenez-la avec son identifiant.</dd>
+    <dt>Absent du bucket</dt><dd>Les résultats sont dans la base, mais les fichiers d'origine n'existent plus.</dd>
+  </dl>
+  <p>Les relevés de visibilité ne figurent pas dans cette comparaison.</p>
+</section>
+
+<section class="g-partie" id="g-notions"><h3>5. Notions</h3>
+  <p>Une notion est un sujet à surveiller, comme « Rupture conventionnelle ». La famille A ne collecte que les notions <strong>actives</strong> du secteur choisi.</p>
+  <h4>Ajouter</h4>
+  <ul>
+    <li><strong>Une par une :</strong> le libellé suffit. S'il est long ou technique, ajoutez une requête, avec les mots que le public tape vraiment. Limite : 10 mots et 80 caractères.</li>
+    <li><strong>En lot :</strong> une notion par ligne, 300 au plus par envoi. Pour donner une requête, écrivez <code>libellé ; requête</code>. Les notions déjà présentes sont ignorées.</li>
+    <li><strong>Secteur :</strong> « Droit » par défaut. Choisissez une proposition ou tapez un autre nom.</li>
+  </ul>
+  <h4>Gérer</h4>
+  <ul>
+    <li>Filtrez par texte, secteur, catégorie ou statut. « Jamais collectées » montre ce qui reste à faire.</li>
+    <li>Cliquez sur « Active » pour désactiver une notion, et inversement.</li>
+    <li>Cochez plusieurs lignes pour les activer, les désactiver ou les supprimer ensemble.</li>
+    <li>Préférez « Désactiver » à « Supprimer ». Dans les deux cas, les collectes passées sont conservées.</li>
+  </ul>
+</section>
+
+<section class="g-partie" id="g-lancer"><h3>6. Lancer et suivre</h3>
+  <h4>Lancer une action</h4>
+  <ol class="g-etapes">
+    <li>Cliquez sur le nom de l'action pour ouvrir son formulaire.</li>
+    <li>Remplissez les champs utiles. Les valeurs déjà inscrites conviennent dans la plupart des cas, sauf l'étape a6 pour un petit essai.</li>
+    <li>Cliquez sur « Lancer ». Si l'action peut coûter de l'argent, une fenêtre rappelle le coût et vos réglages : relisez avant d'accepter.</li>
+  </ol>
+  <h4>Suivre dans le registre</h4>
+  <dl class="g-liste">
+    <dt>En attente</dt><dd>L'exécution démarre bientôt, ou attend la fin d'une autre du même type.</dd>
+    <dt>En cours</dt><dd>Une barre montre l'avancement et la dépense.</dd>
+    <dt>Terminé</dt><dd>Cliquez sur la ligne pour lire le résumé chiffré.</dd>
+    <dt>Échec</dt><dd>Cliquez sur la ligne : la raison est écrite après « Arrêt ».</dd>
+    <dt>Annulé</dt><dd>L'exécution a été arrêtée ou remplacée.</dd>
+  </dl>
+  <p class="g-attention"><strong>Ne lancez pas trois fois la même action.</strong> Une seule s'exécute à la fois et une seule attend. La troisième annule celle qui attendait.</p>
+  <h4>Arrêter une collecte</h4>
+  <p>La console n'a pas de bouton d'arrêt. Ouvrez la ligne, cliquez sur « Ouvrir le journal complet sur GitHub », puis sur « Cancel workflow ». Ce qui est déjà payé est conservé et la collecte pourra être reprise.</p>
+</section>
+
+<section class="g-partie" id="g-donnees"><h3>7. Données</h3>
+  <p>Choisissez une famille en haut, puis l'exécution à lire dans la liste de droite.</p>
+  <h4>Mot-clé 360° : un seul mot-clé, en profondeur</h4>
+  <p>Intentions, questions du public, vocabulaire associé, première page de Google et liste de tous les mots-clés trouvés.</p>
+  <h4>Famille A : toutes vos notions</h4>
+  <p>Notions les plus recherchées, évolution mois par mois, et notions sans demande mesurée. Une notion sans demande est souvent formulée de façon trop technique : changez sa requête.</p>
+  <h4>Territoires et juridictions</h4>
+  <p>Demande par département, ville et ressort de juridiction. Disponible pour la France, après une collecte avec l'étape a6. Passez de « Recherches/mois » à « Pour 1 000 habitants » pour comparer des territoires de taille différente. Les chiffres par juridiction sont des estimations, calculées selon la population.</p>
+  <h4>Lire les colonnes</h4>
+  <dl class="g-liste">
+    <dt>Recherches/mois</dt><dd>Moyenne estimée par Google. Un ordre de grandeur, pas un compte exact.</dd>
+    <dt>CPC</dt><dd>Prix moyen d'un clic publicitaire, en dollars. Il montre l'intérêt commercial du mot-clé.</dd>
+    <dt>Difficulté</dt><dd>De 0 à 100 : plus le chiffre est haut, plus il est difficile d'apparaître en première page.</dd>
+    <dt>Intention</dt><dd>Ce que la personne veut : s'informer, comparer, acheter ou trouver un site précis.</dd>
+    <dt>Retenus</dt><dd>Mots-clés qui atteignent le volume minimal choisi à la collecte.</dd>
+    <dt>Spécificité</dt><dd>100 = comme la moyenne nationale. 150 = une fois et demie plus recherché dans ce territoire.</dd>
+  </dl>
+</section>
+
+<section class="g-partie" id="g-visibilite"><h3>8. Visibilité</h3>
+  <p>Une <strong>étude</strong> est une liste de recherches observée dans un lieu précis. Un <strong>passage</strong> est une photo de cette étude à une date donnée.</p>
+  <h4>Créer une étude et la suivre</h4>
+  <ol class="g-etapes">
+    <li>Ouvrez <button type="button" data-lancer="releves_estimation">Estimer un passage</button>. Donnez un identifiant, comme <code>licenciement-lyon</code>, un lieu, et vos recherches séparées par des points-virgules.</li>
+    <li>Lisez le prix, puis ouvrez <button type="button" data-lancer="releves_collecte">Lancer / reprendre un passage</button> avec les mêmes réglages.</li>
+    <li>Refaites un passage à d'autres dates. Seul l'identifiant de l'étude compte alors. Trois passages au moins sont conseillés, car les réponses de l'IA varient.</li>
+  </ol>
+  <p class="g-attention"><strong>Une étude est figée dès son premier passage.</strong> Pour changer les recherches, le lieu ou la langue, créez une étude avec un autre identifiant.</p>
+  <h4>Lire l'écran</h4>
+  <ul>
+    <li><strong>Aperçu IA :</strong> le résumé que Google affiche parfois au-dessus des résultats. <strong>Mode IA :</strong> sa réponse conversationnelle complète.</li>
+    <li><strong>Par famille de sites :</strong> qui occupe les dix premiers résultats, et qui l'IA cite.</li>
+    <li><strong>Recherches :</strong> cliquez sur l'une d'elles pour lire la réponse de l'IA, ses sources et la page Google.</li>
+    <li><strong>Sites :</strong> « Plus cités que classés » et « Classés, jamais cités » montrent les écarts entre Google et l'IA.</li>
+  </ul>
+  <h4>Classer les sites</h4>
+  <p>En bas de page, donnez à chaque site sa famille : cabinet, professionnel, annuaire, site public, média ou autre. Le choix est enregistré aussitôt et sert à toutes les études. « Confirmer » valide la famille proposée, « Annuler » revient en arrière.</p>
+  <p>L'écran additionne tous les passages d'une étude. Il ne compare pas encore deux dates entre elles.</p>
+</section>
+
+<section class="g-partie" id="g-rapports"><h3>9. Rapports</h3>
+  <ol class="g-etapes">
+    <li>Ouvrez « Rapport sur un thème » et tapez un thème précis : « licenciement » plutôt que « droit du travail ».</li>
+    <li>Choisissez le secteur et le pays de vos collectes. Le rapport ne lit que celles-là.</li>
+    <li>Si le public emploie d'autres mots, ajoutez-les dans « Mots à rechercher ».</li>
+    <li>Lancez. Après une minute environ, le rapport apparaît dans la liste, en Word et en PDF.</li>
+  </ol>
+  <h4>Ce qu'il faut avoir collecté</h4>
+  <ul>
+    <li>Une collecte famille A sur ce thème, avec l'étape a5 (l'historique), chargée dans BigQuery.</li>
+    <li>Au moins 10 formulations avec un historique, et deux années complètes. Sinon, le rapport n'est pas fabriqué.</li>
+    <li>Facultatif : l'étape a6 pour les territoires, et une étude de visibilité pour les sites et l'IA. Sans elles, ces parties l'indiquent et restent vides.</li>
+  </ul>
+  <h4>Ce que vous devez rédiger</h4>
+  <p>Les chiffres, les graphiques et les constats sont automatiques. L'analyse juridique, ou celle du secteur, reste à écrire là où le texte est entre crochets. Elle est déjà remplie pour le licenciement en France.</p>
+  <p class="g-attention"><strong>Avant toute diffusion,</strong> un juriste ou un spécialiste du secteur doit relire le rapport, y compris le contrôle des réponses de l'IA.</p>
+  <p>« Modèle vierge » donne la même structure sans données, pour préparer un travail ou montrer le format.</p>
+</section>
+
+<section class="g-partie" id="g-secteur"><h3>10. Autre secteur, autre pays</h3>
+  <ol class="g-etapes">
+    <li>Dans Notions, ajoutez vos sujets avec le nouveau secteur, par exemple « Tourisme », dans la langue du pays étudié.</li>
+    <li>Dans l'estimation et la collecte, choisissez ce secteur, le pays et la langue.</li>
+    <li>Pour le rapport, indiquez le même secteur et le même pays.</li>
+  </ol>
+  <h4>Choisir un pays ou une ville</h4>
+  <p>Dans un formulaire, choisissez le pays, puis tapez le nom de la ville : le code se remplit seul. L'onglet <button type="button" data-vue="lieux">Pays et villes</button> donne la liste complète, téléchargeable pour un tableur.</p>
+  <div class="table-wrap"><table class="result-table g-table">
+    <caption>Ce qui est possible selon le lieu</caption>
+    <thead><tr><th scope="col">Collecte</th><th scope="col">Pays</th><th scope="col">Ville</th></tr></thead>
+    <tbody>
+      <tr><td>Mot-clé 360°</td><td>94 pays</td><td>Pour la page Google et les suggestions</td></tr>
+      <tr><td>Famille A</td><td>Les mêmes 94 pays</td><td>Volumes Google Ads, en supplément</td></tr>
+      <tr><td>Départements et juridictions (a6)</td><td>France seulement</td><td>39 grandes villes françaises</td></tr>
+      <tr><td>Relevés de visibilité</td><td>240 pays et territoires</td><td>Toutes les villes acceptées par Google</td></tr>
+    </tbody></table></div>
+  <p>Si un pays ou une langue n'est pas couvert, la console s'arrête avant toute dépense et le dit.</p>
+</section>
+
+<section class="g-partie" id="g-budget"><h3>11. Maîtriser le budget</h3>
+  <div class="table-wrap"><table class="result-table g-table">
+    <caption>Ordres de grandeur, prix relevés en décembre 2026</caption>
+    <thead><tr><th scope="col">Collecte</th><th scope="col">Coût</th></tr></thead>
+    <tbody>
+      <tr><td>Un mot-clé 360°</td><td>0,05 à 0,30 $</td></tr>
+      <tr><td>Famille A, formulations (a1)</td><td>environ 0,07 $ par notion</td></tr>
+      <tr><td>Famille A, volumes officiels (a4)</td><td>0,06 $ par millier de mots-clés, pour le pays et pour chaque ville ajoutée</td></tr>
+      <tr><td>Famille A, territoires (a6)</td><td>environ 8 $, même avec très peu de notions</td></tr>
+      <tr><td>Un passage de visibilité</td><td>environ 0,50 $ pour 100 recherches sur ordinateur et mobile</td></tr>
+      <tr><td>Estimations, rapports, chargements, pays et villes</td><td>gratuit</td></tr>
+    </tbody></table></div>
+  <ul>
+    <li><strong>Estimez toujours avant de collecter</strong>, avec les mêmes réglages.</li>
+    <li><strong>Mettez un plafond</strong> juste au-dessus de l'estimation : la collecte s'arrête avant de le dépasser.</li>
+    <li><strong>Travaillez par thème</strong>, avec un filtre sur le libellé, plutôt que sur un domaine entier.</li>
+    <li><strong>Reprenez au lieu de recommencer.</strong> Une reprise ne repaie pas ce qui est déjà collecté.</li>
+  </ul>
+</section>
+
+<section class="g-partie" id="g-reprise"><h3>12. Reprendre une collecte interrompue</h3>
+  <ol class="g-etapes">
+    <li>Trouvez l'identifiant de la collecte : le résumé de l'exécution, ou « Contenu des données » dans le tableau de bord. Il ressemble à <code>20261207-204443</code>.</li>
+    <li>Ouvrez de nouveau la même action et collez-le dans le champ « Reprendre ».</li>
+    <li>Si le plafond avait été atteint, augmentez-le. Il compte la dépense totale de la collecte, y compris ce qui est déjà payé.</li>
+  </ol>
+  <p>Pour un relevé de visibilité, remettez l'identifiant de l'étude et ajoutez celui du passage.</p>
+</section>
+
+<section class="g-partie" id="g-champs"><h3>13. Toutes les actions, champ par champ</h3>
+  <p>Ouvrez une action pour savoir quoi mettre dans chaque champ.</p>
+  <div id="g-actions"></div>
+</section>
+
+<section class="g-partie" id="g-problemes"><h3>14. En cas de problème</h3>
+  <dl class="g-liste g-large">
+    <dt>« Aucune notion active du secteur… »</dt><dd>Ajoutez ou activez des notions dans ce secteur, ou vérifiez l'orthographe du secteur.</dd>
+    <dt>« Aucune notion sélectionnée »</dt><dd>Votre filtre ne correspond à aucun libellé. Essayez un mot plus court.</dd>
+    <dt>Le plafond bloque la collecte</dt><dd>Reprenez avec un plafond plus haut, ou réduisez les étapes et le nombre de notions. Un passage de visibilité trop cher ne démarre pas du tout.</dd>
+    <dt>Ma collecte n'apparaît pas dans Données</dt><dd>Cliquez sur « Actualiser ». Si elle manque encore, regardez « Contenu des données » dans le tableau de bord et chargez-la.</dd>
+    <dt>« Aucune recherche collectée ne contient… »</dt><dd>Le rapport ne trouve pas ce thème dans ce secteur et ce pays. Vérifiez les trois, ou collectez d'abord.</dd>
+    <dt>« Seulement N formulations avec un historique »</dt><dd>Le thème est trop étroit. Ajoutez des mots à rechercher, ou collectez plus de notions avec l'étape a5.</dd>
+    <dt>« L'étude… ne contient aucune recherche sur ce thème »</dt><dd>Laissez le champ « Étude » vide : la console prend la plus récente qui convient.</dd>
+    <dt>« N'est pas un pays couvert »</dt><dd>DataForSEO n'a pas de base de mots-clés pour ce pays. Les relevés de visibilité restent possibles.</dd>
+    <dt>Des chiffres semblent anciens</dt><dd>Les écrans gardent les données quelques minutes. Cliquez sur « Actualiser ».</dd>
+    <dt>Une erreur que vous ne comprenez pas</dt><dd>Ouvrez la ligne dans le registre et copiez le texte après « Arrêt » pour le transmettre.</dd>
+  </dl>
+</section>
+
+<section class="g-partie" id="g-regles"><h3>15. Règles à respecter</h3>
+  <ul>
+    <li><strong>Jamais de nom de client.</strong> Utilisez un numéro, comme <code>C-014</code>, dans les champs, les notions et les identifiants d'étude.</li>
+    <li><strong>Un volume de recherche n'est pas un nombre de dossiers.</strong> Il mesure un besoin d'information.</li>
+    <li><strong>Une réponse de l'IA peut être fausse.</strong> Vérifiez-la dans les sources officielles avant de la commenter.</li>
+    <li><strong>Un rapport informe.</strong> Il ne remplace pas une consultation.</li>
+  </ul>
+</section>
+
+<section class="g-partie" id="g-lexique"><h3>16. Lexique</h3>
+  <dl class="g-liste">
+    <dt>BigQuery</dt><dd>La base de données de Google que la console affiche.</dd>
+    <dt>Bucket</dt><dd>L'espace de stockage des fichiers collectés, sur Google Cloud.</dd>
+    <dt>DataForSEO</dt><dd>Le fournisseur des données de Google. Il facture chaque collecte.</dd>
+    <dt>Étude</dt><dd>Une liste figée de recherches, observée dans un lieu.</dd>
+    <dt>Famille A</dt><dd>La collecte des mots-clés autour de toutes vos notions.</dd>
+    <dt>GitHub Actions</dt><dd>Le service qui exécute les collectes, même quand la console est fermée.</dd>
+    <dt>Mot-clé</dt><dd>Ce qu'une personne tape dans Google.</dd>
+    <dt>Notion</dt><dd>Un sujet que vous décidez de surveiller.</dd>
+    <dt>Passage</dt><dd>Une vague de relevés d'une étude, à une date donnée.</dd>
+    <dt>run_id</dt><dd>L'identifiant d'une collecte, formé de sa date et de son heure.</dd>
+    <dt>SERP</dt><dd>La page de résultats de Google.</dd>
+    <dt>Volume</dt><dd>Le nombre moyen de recherches par mois.</dd>
+  </dl>
+</section>

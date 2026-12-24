@@ -45,6 +45,7 @@ function showLogin(message) {
   $("rapports").hidden = true;
   $("notions").hidden = true;
   $("lieux").hidden = true;
+  $("guide").hidden = true;
   $("tabs").hidden = true;
   $("logout").hidden = true;
   $("login").hidden = false;
@@ -167,7 +168,7 @@ function renderActions() {
     ...items.map(([key, spec]) => {
       const message = el("p", { role: "status", hidden: true });
       const submit = el("button", { type: "submit", class: "primary", text: "Lancer" });
-      const form = el("form", { novalidate: false },
+      const form = el("form", { "data-action": key, novalidate: false },
         ...spec.params.map((p) => field({ ...p, __action: key })), message, submit);
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -630,7 +631,7 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "visibilite", "rapports", "notions", "lieux", "workspace"]) {
+  for (const v of ["dashboard", "data", "visibilite", "rapports", "notions", "lieux", "workspace", "guide"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
@@ -641,6 +642,7 @@ function showView(name) {
   if (name === "rapports") window.loadRapportsView?.();
   if (name === "notions") window.loadNotionsView?.();
   if (name === "lieux") window.loadLieuxView?.();
+  if (name === "guide") window.loadGuideView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
@@ -649,6 +651,7 @@ $("tab-visibilite").addEventListener("click", () => showView("visibilite"));
 $("tab-rapports").addEventListener("click", () => showView("rapports"));
 $("tab-notions").addEventListener("click", () => showView("notions"));
 $("tab-lieux").addEventListener("click", () => showView("lieux"));
+$("tab-guide").addEventListener("click", () => showView("guide"));
 
 /* Démarrage --------------------------------------------------------------------- */
 async function boot() {

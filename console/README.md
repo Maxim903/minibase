@@ -181,6 +181,12 @@ L'étape A6 (départements et juridictions) n'existe que pour la France ; ailleu
 sans base de mots-clés est refusé avant toute dépense. Les facettes et l'intention par mots de l'analyse 360° reposent sur
 des listes françaises et anglaises : elles sont moins fines dans les autres langues.
 
+### 6. Guide d'utilisation (onglet *Guide*)
+
+Texte dans `public/guide.html`, explication de chaque champ dans `AIDE_CHAMPS` (`public/guide.js`). Les noms, coûts et valeurs
+de départ viennent de `actions.json`. `tests/test_guide.py` échoue si un champ ou un onglet n'est pas expliqué.
+Comme les autres fichiers de `public/`, le texte est lisible sans mot de passe : n'y mettre aucune donnée confidentielle.
+
 ## Sécurité
 
 - Session par cookie signé (HMAC), `HttpOnly`, `Secure`, `SameSite=Strict`, valable 12 h.
