@@ -53,6 +53,12 @@ class Lieux(unittest.TestCase):
         self.assertTrue(re.search(rt.motif([normalize("離婚")]), normalize("東京離婚弁護士")))
 
 
+class Console(unittest.TestCase):
+    def test_douze_fonctions_au_plus(self):
+        """Au-delà, Vercel (offre gratuite) refuse la mise en ligne."""
+        self.assertLessEqual(len(list((ROOT / "console/api").glob("*.js"))), 12)
+
+
 class Secteurs(unittest.TestCase):
     def test_noms_identiques_partout(self):
         js = (ROOT / "console/public/app.js").read_text(encoding="utf-8")

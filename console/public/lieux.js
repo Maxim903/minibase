@@ -15,7 +15,7 @@ function traduit(noms, code, defaut) {
 
 /** Liste des pays, lue une seule fois ; un échec pourra être retenté. */
 function lirePays() {
-  lieuxState.pays ??= api("/api/lieux").then((d) => {
+  lieuxState.pays ??= api("/api/rapports?lieux=pays").then((d) => {
     d.pays = d.pays.map((p) => ({ ...p, fr: traduit(nomsPays, p.iso, p.nom) })).sort((a, b) => a.fr.localeCompare(b.fr, "fr"));
     d.langues = d.langues.map(([code, nom]) => [code, traduit(nomsLangues, code, nom)]);
     return d;
@@ -25,7 +25,7 @@ function lirePays() {
 
 function lireDetails(iso) {
   if (!lieuxState.details.has(iso)) {
-    lieuxState.details.set(iso, api(`/api/lieux?pays=${iso}`).then((d) => d.lieux.map(([code, nom, region, type, categorie, services]) =>
+    lieuxState.details.set(iso, api(`/api/rapports?lieux=${iso}`).then((d) => d.lieux.map(([code, nom, region, type, categorie, services]) =>
       ({ code, nom, region, type, categorie, services, cherche: plat(`${nom} ${region} ${code}`) })))
       .catch((err) => { lieuxState.details.delete(iso); throw err; }));
   }

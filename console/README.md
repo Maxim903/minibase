@@ -153,7 +153,8 @@ La famille A ne collecte que les notions du secteur choisi. Les noms proposés s
 `rapports/secteurs.json` ; tout autre nom est accepté.
 
 **Pays et villes.** `lieux.py --load` lit les listes DataForSEO (appels gratuits) et les écrit dans
-`referentiel.lieux_dataforseo` et dans `gs://minibase/referentiels/lieux/` (un fichier par pays, lu par `/api/lieux`).
+`referentiel.lieux_dataforseo` et dans `gs://minibase/referentiels/lieux/` (un fichier par pays, lu par `/api/rapports?lieux=FR`).
+L'offre gratuite de Vercel refuse plus de 12 fonctions dans `api/` : ajouter les nouvelles lectures à une fonction existante.
 À relancer une ou deux fois par an. Les codes postaux ne sont pas repris.
 
 | Collecte | Pays | Ville |

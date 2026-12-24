@@ -2,6 +2,7 @@
 // Le bucket reste privé : le fichier passe par cette fonction, après contrôle de la session.
 import { guard } from "../lib/auth.js";
 import { configured } from "../lib/bigquery.js";
+import { envoyerLieux } from "../lib/lieux.js";
 import { list, readBytes, readJson } from "../lib/storage.js";
 
 const FICHE = /^rapports\/([a-z0-9-]{1,60})\/(\d{8}-\d{6})\/rapport\.json$/;
@@ -31,6 +32,7 @@ export default async function handler(req, res) {
   if (!configured()) return res.status(503).json({ error: "La lecture de Google Cloud n'est pas configurée (GCP_SA_KEY)." });
   const chemin = req.query?.fichier;
   try {
+    if (req.query?.lieux !== undefined) return await envoyerLieux(res, req.query.lieux);
     if (chemin === undefined) return res.status(200).json(await lister());
     const m = typeof chemin === "string" && chemin.match(FICHIER);
     if (!m) return res.status(400).json({ error: "Fichier invalide" });
