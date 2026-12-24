@@ -31,6 +31,15 @@ confusions:{
 'rupture de la période d\'essai':`Pendant l’essai, les règles du licenciement ne s’appliquent pas en principe (${a('L. 1231-1')}).`,
 'abandon de poste':`Le salarié qui ne revient pas après mise en demeure est présumé démissionnaire, et non licencié (${a('L. 1237-1-1')}).`,
 },
+// Enseignements par sous-thème : tirés des fiches ci-dessus, sans règle nouvelle.
+enseignements:{
+indemnites:'séparer dès la première ligne l’indemnité légale et l’indemnité du barème. Un même mot cache deux calculs.',
+economique:'dater chaque page. Les règles du CSP dépendent d’une convention à durée limitée.',
+procedure:'écrire séparément pour l’employeur et pour le salarié, et compter le délai à partir de la présentation de la lettre.',
+faute:'donner le calendrier avant la qualification. Les délais sont courts pour les deux parties.',
+inaptitude:'demander d’abord si l’origine est professionnelle. La réponse change les droits du salarié.',
+contestation:'afficher le délai pour agir en premier, avec ses exceptions.',
+},
 ia:{
 releveLe:'2026-12-23',
 bilan:[19,11,2], // exactes, incomplètes, inexactes
@@ -69,7 +78,7 @@ lien:['Ces deux décisions portent sur le montant de l’indemnité, l’une des
 plan:[
 ['Sous 15 jours','Relire toutes les pages citant le CSP, la fiscalité des indemnités et la saisine prud’homale','Changements possibles au 1er janvier 2027','Date de mise à jour affichée'],
 ['Janvier 2027','Publier une page « calculer son indemnité » qui distingue indemnité légale et barème, avec le salaire de référence','Le montant est une question centrale des internautes','Positions et citations IA'],
-['1er trimestre 2027','Publier cinq réponses courtes sur les exceptions du tableau 5','L’IA les omet','Nombre de citations IA'],
+['1er trimestre 2027','Publier cinq réponses courtes sur les exceptions que l’IA oublie','Repérées dans le contrôle des réponses','Nombre de citations IA'],
 ['1er trimestre 2027','Tourner deux vidéos courtes sur les mêmes questions','YouTube cité pour les six recherches du 23 décembre 2026','Présence dans les sources IA'],
 ['Toute l’année','Suivre les annonces de restructuration de son bassin','Pics de recherches très brefs','Délai entre l’annonce et la note publiée'],
 ['Octobre 2027','Refaire ce rapport avec les mêmes formulations','Mesurer la tendance réelle','Évolution à périmètre constant']],

@@ -32,6 +32,43 @@ function numeroter(blocs) {
   return blocs;
 }
 
+/** Enseignements généraux : une leçon en gras, puis le chiffre du rapport qui la fonde. Une donnée absente ne donne pas de leçon. */
+function enseignementsGeneraux(d, droit, classes, tendance, forts, acteur) {
+  const v = d.visibilite, t = d.territoires, cl = d.client, l = [];
+  if (classes.length > 2) {
+    const part = Math.round(classes[0].part + classes[1].part);
+    l.push(`**${part >= 50 ? "Deux sujets portent l’essentiel de la demande." : "La demande est dispersée."}** ${cite(classes[0].nom)} et ${cite(classes[1].nom)} réunissent ${part} % des recherches. ${part >= 50 ? "Bien les traiter compte plus que tout couvrir." : "Une seule page ne suffit pas : il faut une réponse par besoin."}`);
+  }
+  const mesures = classes.filter((x) => x.evolution !== null).sort((a, b) => b.evolution - a.evolution);
+  if (mesures.length > 1 && mesures[0].evolution - mesures.at(-1).evolution >= 5)
+    l.push(`**La moyenne cache des écarts.** ${tendance === null ? "" : `L’ensemble évolue de ${pct(tendance)}, mais `}${cite(mesures[0].nom)} est à ${pct(mesures[0].evolution)} et ${cite(mesures.at(-1).nom)} à ${pct(mesures.at(-1).evolution)}. L’effort se règle sous-thème par sous-thème.`);
+  // Un écart de prix de moins de 10 % avec le deuxième ne veut rien dire.
+  const [cher, second] = classes.filter((x) => x.clic !== null).sort((a, b) => b.clic - a.clic);
+  if (second && cher.clic >= 1.1 * second.clic) l.push(cher.cle === classes[0].cle
+    ? `**Le premier besoin est aussi le plus disputé.** ${cite(cher.nom)} a le prix du clic le plus élevé. Y être visible demandera plus d’efforts.`
+    : `**Le plus cherché n’est pas le plus disputé.** Les annonceurs paient le plus cher pour ${cite(cher.nom)}, alors que ${cite(classes[0].nom)} attire le plus de recherches. Audience et intérêt commercial se jugent séparément.`);
+  if (cl && cl.vecu) l.push(`**Il faut répondre avec les mots des internautes.** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)} ${cl.vecu > 1 ? "sont familières ou écrites" : "est familière ou écrite"} à la première personne. Partir de la situation vécue, puis donner le terme exact.`);
+  if (droit?.ia) l.push(`**La valeur se trouve dans l’exception.** ${droit.ia.bilan[0]} affirmations de l’IA contrôlées sur ${droit.ia.bilan.reduce((a, b) => a + b)} sont exactes, ${droit.ia.bilan[1]} sont incomplètes. Rappeler la règle générale ne distingue plus ${acteur}.`);
+  if (v) {
+    const cites = v.sites.filter((x) => x.ia), sans = cites.filter((x) => !x.google);
+    if (sans.length) l.push(`**Google et l’IA sont deux terrains.** ${n(sans.length)} site${s(sans.length)} sur les ${n(cites.length)} cités par l’IA n’apparai${sans.length > 1 ? "ssen" : ""}t pas dans les dix premiers résultats de Google. Il faut suivre les deux présences.`);
+  }
+  if (forts.length) l.push(`**Le calendrier compte.** Les recherches culminent en ${enListe(forts)}. Un contenu utile est en ligne avant ces mois, pas pendant.`);
+  if (t && t.premiers[0].taux >= 1.5 * t.moyenne) l.push(`**La demande n’est pas la même partout.** ${t.premiers[0].nom} cherche ${(t.premiers[0].taux / t.moyenne).toFixed(1).replace(".", ",")} fois plus que la moyenne, à population égale.`);
+  return l.slice(0, 7);
+}
+
+/** Enseignement d’un sous-thème : son poids, son évolution comparée à l’ensemble et le prix du clic comparé à la moyenne. */
+function enseignement(x, premier, ensemble, clicMoyen) {
+  const ecart = x.evolution === null || ensemble === null ? 0 : x.evolution - ensemble, lourd = x.part >= 15;
+  const lecon = premier ? `Premier besoin, ${ecart <= -5 ? "même s’il faiblit plus vite que l’ensemble" : ecart >= 5 ? "et il tient mieux que l’ensemble" : "au même rythme que l’ensemble"} : à traiter avant les autres.` : lourd
+    ? (ecart <= -5 ? "Sujet central, mais la demande y faiblit plus vite qu’ailleurs : une page de référence tenue à jour vaut mieux que de nombreux contenus."
+      : ecart >= 5 ? "Sujet central qui tient mieux que l’ensemble : à renforcer." : "Sujet central qui suit la tendance générale : une réponse complète, tenue à jour.")
+    : (ecart <= -5 ? "Sujet secondaire qui perd du terrain : une réponse courte suffit pour commencer."
+      : ecart >= 5 ? "Sujet plus modeste qui tient mieux que l’ensemble : à développer et à surveiller." : "Sujet complémentaire : une réponse courte, reliée au premier besoin.");
+  return lecon + (clicMoyen && x.clic !== null && x.clic >= 1.3 * clicMoyen ? " Le clic y coûte plus cher que la moyenne : la concurrence y est plus forte." : "");
+}
+
 /** Nom français du pays d'après son code ISO. */
 const nomPays = (p) => {
   try { return new Intl.DisplayNames(["fr"], { type: "region" }).of(p.pays_iso) || p.pays_nom; } catch { return p.pays_nom; }
@@ -221,11 +258,27 @@ function construire(d, droit) {
   else blocs.push({ guide: legal ? "Lire les textes et les décisions eux-mêmes, jamais un résumé seul." : "Lire les sources elles-mêmes, jamais un résumé seul." },
     { table: { head: ["Sujet", "État au [date]", "Conséquence pratique"], w: [24, 46, 30], rows: [1, 2, 3].map((i) => [`[Sujet ${i}]`, "[En vigueur, à venir ou en discussion, avec lien]", "[Action]"]) }, title: "Tableau 7. Points à surveiller" },
     { h2: x0.publications }, { ul: [x0.publication] });
+  /* Enseignements */
+  const lecons = enseignementsGeneraux(d, droit, classes, d.ensemble.evolution, forts, x0.acteur);
+  if (lecons.length || classes.length) {
+    const payes = classes.filter((x) => x.clic !== null), poids = payes.reduce((a, x) => a + x.mois, 0);
+    const clicMoyen = poids ? payes.reduce((a, x) => a + x.clic * x.mois, 0) / poids : null;
+    blocs.push({ h1: "Les enseignements à retenir" }, { lead: `Ce que les recherches des ${internautes} apprennent sur ${sujet}, dans l’ensemble puis sous-thème par sous-thème.` },
+      ...(lecons.length ? [{ h2: "Les enseignements généraux" }, { n: 3, ol: lecons }] : []),
+      { box: { title: "Ce qu’il ne faut pas en conclure", text: [`Une recherche exprime une question, pas un dossier : ces chiffres ne disent rien du nombre ${x0.unites}. Un sujet peu cherché peut rester décisif pour la personne concernée.`] } },
+      ...(classes.length ? [{ h2: "Un enseignement par sous-thème", page: true },
+        ...(droit ? [] : [{ guide: `La lecture des données est automatique. ${maj(x0.relecteur)} complète l’enseignement tiré du ${ref}.` }]),
+        { table: { plain: true, head: ["Sous-thème", "Ce que montrent les données", "Ce qu’il faut en retenir"], w: [22, 26, 52], rows: classes.map((x, i) => [`**${x.nom}**`,
+          `${Math.round(x.part) || "Moins de 1"} % des recherches, ${x.evolution === null ? "évolution non mesurable" : `${pct(x.evolution)} sur un an`}`,
+          [enseignement(x, !i, d.ensemble.evolution, clicMoyen), droit ? droit.enseignements?.[x.cle] && `**Côté ${legal ? "droit" : ref} :** ${droit.enseignements[x.cle]}` : `[Enseignement tiré du ${ref}]`].filter(Boolean).join(" ")]) },
+          title: "Tableau 8. L’enseignement de chaque sous-thème", src: `Lecture automatique : un sous-thème est central à partir de 15 % des recherches. Son évolution est comparée à celle de l’ensemble (${pct(d.ensemble.evolution)}), avec un écart d’au moins cinq points.` }] : []));
+  }
+
   blocs.push({ h1: "Plan d’action" }, { lead: `Ce qu’${x0.acteur} peut engager, dans l’ordre.` },
     { table: { head: ["Échéance", "Action", "Pourquoi", "Mesure de suivi"], w: [15, 37, 28, 20], rows: droit?.plan || [
       ["[Date]", `Publier une réponse claire sur : ${tete.nom.toLowerCase()}`, `${n(tete.mois)} recherches par mois`, "Positions et citations IA"],
       ["[Date]", `[Action tirée du ${ref}]`, "[Constat lié]", "[Indicateur]"], ["[Date]", "[Action tirée du contrôle de l’IA]", "[Constat lié]", "[Indicateur]"],
-      ["Dans un an", "Refaire ce rapport avec les mêmes formulations", "Mesurer la tendance", "Évolution à périmètre constant"]] }, title: "Tableau 8. Feuille de route" },
+      ["Dans un an", "Refaire ce rapport avec les mêmes formulations", "Mesurer la tendance", "Évolution à périmètre constant"]] }, title: "Tableau 9. Feuille de route" },
     { small: x0.deontologie });
 
   /* Méthode */
