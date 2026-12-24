@@ -23,7 +23,8 @@ async function main([entree, sortie]) {
     ({ contenu, figures } = require("./rapport.js").construire(donnees, droit));
   } else {
     contenu = require("./modele.js")(secteur);
-    require("./rapport.js").numeroter(contenu.blocks);
+    contenu.blocks = require("./rapport.js").ranger(contenu.blocks);
+    contenu.questions = require("./rapport.js").QUESTIONS(secteur.cle === "droit");
     figures = {
       p1: G.emplacement("Insérer ici : Courbe mensuelle sur 60 mois", "Périmètre constant de formulations, hors termes anormaux"),
       p2: G.emplacement("Insérer ici : Barres horizontales par sous-thème", "Recherches mensuelles moyennes, 12 derniers mois"),
@@ -35,7 +36,7 @@ async function main([entree, sortie]) {
   const images = Object.fromEntries(Object.entries({ ...figures, couverture: G.couverture() }).map(([k, g]) => [k, G.png(g)]));
   const { octets, titres } = await composer(contenu, images, pages);
   fs.writeFileSync(sortie, octets);
-  console.log(JSON.stringify({ titres, droit: Boolean(droit) }));
+  console.log(JSON.stringify({ titres, titre: contenu.titre, droit: Boolean(droit) }));
 }
 
 main(process.argv.slice(2)).catch((e) => { console.error(e.stack); process.exit(1); });

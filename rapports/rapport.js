@@ -2,6 +2,7 @@
 // droit = contenus/<theme>.js (rédigé, sourcé) ou null : les champs juridiques restent alors entre crochets.
 // Rien n'est inventé : une phrase automatique ne fait que décrire un chiffre calculé.
 "use strict";
+const fs = require("fs"), path = require("path");
 const G = require("./graphiques.js");
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -32,56 +33,90 @@ function numeroter(blocs) {
   return blocs;
 }
 
-/** Enseignements généraux : [leçon, chiffre qui la fonde, conséquence]. Le résumé de la page 2 reprend les cinq premiers. */
-function enseignementsGeneraux(d, droit, classes, tendance, forts, acteur) {
-  const v = d.visibilite, t = d.territoires, cl = d.client, l = [];
+/** Le rapport répond à cinq questions, dans cet ordre et sans recouvrement. Chaque partie est rangée sous la sienne. */
+const PARTIES = [["contexte", /^Le contexte/], ["demande", /^(L’évolution des recherches|Les sous-thèmes|Les territoires)/], ["mots", /^(Les mots des|De l’information)/],
+  ["reponses", /^(Qui capte|Les réponses de l’IA)/], ["reference", /^(Trois lectures|L’actualité)/], ["retenir", /^(Les enseignements|Les évolutions à suivre)/], ["methode", /^Méthode/]];
+const QUESTIONS = (legal) => ({ contexte: "D’où part-on ?", demande: "Que cherchent les internautes ?", mots: "Avec quels mots ?", reponses: "Que trouvent-ils en réponse ?",
+  reference: legal ? "Que dit le droit ?" : "Que disent les sources officielles ?", retenir: "Que faut-il retenir ?", methode: "Comment ces chiffres sont-ils obtenus ?" });
+
+/** Range les parties, puis numérote les tableaux dans leur nouvel ordre. */
+function ranger(blocs) {
+  const sections = [];
+  for (const b of blocs) (b.h1 ? sections[sections.push([]) - 1] : sections.at(-1)).push(b);
+  const rang = (x) => {
+    const i = PARTIES.findIndex(([, motif]) => motif.test(x[0].h1));
+    if (i < 0) throw new Error(`partie sans question : ${x[0].h1}`);
+    x[0].partie = PARTIES[i][0];
+    return i;
+  };
+  return numeroter(sections.map((x) => [rang(x), x]).sort((a, b) => a[0] - b[0]).flatMap(([, x]) => x));
+}
+
+const gros = (x) => (x >= 1e6 ? `${(x / 1e6).toFixed(1).replace(".", ",")} million${x >= 2e6 ? "s" : ""}` : rond(x));
+const dePlus = (x) => (x >= 1e6 ? "de " : "");
+
+/** Titre de couverture : le thème, puis le fait mesuré le plus parlant. */
+function titre(nom, p) {
+  const theme = nom.replace(/^(les? |la |l[’'])/i, "").replace(/^./, (c) => c.toUpperCase()), e = p.evolution;
+  if (e === null || Math.abs(e) < 3 || !p.avant) return `${theme} : ${gros(p.total)} ${dePlus(p.total)}recherches précises en un an`;
+  const k = [2, 3, 4, 5, 10].find((i) => Math.abs(-e - 100 / i) <= 1.5);
+  if (k) return `${theme} : 1 recherche précise sur ${k} a disparu en un an`;
+  if (e >= 90) return `${theme} : ${(1 + e / 100).toFixed(1).replace(".", ",")} fois plus de recherches précises en un an`;
+  return `${theme} : ${pct(e)} de recherches précises en un an`;
+}
+
+/** Enseignements généraux : [leçon, chiffre qui la fonde, ce que cela éclaire]. Des constats, jamais un conseil commercial.
+ *  Le résumé de la page 2 reprend les cinq premiers. */
+function enseignementsGeneraux(d, droit, classes, forts, etude) {
+  const v = d.visibilite, t = d.territoires, cl = d.client, p = d.precises, u = d.seul, l = [];
+  if (p.evolution !== null && Math.abs(p.evolution) >= 3) {
+    const baisse = p.evolution < 0, inverse = u && u.evolution !== null && Math.abs(u.evolution) >= 20 && u.evolution < 0 !== baisse;
+    l.push([`Les recherches précises ${baisse ? "reculent" : "progressent"}${inverse ? `, le mot seul ${baisse ? "s’envole" : "recule"}` : ""}.`,
+      `${maj(gros(p.total))} ${dePlus(p.total)}recherches précises en douze mois, contre ${gros(p.avant)} (${pct(p.evolution)}).${inverse ? ` Le mot ${cite(u.mot)} tapé seul passe de ${rond(u.avant)} à ${rond(u.apres)} par mois.` : ""}`,
+      inverse ? "La demande a pu changer de forme autant que de volume." : `${n(baisse ? p.baisse : p.n - p.baisse)} formulations sur ${n(p.n)} vont dans ce sens.`]);
+  }
   if (classes.length > 2) {
     const part = Math.round(classes[0].part + classes[1].part);
     l.push([part >= 50 ? "Deux sujets portent l’essentiel de la demande." : "La demande est dispersée.", `${cite(classes[0].nom)} et ${cite(classes[1].nom)} réunissent ${part} % des recherches.`,
-      part >= 50 ? "Bien les traiter compte plus que tout couvrir." : "Une seule page ne suffit pas : il faut une réponse par besoin."]);
+      part >= 50 ? "Les autres sujets se partagent le reste." : "Aucune question ne domine à elle seule."]);
   }
+  if (cl && cl.vecu) l.push(["Une partie des internautes raconte une situation, pas une notion.", `${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)} ${cl.vecu > 1 ? "sont familières ou écrites" : "est familière ou écrite"} à la première personne.`,
+    etude ? `Dans l’enquête du CNB, ${etude.specialites} des personnes ont eu du mal à comprendre les spécialités des avocats.` : "Le mot du professionnel n’est pas toujours celui de la recherche."]);
+  const co = d.conseil, bra = etude?.branches[d.theme.branche];
+  if (co?.branche && co.types.conseil.part < 1) l.push(["Le professionnel semble se chercher par matière.", `Les recherches collectées sur ${d.theme.sujet} n’en demandent presque jamais un, mais ${n(co.branche.mois)} recherches par mois le font en ${d.theme.branche}.`,
+    bra ? `Dans l’enquête du CNB, ${bra.specialiste} des personnes concernées dans ce domaine cherchaient un avocat spécialisé.` : "S’informer et chercher un professionnel paraissent être deux moments distincts."]);
+  if (droit?.ia) l.push(["L’IA connaît la règle, moins bien l’exception.", `${droit.ia.bilan[0]} affirmations contrôlées sur ${droit.ia.bilan.reduce((a, b) => a + b)} sont exactes, ${droit.ia.bilan[1]} sont incomplètes.`,
+    etude ? `Or son usage avant de consulter est passé de ${etude.ia.de} (${etude.ia.debut}) à ${etude.ia.a} (${etude.ia.fin}) selon l’enquête du CNB.` : "Une réponse juste en général peut être fausse pour un cas particulier."]);
   const mesures = classes.filter((x) => x.evolution !== null).sort((a, b) => b.evolution - a.evolution);
   if (mesures.length > 1 && mesures[0].evolution - mesures.at(-1).evolution >= 5)
-    l.push(["La moyenne cache des écarts.", `${tendance === null ? "" : `L’ensemble des sous-thèmes évolue de ${pct(tendance)}, mais `}${cite(mesures[0].nom)} est à ${pct(mesures[0].evolution)} et ${cite(mesures.at(-1).nom)} à ${pct(mesures.at(-1).evolution)}.`, "L’effort se règle sous-thème par sous-thème."]);
-  // Un écart de prix de moins de 10 % avec le deuxième ne veut rien dire.
-  const [cher, second] = classes.filter((x) => x.clic !== null).sort((a, b) => b.clic - a.clic);
-  if (second && cher.clic >= 1.1 * second.clic) l.push(cher.cle === classes[0].cle
-    ? ["Le premier besoin est aussi le plus disputé.", `${cite(cher.nom)} a le prix du clic le plus élevé.`, "Y être visible demandera plus d’efforts."]
-    : ["Le plus cherché n’est pas le plus disputé.", `Les annonceurs paient le plus cher pour ${cite(cher.nom)}, alors que ${cite(classes[0].nom)} attire le plus de recherches.`, "Audience et intérêt commercial se jugent séparément."]);
-  if (cl && cl.vecu) l.push(["Il faut répondre avec les mots des internautes.", `${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)} ${cl.vecu > 1 ? "sont familières ou écrites" : "est familière ou écrite"} à la première personne.`, "Partir de la situation vécue, puis donner le terme exact."]);
-  const co = d.conseil;
-  if (co?.branche && co.types.conseil.part < 1) l.push(["Le conseil semble se chercher par matière.", `Les recherches collectées sur ${d.theme.sujet} ne demandent presque jamais un professionnel, alors que ${n(co.branche.mois)} recherches par mois en demandent un en ${d.theme.branche}.`, "Relier chaque page d’information à une offre de conseil claire."]);
-  if (droit?.ia) l.push(["La valeur se trouve dans l’exception.", `${droit.ia.bilan[0]} affirmations de l’IA contrôlées sur ${droit.ia.bilan.reduce((a, b) => a + b)} sont exactes, ${droit.ia.bilan[1]} sont incomplètes.`, `Rappeler la règle générale ne distingue plus ${acteur}.`]);
+    l.push(["La moyenne cache des écarts.", `${cite(mesures[0].nom)} est à ${pct(mesures[0].evolution)} et ${cite(mesures.at(-1).nom)} à ${pct(mesures.at(-1).evolution)}.`, "Chaque question suit son propre rythme."]);
   if (v) {
     const cites = v.sites.filter((x) => x.ia), sans = cites.filter((x) => !x.google);
-    if (sans.length) l.push(["Google et l’IA sont deux terrains.", `${n(sans.length)} site${s(sans.length)} sur les ${n(cites.length)} cités par l’IA n’apparai${sans.length > 1 ? "ssen" : ""}t pas dans les dix premiers résultats de Google.`, "Il faut suivre les deux présences."]);
+    if (sans.length) l.push(["Google et l’IA ne montrent pas les mêmes sources.", `${n(sans.length)} site${s(sans.length)} sur les ${n(cites.length)} cités par l’IA n’apparai${sans.length > 1 ? "ssen" : ""}t pas dans les dix premiers résultats de Google.`, "L’information lue dépend de l’endroit où l’internaute la lit."]);
   }
-  if (forts.length) l.push(["Le calendrier compte.", `Les recherches culminent en ${enListe(forts)}.`, "Un contenu utile est en ligne avant ces mois, pas pendant."]);
-  if (t && t.premiers[0].taux >= 1.5 * t.moyenne) l.push(["La demande n’est pas la même partout.", `${t.premiers[0].nom} cherche ${(t.premiers[0].taux / t.moyenne).toFixed(1).replace(".", ",")} fois plus que la moyenne, à population égale.`, "Les actions locales se choisissent territoire par territoire."]);
-  return l.slice(0, 7);
+  if (forts.length) l.push(["La demande suit un rythme annuel.", `Les recherches culminent en ${enListe(forts)}.`, "Une comparaison d’un mois à l’autre doit en tenir compte."]);
+  if (t && t.premiers[0].taux >= 1.5 * t.moyenne) l.push(["La demande n’est pas la même partout.", `${t.premiers[0].nom} cherche ${(t.premiers[0].taux / t.moyenne).toFixed(1).replace(".", ",")} fois plus que la moyenne, à population égale.`, "La donnée ne dit pas pourquoi."]);
+  return l.slice(0, 8);
 }
 
-/** Enseignement d’un sous-thème, [en bref, en détail] : son poids, son évolution comparée à l’ensemble et le prix du clic comparé à la moyenne. */
-function enseignement(x, premier, ensemble, clicMoyen) {
-  const ecart = x.evolution === null || ensemble === null ? 0 : x.evolution - ensemble, k = ecart <= -5 ? 0 : ecart >= 5 ? 2 : 1;
-  const [bref, detail] = (premier ? [
-    ["À traiter avant les autres", "Premier besoin, même s’il faiblit plus vite que l’ensemble : à traiter avant les autres."],
-    ["À traiter avant les autres", "Premier besoin, au même rythme que l’ensemble : à traiter avant les autres."],
-    ["À traiter avant les autres", "Premier besoin, et il tient mieux que l’ensemble : à traiter avant les autres."]]
-    : x.part >= 15 ? [
-      ["Une page de référence, tenue à jour", "Sujet central, mais la demande y faiblit plus vite qu’ailleurs : une page de référence tenue à jour vaut mieux que de nombreux contenus."],
-      ["Une réponse complète, tenue à jour", "Sujet central qui suit la tendance générale : une réponse complète, tenue à jour."],
-      ["À renforcer", "Sujet central qui tient mieux que l’ensemble : à renforcer."]]
-    : [["Une réponse courte pour commencer", "Sujet secondaire qui perd du terrain : une réponse courte suffit pour commencer."],
-      ["Une réponse courte, reliée au premier besoin", "Sujet complémentaire : une réponse courte, reliée au premier besoin."],
-      ["À développer et à surveiller", "Sujet plus modeste qui tient mieux que l’ensemble : à développer et à surveiller."]])[k];
-  return [bref, detail + (clicMoyen && x.clic !== null && x.clic >= 1.3 * clicMoyen ? " Le clic y coûte plus cher que la moyenne : la concurrence y est plus forte." : "")];
+/** Lecture d’un sous-thème, [en bref, en détail] : son poids et son évolution comparée à l’ensemble. */
+function enseignement(x, premier, ensemble) {
+  const ecart = x.evolution === null || ensemble === null ? 0 : x.evolution - ensemble;
+  const rang = premier ? "Première question" : x.part >= 15 ? "Question centrale" : "Question secondaire";
+  const rythme = x.evolution === null || ensemble === null ? "évolution non mesurable" : ecart <= -5 ? (x.evolution < 0 ? "recule plus que l’ensemble" : "progresse moins que l’ensemble") : ecart >= 5 ? (x.evolution < 0 ? "recule moins que l’ensemble" : "progresse plus que l’ensemble") : "au rythme de l’ensemble";
+  return [premier ? `Première question, ${rythme}` : maj(rythme), `${rang} des internautes, ${rythme}.`];
 }
 
 /** Nom français du pays d'après son code ISO. */
 const nomPays = (p) => {
   try { return new Intl.DisplayNames(["fr"], { type: "region" }).of(p.pays_iso) || p.pays_nom; } catch { return p.pays_nom; }
 };
+
+/** Enquête externe qui éclaire le contexte, si elle existe pour ce secteur et ce pays. */
+function chargerEtude(secteur, pays) {
+  const fichier = path.join(__dirname, "etudes", `${secteur}-${pays}.js`);
+  return /^[a-z0-9-]{1,60}$/.test(secteur) && fs.existsSync(fichier) ? require(fichier) : null;
+}
 
 // d.secteur : profil de secteurs.json (vocabulaire, référence de contrôle, destinataires).
 function construire(d, droit) {
@@ -93,7 +128,6 @@ function construire(d, droit) {
   const derniere = d.annees.at(-1), avant = d.annees.at(-2), tendance = derniere.evolution ?? d.ensemble.evolution;
   const classes = d.sous_themes.filter((x) => x.cle !== "autres");
   const tete = classes[0] || d.sous_themes[0];
-  const evols = d.sous_themes.map((x) => x.evolution).filter((x) => x !== null);
   const forts = d.saison ? d.saison.map((v, i) => [v, MOIS[i]]).filter(([v]) => v >= 110).map(([, m]) => m) : [];
   const v = d.visibilite, t = d.territoires, ia = droit?.ia;
   const nb = v ? v.recherches.length : 0;
@@ -101,49 +135,41 @@ function construire(d, droit) {
   const figures = {};
   const periode = `${mois(d.debut)} à ${mois(d.fin)}`;
 
-  /* L'essentiel */
-  const constats = [
-    derniere.evolution === null
-      ? `**Les volumes sont connus, la tendance pas encore.** Les ${n(d.constantes)} formulations suivies totalisent ${rondDe(derniere.total)}recherches sur douze mois.`
-      : `**La demande ${sens(tendance).verbe}.** Les mêmes ${n(d.constantes)} formulations totalisent ${rondDe(derniere.total)}recherches sur douze mois, contre ${rond(avant.total)} l’année précédente (${pct(tendance)}).`,
-    evols.length > 1 ? `**${Math.max(...evols) < 0 ? "Aucun sous-thème n’échappe au recul." : Math.min(...evols) > 0 ? "Tous les sous-thèmes progressent." : "Les sous-thèmes ne bougent pas ensemble."}** L’évolution va de ${pct(Math.min(...evols))} à ${pct(Math.max(...evols))}.` : null,
-    `**${tete.nom} : premier besoin repéré.** Ce sous-thème réunit environ ${n(tete.mois)} recherches par mois, soit ${Math.round(tete.part)} % du total.`,
-    v && v.sites.length ? `**${net(v.sites[0].site)} est le site le plus cité par l’IA.** Il apparaît pour ${v.sites[0].ia} recherche${s(v.sites[0].ia)} observée${s(v.sites[0].ia)} sur ${nb}.` : null,
-    droit?.constat || null,
-    forts.length ? `**La demande a une saison.** Les mois les plus chargés sont ${enListe(forts)}.` : null,
-    t ? `**${t.premiers[0].nom} cherche le plus.** ${n(t.premiers[0].taux)} recherches pour 100 000 habitants, contre ${n(t.moyenne)} en moyenne.` : null,
-  ].filter(Boolean).slice(0, 5);
-  const decisions = droit?.decisions || [
-    `**Commencer par le premier besoin** : ${tete.nom.toLowerCase()}.`,
-    ...(forts.length ? [`**Publier avant les mois forts** : ${enListe(forts)}.`] : []),
-    `**[Action tirée du ${ref}]** : [${x0.recente}].`,
-    "**[Action tirée du contrôle des réponses de l’IA]** : [erreur ou oubli à corriger].",
-  ];
-  const cartes = [[derniere.evolution === null ? rond(derniere.total) : pct(derniere.evolution), derniere.evolution === null ? "recherches sur douze mois" : "de recherches en un an, à périmètre constant"],
-    [`${Math.round(tete.part)} %`, `des recherches : ${tete.nom.charAt(0).toLowerCase()}${tete.nom.slice(1)}`],
-    ia ? [`${ia.bilan[0]} sur ${ia.bilan.reduce((a, b) => a + b)}`, "affirmations de l’IA contrôlées sont exactes"] : [n(d.ensemble.mois), "recherches par mois, formulations comparables"]];
+  const legalQ = QUESTIONS(legal), etude = chargerEtude(x0.cle, d.pays.pays_code), p = d.precises, u = d.seul;
+  const inverse = u && u.evolution !== null && p.evolution !== null && Math.abs(u.evolution) >= 20 && Math.abs(p.evolution) >= 3 && u.evolution < 0 !== p.evolution < 0;
+  const definition = `Une recherche « précise » associe le thème à au moins un autre mot, comme ${cite(tete.tete[0].mot)}.`;
+
+  /* Le contexte : situation, ce qui change, question */
+  const bra = etude?.branches[d.theme.branche];
   const blocs = [
-    { h1: "L’essentiel" },
-    { lead: `${maj(d.theme.sujet)} : une demande qui ${sens(tendance).verbe}, avec ${n(d.ensemble.mois)} recherches par mois sur ${n(d.comparables)} formulations comparables.${droit?.lead ? ` ${droit.lead}` : ""}` },
-    { kpi: { items: cartes } },
-    ...(perime ? [{ box: { kind: "alerte", title: "Partie juridique à revérifier", text: [`Le droit a été vérifié le ${jour(droit.verifieLe)} et n’était garanti que jusqu’au ${jour(droit.valableJusquau)}. Les textes, les échéances et le plan d’action doivent être relus avant tout usage.`] } }] : []),
-    { h2: `${maj(["", "un", "deux", "trois", "quatre", "cinq"][constats.length])} constat${s(constats.length)}` }, { n: 1, ol: constats },
-    { h2: "Décisions à prendre" }, { n: 2, ol: decisions },
+    { h1: "Le contexte" },
+    { lead: etude ? "Un problème juridique crée une urgence. Avant de consulter, une partie des personnes cherche d’abord à comprendre seule." : `Avant de s’adresser à un professionnel, une partie des ${internautes} cherche d’abord à comprendre seule.` },
+    ...(perime ? [{ box: { kind: "alerte", title: "Partie juridique à revérifier", text: [`Le droit a été vérifié le ${jour(droit.verifieLe)} et n’était garanti que jusqu’au ${jour(droit.valableJusquau)}. Les textes et les échéances doivent être relus avant tout usage.`] } }] : []),
+    ...(etude ? [{ h2: "Ce que l’on sait déjà" }, { table: { head: ["Ce que montre l’enquête du CNB", "Part", "Base et page"], w: [52, 12, 36], right: [1], rows: [...etude.reperes, ...(bra?.reperes || [])] }, title: "Tableau 1. Avant de consulter un avocat",
+      src: `Source : ${etude.source}. Base : ${etude.base}. ${etude.reserve}` }] : []),
+    { h2: "Ce qui change" }, { ul: [
+      `**Les recherches précises :** ${gros(p.total)} en douze mois${p.evolution === null ? "" : `, ${pct(p.evolution)} sur un an`}. ${definition}`,
+      ...(u ? [`**Le thème tapé seul :** ${cite(u.mot)} passe de ${rond(u.avant)} à ${rond(u.apres)} recherches par mois.`] : []),
+      ...(etude ? [`**L’intelligence artificielle :** son usage avant de consulter passe de ${etude.ia.de} en ${etude.ia.debut} à ${etude.ia.a} en ${etude.ia.fin} (même enquête, p. ${etude.ia.page}).`] : [])] },
+    { h2: "La question" }, `Comment évoluent les recherches des ${internautes} sur ${sujet}, et que disent-elles de leurs besoins d’information ?`,
+    { box: { title: "Ce que ce rapport apporte", text: [`Un éclairage sur l’évolution des recherches faites sur Google. Il décrit ce que les ${internautes} cherchent, les mots qu’ils emploient et les réponses qu’ils trouvent.`, "Il ne propose pas de stratégie commerciale : chacun reste libre de l’usage qu’il fait de ces constats."] } },
   ];
 
   /* La demande */
   figures.f1 = G.courbe(d.serie, { mois, rupture: d.rupture });
   blocs.push(
-    { h1: "L’état de la demande" },
-    { lead: derniere.evolution === null ? "L’historique ne permet pas encore de mesurer une tendance." : `Sur les douze derniers mois, la demande ${sens(tendance).verbe} : ${pct(tendance)} par rapport à l’année précédente.` },
+    { h1: "L’évolution des recherches" },
+    { lead: derniere.evolution === null ? "L’historique ne permet pas encore de mesurer une tendance." : `Sur les douze derniers mois, le volume des formulations suivies ${sens(tendance).verbe} : ${pct(tendance)} par rapport à l’année précédente.` },
     { fig: "f1", title: `Figure 1. Recherches mensuelles sur ${d.theme.sujet}`, sub: `Somme de ${n(d.constantes)} formulations suivies sans interruption, ${periode}`, src: src + hors },
     { table: { head: [`Douze mois terminés en ${MOIS[Number(d.fin.slice(5)) - 1]}`, "Recherches", "Évolution"], w: [50, 25, 25], right: [1, 2],
       rows: d.annees.map((a) => [a.annee, n(a.total), a.note || pct(a.evolution)]) }, title: "Tableau 1. Total annuel à périmètre constant",
       src: d.rupture ? `La série change brusquement de niveau en ${mois(d.rupture)}. Ce saut peut venir de la méthode de Google : les années qu’il touche ne sont pas comparées.` : "Même liste de formulations chaque année." },
     { h2: `Comment interpréter ${sens(tendance).nom}` },
     { ul: [`**Ce qui est établi :** l’évolution des recherches sur des formulations identiques d’une année à l’autre.`,
-      "**Ce qui est plausible :** les internautes formulent leur question autrement, ou obtiennent leur réponse d’un assistant ou d’un résumé par IA.",
+      `**Ce qui est plausible :** les internautes formulent leur question autrement, ou obtiennent leur réponse d’un assistant ou d’un résumé par IA.${etude ? ` L’usage de l’IA avant de consulter ${etude.ia.verbe} entre ${etude.ia.debut} et ${etude.ia.fin} selon l’enquête du CNB, sans que cela prouve un lien.` : ""}`,
       `**Ce que les données ne disent pas :** si le nombre ${x0.unites} évolue. Il faut pour cela d’autres statistiques.`] });
+  if (inverse) blocs.push({ box: { kind: "cle", title: `Le mot ${cite(u.mot)} tapé seul est compté à part`, text: [`Il passe de ${rond(u.avant)} à ${rond(u.apres)} recherches par mois, à l’inverse des recherches précises. ${u.ecarte ? "Ce volume anormal est écarté des totaux et des courbes." : ""}`,
+    "Deux explications sont possibles : des recherches plus courtes, ou un regroupement de formulations par Google. Les données ne permettent pas de trancher. Il ne faut donc pas conclure que l’intérêt pour le sujet a baissé d’autant."] } });
   if (d.saison) {
     figures.f2 = G.saison(d.saison);
     blocs.push({ h2: "La saison de la demande", page: true },
@@ -161,10 +187,9 @@ function construire(d, droit) {
     { lead: classes.length > 1 ? `${classes[0].nom} arrive en tête, devant ${classes[1].nom.charAt(0).toLowerCase()}${classes[1].nom.slice(1)}.` : `${tete.nom} arrive en tête.` },
     { fig: "f3", title: "Figure 3. Recherches mensuelles moyennes par sous-thème", sub: `${maj(mois(an))} à ${mois(d.fin)}, formulations comparables sur deux ans`,
       src: `${src} ${n(d.comparables)} formulations, chacune classée dans un seul sous-thème d’après ses mots.${hors}` },
-    { table: { head: ["Sous-thème", "Recherches par mois", "Évolution sur un an", "Prix moyen du clic"], w: [40, 20, 20, 20], right: [1, 2, 3], total: true, rows: [
-      ...d.sous_themes.map((x) => [x.nom, n(x.mois), pct(x.evolution), x.clic === null ? "n. d." : `${x.clic.toFixed(2).replace(".", ",")} $`]),
-      ["Ensemble", n(d.ensemble.mois), pct(d.ensemble.evolution), ""]] }, title: "Tableau 2. Poids, évolution et valeur publicitaire",
-      src: `Le prix du clic est celui payé par les annonceurs. Il indique l’intérêt commercial d’un sujet, pas sa valeur ${x0.honoraires}.` });
+    { table: { head: ["Sous-thème", "Recherches par mois", "Évolution sur un an"], w: [50, 25, 25], right: [1, 2], total: true, rows: [
+      ...d.sous_themes.map((x) => [x.nom, n(x.mois), pct(x.evolution)]),
+      ["Ensemble", n(d.ensemble.mois), pct(d.ensemble.evolution)]] }, title: "Tableau 2. Poids et évolution" });
   if (d.hausses.length) blocs.push({ h2: "Ce qui progresse", page: true }, "Ces formulations montent. Elles demandent une lecture prudente : un pic isolé n’est pas une tendance.",
     { table: { head: ["Formulation", "Il y a un an", "Aujourd’hui", "Lecture"], w: [34, 14, 14, 38], right: [1, 2], rows: d.hausses.map((h) => [net(maj(h.mot)), n(h.avant), n(h.apres),
       `${h.ecarte ? "Volume anormal, écarté des totaux. " : h.ponctuel ? "Pic isolé ou recherche nouvelle. " : "Hausse sur l’année. "}Sommet : ${n(h.pic.volume)} en ${mois(h.pic.mois)}${h.pic.mois === d.fin ? "" : `, puis ${n(h.pic.dernier)} en ${mois(d.fin)}`}`]) },
@@ -193,7 +218,7 @@ function construire(d, droit) {
         `**L’expression la plus recherchée du tableau :** ${cite(premiere.expression)}${premiere.volume ? `, ${n(premiere.volume)} recherches par mois` : ""}.`,
         ...(cl.vecu ? [`**Mots familiers ou première personne :** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)}. L’internaute y raconte une situation, il ne cherche pas une notion. Les autres sont des questions pratiques.`] : []),
         ...(cl.termes.length ? [`**Terme professionnel le plus souvent rapproché :** ${cite(cl.termes[0][0])}, pour ${n(cl.termes[0][1])} expression${s(cl.termes[0][1])}.`] : []),
-        `**Ce qu’${x0.acteur} peut faire :** reprendre ces mots dans les titres et les premières lignes, puis donner aussitôt le terme exact.`] },
+      ] },
       ...(cl.questions.length ? [{ h2: "Les questions que Google associe à ces mots" }, { ul: cl.questions.map(net) }] : []),
       { small: `Ces mots montrent ce qui préoccupe les ${internautes} sur ${sujet}. Ils ne prouvent pas ce que ceux-ci ressentent, et ${legal ? "un étudiant ou un employeur" : "un professionnel"} peut les employer aussi.` });
   } else blocs.push({ lead: `Les mots des ${internautes} sur ${sujet} n’ont pas encore été collectés.` }, "Pour remplir cette partie, lancez « Collecter les mots des internautes » dans la console, avec le même pays et le même thème, puis générez de nouveau le rapport.");
@@ -219,7 +244,7 @@ function construire(d, droit) {
   /* Trois lectures */
   const avecFiche = droit ? classes.filter((x) => droit.fiches[x.cle]) : classes.slice(0, 4);
   const sansFiche = droit ? classes.filter((x) => !droit.fiches[x.cle]) : [];
-  blocs.push({ h1: "Trois lectures par sous-thème" }, { lead: `La donnée dit ce que les ${internautes} demandent. Le ${ref} dit ce qu’il faudrait leur répondre.` });
+  blocs.push({ h1: "Trois lectures par sous-thème" }, { lead: `La donnée dit ce que les ${internautes} demandent. Le ${ref} donne le cadre de la réponse.` });
   if (!droit) blocs.push({ guide: legal ? "Les données sont remplies. Un juriste complète le droit positif, avec l’article ou la décision et son lien, puis le commentaire." : `Les données sont remplies. ${maj(x0.relecteur)} complète le ${ref}, avec sa source et son lien, puis le commentaire.` });
   for (const x of avecFiche) blocs.push({ h2: x.nom }, { trois: { ref: `Le ${ref}`,
     donnee: `${n(x.mois)} recherches par mois, ${pct(x.evolution)} sur un an. Les plus demandées : ${enListe(x.tete.map((q) => `${cite(q.mot)} (${n(q.mois)})`))}.`,
@@ -239,7 +264,7 @@ function construire(d, droit) {
       { ul: [`**${p.nom}** représente ${Math.round(p.part_volume)} % des recherches pour ${Math.round(p.part_population)} % de la population. La donnée ne dit pas qui cherche.`,
         ...(t.villes.length ? [`**Dans les grandes villes** : ${enListe(t.villes.map((x) => `${x.nom} (${n(x.taux)})`))} recherches pour 100 000 habitants.`] : []),
         ...(t.bas.length ? [`**Départements d’un million d’habitants ou plus où l’on cherche le moins** : ${enListe(t.bas.map((x) => `${x.nom} (${n(x.taux)})`))}.`] : [])] },
-      { box: { title: `Ce que cela signifie pour ${x0.acteur}`, text: ["À population égale, les internautes sont plus actifs dans les territoires en tête. Ailleurs, le site internet seul risque de ne pas suffire ; les relais locaux méritent d’être testés.", "Les chiffres des villes sont compris dans ceux de leur département. Ils ne s’additionnent pas."] } });
+      { box: { title: "Comment lire ces écarts", text: ["À population égale, les internautes sont plus actifs dans les territoires en tête. La donnée ne dit pas pourquoi, ni combien de personnes sont concernées.", "Les chiffres des villes sont compris dans ceux de leur département. Ils ne s’additionnent pas."] } });
   } else if (!france) blocs.push({ lead: absence }, "Le découpage automatique par département n’existe que pour la France. Ailleurs, des villes peuvent être mesurées une à une au lancement d’une collecte ; leurs volumes se lisent dans BigQuery.");
   else blocs.push({ lead: absence }, "Le découpage par département se demande au lancement d’une collecte Famille A dans la console. Cette partie se remplira au prochain rapport.");
 
@@ -280,17 +305,15 @@ function construire(d, droit) {
 
   /* Actualité, plan */
   blocs.push({ h1: `L’actualité du ${ref}` });
-  if (droit) blocs.push({ lead: droit.actualite.lead }, { table: { head: ["Sujet", `État au ${jour(droit.verifieLe)}`, "Conséquence pratique"], w: [24, 46, 30], rows: droit.actualite.points }, title: "Tableau 7. Points à surveiller" },
+  if (droit) blocs.push({ lead: droit.actualite.lead }, { table: { head: ["Sujet", `État au ${jour(droit.verifieLe)}`, "Ce que cela change"], w: [24, 46, 30], rows: droit.actualite.points }, title: "Tableau 7. Points à surveiller" },
     { h2: "Décisions à connaître" }, { ul: droit.actualite.decisions }, { box: { title: "Le lien avec la demande", text: droit.actualite.lien } });
   else blocs.push({ guide: legal ? "Lire les textes et les décisions eux-mêmes, jamais un résumé seul." : "Lire les sources elles-mêmes, jamais un résumé seul." },
-    { table: { head: ["Sujet", "État au [date]", "Conséquence pratique"], w: [24, 46, 30], rows: [1, 2, 3].map((i) => [`[Sujet ${i}]`, "[En vigueur, à venir ou en discussion, avec lien]", "[Action]"]) }, title: "Tableau 7. Points à surveiller" },
+    { table: { head: ["Sujet", "État au [date]", "Ce que cela change"], w: [24, 46, 30], rows: [1, 2, 3].map((i) => [`[Sujet ${i}]`, "[En vigueur, à venir ou en discussion, avec lien]", "[Effet]"]) }, title: "Tableau 7. Points à surveiller" },
     { h2: x0.publications }, { ul: [x0.publication] });
   /* Enseignements */
-  const lecons = enseignementsGeneraux(d, droit, classes, d.ensemble.evolution, forts, x0.acteur);
+  const lecons = enseignementsGeneraux(d, droit, classes, forts, etude);
   const ligne = ([a, b, c]) => `**${a}** ${b} ${c}`;
   if (lecons.length || classes.length) {
-    const payes = classes.filter((x) => x.clic !== null), poids = payes.reduce((a, x) => a + x.mois, 0);
-    const clicMoyen = poids ? payes.reduce((a, x) => a + x.clic * x.mois, 0) / poids : null;
     blocs.push({ h1: "Les enseignements à retenir" }, { lead: `Ce que les recherches des ${internautes} apprennent sur ${sujet}, dans l’ensemble puis sous-thème par sous-thème.` },
       ...(lecons.length ? [{ h2: "Les enseignements généraux" }, { n: 3, ol: lecons.map(ligne) }] : []),
       { box: { title: "Ce qu’il ne faut pas en conclure", text: [`Une recherche exprime une question, pas un dossier : ces chiffres ne disent rien du nombre ${x0.unites}. Un sujet peu cherché peut rester décisif pour la personne concernée.`] } },
@@ -298,23 +321,27 @@ function construire(d, droit) {
         ...(droit ? [] : [{ guide: `La lecture des données est automatique. ${maj(x0.relecteur)} complète l’enseignement tiré du ${ref}.` }]),
         { table: { plain: true, head: ["Sous-thème", "Ce que montrent les données", "Ce qu’il faut en retenir"], w: [22, 26, 52], rows: classes.map((x, i) => [`**${x.nom}**`,
           `${Math.round(x.part) || "Moins de 1"} % des recherches, ${x.evolution === null ? "évolution non mesurable" : `${pct(x.evolution)} sur un an`}`,
-          [enseignement(x, !i, d.ensemble.evolution, clicMoyen)[1], droit ? droit.enseignements?.[x.cle] && `**Côté ${legal ? "droit" : ref} :** ${droit.enseignements[x.cle]}` : `[Enseignement tiré du ${ref}]`].filter(Boolean).join(" ")]) },
+          [enseignement(x, !i, d.ensemble.evolution)[1], droit ? droit.enseignements?.[x.cle] && `**Côté ${legal ? "droit" : ref} :** ${droit.enseignements[x.cle]}` : `[Enseignement tiré du ${ref}]`].filter(Boolean).join(" ")]) },
           title: "Tableau 8. L’enseignement de chaque sous-thème", src: `Lecture automatique : un sous-thème est central à partir de 15 % des recherches. Son évolution est comparée à celle de l’ensemble (${pct(d.ensemble.evolution)}), avec un écart d’au moins cinq points.` }] : []));
   }
 
   // Page 2 : le même contenu en bref, pour saisir l’essentiel avant le détail.
-  const bref = [{ lead: `Ce qu’il faut savoir sur ${sujet} avant d’entrer dans le détail, d’après les recherches des ${internautes}.` },
-    ...(lecons.length ? [{ h2: "Sur le thème" }, { n: 4, ol: lecons.slice(0, 5).map(ligne) }] : []),
-    ...(classes.length ? [{ h2: "Par sous-thème" }, { table: { head: ["Sous-thème", "Part des recherches", "Évolution sur un an", "À retenir"], w: [32, 14, 14, 40], right: [1, 2],
-      rows: classes.slice(0, 8).map((x, i) => [x.nom, x.part < 1 ? "< 1 %" : `${Math.round(x.part)} %`, pct(x.evolution), enseignement(x, !i, d.ensemble.evolution, null)[0]]) } }] : []),
-    { small: `Une recherche exprime une question, pas un dossier.${lecons.length || classes.length ? " Les explications sont dans la partie « Les enseignements à retenir »." : ""}` }];
+  const reculent = p.evolution !== null && p.evolution <= -3, progressent = p.evolution !== null && p.evolution >= 3;
+  const conclusion = `${maj(`les ${internautes}`)} posent ${reculent ? "moins de" : progressent ? "davantage de" : "à peu près autant de"} questions précises sur ${sujet}${progressent || reculent ? "" : " qu’il y a un an"}${inverse ? `, mais tapent ${reculent ? "bien plus" : "moins"} souvent le mot seul` : ""}.`;
+  const bref = [{ lead: conclusion }, { kpi: { items: [
+      [p.evolution === null ? gros(p.total) : pct(p.evolution), p.evolution === null ? "recherches précises en un an" : "de recherches précises en un an"],
+      inverse && u.apres > u.avant ? [`× ${(u.apres / u.avant).toFixed(1).replace(".", ",")}`, `pour ${cite(u.mot)} tapé seul`] : [`${Math.round(tete.part)} %`, `des recherches : ${tete.nom.charAt(0).toLowerCase()}${tete.nom.slice(1)}`],
+      ia ? [`${ia.bilan[0]} sur ${ia.bilan.reduce((a, b) => a + b)}`, "affirmations de l’IA contrôlées sont exactes"] : [n(d.ensemble.mois), "recherches par mois, formulations comparables"]] } },
+    ...(lecons.length ? [{ h2: `${maj(["", "une leçon", "deux leçons", "trois leçons", "quatre leçons", "cinq leçons"][Math.min(5, lecons.length)])} sur le thème` }, { n: 4, ol: lecons.slice(0, 5).map(ligne) }] : []),
+    ...(classes.length ? [{ h2: "Par sous-thème" }, { table: { head: ["Sous-thème", "Part des recherches", "Évolution sur un an", "Lecture"], w: [28, 13, 14, 45], right: [1, 2],
+      rows: classes.slice(0, 8).map((x, i) => [x.nom, x.part < 1 ? "< 1 %" : `${Math.round(x.part)} %`, pct(x.evolution), enseignement(x, !i, d.ensemble.evolution)[0]]) } }] : []),
+    { small: `${definition} Une recherche exprime une question, pas un dossier.${lecons.length || classes.length ? " Les explications sont dans la partie « Les enseignements à retenir »." : ""}` }];
 
-  blocs.push({ h1: "Plan d’action" }, { lead: `Ce qu’${x0.acteur} peut engager, dans l’ordre.` },
-    { table: { head: ["Échéance", "Action", "Pourquoi", "Mesure de suivi"], w: [15, 37, 28, 20], rows: droit?.plan || [
-      ["[Date]", `Publier une réponse claire sur : ${tete.nom.toLowerCase()}`, `${n(tete.mois)} recherches par mois`, "Positions et citations IA"],
-      ["[Date]", `[Action tirée du ${ref}]`, "[Constat lié]", "[Indicateur]"], ["[Date]", "[Action tirée du contrôle de l’IA]", "[Constat lié]", "[Indicateur]"],
-      ["Dans un an", "Refaire ce rapport avec les mêmes formulations", "Mesurer la tendance", "Évolution à périmètre constant"]] }, title: "Tableau 9. Feuille de route" },
-    { small: x0.deontologie });
+  blocs.push({ h1: "Les évolutions à suivre" }, { lead: "Ce qui peut confirmer ou modifier ces constats dans les prochains mois." },
+    { table: { head: ["Échéance", "Ce qu’il faut observer", "Pourquoi"], w: [18, 44, 38], rows: droit?.suivi || [
+      ["Chaque trimestre", `Le poids de ${cite(tete.nom)} dans les recherches`, "Première question des internautes"],
+      ["[Date]", `[Changement attendu du ${ref}]`, "[Effet possible sur les recherches]"],
+      ["Dans un an", "Les mêmes formulations, sur la même durée", "Mesurer la tendance à périmètre constant"]] }, title: "Tableau 9. Points d’observation" });
 
   /* Méthode */
   const mots = enListe(d.theme.mots.map(cite));
@@ -328,17 +355,26 @@ function construire(d, droit) {
     `Les recherches qui n’emploient pas ${mots} ne sont pas comptées dans les totaux${cl ? " ; une partie d’entre elles figure dans la partie « Les mots des " + internautes + " sur " + sujet + " »" : ""}.`, "Les sous-thèmes sont attribués automatiquement d’après les mots ; quelques classements peuvent être discutables."] },
   { h2: legal ? "Le contrôle juridique" : "Le contrôle des réponses" }, droit ? droit.sources : "[Sources lues, date de lecture, points non contrôlés.]",
   { box: { kind: "alerte", title: legal ? "Validation juridique requise" : "Validation par un spécialiste requise", text: [`${droit ? "Le contrôle est un travail documentaire." : legal ? "La partie juridique de ce brouillon reste à rédiger." : "La partie de contrôle de ce brouillon reste à rédiger."} ${maj(x0.relecteur)} doit relire ce rapport avant toute diffusion. Il informe ; il ne remplace pas ${x0.remplace}.`, "Relu par : ……………………………………   Qualité : ……………………………………   Date : ………………"] } },
-  { sign: [`La demande ${x0.demande} sur Google`, `Édition du ${jour(d.genere_le)}`] });
+  { sign: [`Observatoire des recherches ${x0.demande} sur Google`, `Édition du ${jour(d.genere_le)}`] });
 
+  // Sommaire : chaque question porte sa réponse en une ligne.
+  const cl2 = d.client, reponses = {
+    demande: `${pct(p.evolution)} de recherches précises en un an. Première question : ${tete.nom.charAt(0).toLowerCase()}${tete.nom.slice(1)}.`,
+    mots: [cl2?.vecu ? `${n(cl2.vecu)} expression${s(cl2.vecu)} sur ${n(cl2.gardees)} ${cl2.vecu > 1 ? "racontent" : "raconte"} une situation vécue ou familière.` : "", d.conseil ? `${Math.round(d.conseil.types.information.part)} % des recherches veulent comprendre.` : ""].filter(Boolean).join(" "),
+    reponses: ia ? `${ia.bilan[0]} affirmations de l’IA contrôlées sur ${ia.bilan.reduce((a, b) => a + b)} sont exactes, ${ia.bilan[1]} sont incomplètes.` : v ? `${v.sites.length} sites se partagent la visibilité.` : "",
+    reference: droit ? `${avecFiche.length} sous-thèmes commentés, ${droit.actualite.points.length} changements à surveiller.` : "",
+  };
   const statut = droit ? "Essai, à valider par un juriste avant publication" : legal ? "Brouillon, partie juridique à rédiger" : "Brouillon, partie de contrôle à rédiger";
-  return { figures, contenu: { genre: `Rapport sur la demande ${x0.demande} sur Google`, titre: d.theme.nom, sousTitre: `À travers leurs recherches Google : les questions que se posent les ${internautes}, les réponses qu’ils trouvent, et ce que ${legal ? "dit le droit" : "disent les sources officielles"}`,
-    courant: `${d.theme.nom}, ${mois(d.genere_le)}`, pied: `${droit ? "Édition d’essai" : "Brouillon"}. ${x0.pied}`, coverGap: 4000,
+  return { figures, contenu: { genre: `Observatoire des recherches ${x0.demande} sur Google`, titre: titre(d.theme.nom, p), questions: legalQ, reponses,
+    accroche: [`**${maj(gros(p.total))} ${dePlus(p.total)}recherches précises** en douze mois${p.avant ? `, contre ${gros(p.avant)} un an plus tôt` : ""}.${inverse ? ` À l’inverse, ${cite(u.mot)} tapé seul passe de ${rond(u.avant)} à ${rond(u.apres)} recherches par mois.` : ""}`, definition], sousTitre: `À travers leurs recherches Google : les questions que se posent les ${internautes}, les réponses qu’ils trouvent, et ce que ${legal ? "dit le droit" : "disent les sources officielles"}`,
+    courant: `${d.theme.nom}, ${mois(d.genere_le)}`, pied: `${droit ? "Édition d’essai" : "Brouillon"}. ${x0.pied}`, 
+   
     fiche: [["Thème étudié", d.theme.branche ? `${d.theme.nom} (${d.theme.branche})` : d.theme.nom], ["Secteur", x0.nom], ["Pays", `${pays} (${d.pays.pays_iso}, code ${d.pays.pays_code})`], ["Destinataires", x0.destinataires], ["Période des données", maj(periode)],
       [legal ? "Droit vérifié au" : "Contrôle effectué au", droit ? jour(droit.verifieLe) + (perime ? ", à revérifier" : "") : "À compléter"], ["Édition", statut]],
     bref, avant: [{ box: { title: "Comment lire ce rapport", text: [`Chaque sujet est lu trois fois : **la donnée** (ce que montrent les recherches), **le ${ref}** (${legal ? "le texte ou la décision applicable" : "ce que disent les sources officielles"}), puis **le commentaire** (ce que nous en déduisons).`,
       `Un volume de recherche mesure une curiosité ou un besoin d’information. Il ne mesure pas un nombre ${x0.unites}.`] } },
     ...(droit ? [] : [{ box: { title: "Ce brouillon est à compléter", text: [`Les chiffres sont remplis automatiquement. Les champs entre crochets et les consignes en vert sont à remplacer par ${x0.relecteur}.`] } }])],
-    blocks: numeroter(blocs) } };
+    blocks: ranger(blocs) } };
 }
 
-module.exports = { numeroter, construire, nomPays, mois, jour, pct, n };
+module.exports = { numeroter, ranger, titre, QUESTIONS, construire, nomPays, mois, jour, pct, n };

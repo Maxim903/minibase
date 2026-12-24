@@ -299,6 +299,17 @@ def calculer(theme: dict, lignes: dict) -> dict:
     if not retenus:
         raise Arret("toutes les formulations comparables ont un volume anormal : rapport impossible")
 
+    # Le thème tapé seul (« licenciement ») et le thème précisé (« préavis licenciement ») ne racontent pas la même chose.
+    racines = tuple(w for m in theme["mots"] for w in m.split())
+    est_seul = lambda u: all(w.startswith(racines) for w in u["keyword_norm"].split() if w not in MOTS_VIDES)  # noqa: E731
+    precis = [u for u in retenus if not est_seul(u)]
+    a_precis, p_precis = 12 * sum(u["a"] for u in precis), 12 * sum(u["p"] for u in precis)
+    seuls = sorted((u for u in comparables if est_seul(u)), key=lambda u: -u["a"])
+    precises = {"n": len(precis), "total": a_precis, "avant": p_precis, "evolution": evolution(a_precis, p_precis),
+                "baisse": sum(u["a"] < u["p"] for u in precis)}
+    seul = {"mot": seuls[0]["keyword"], "avant": seuls[0]["p"], "apres": seuls[0]["a"],
+            "evolution": evolution(seuls[0]["a"], seuls[0]["p"]), "ecarte": seuls[0]["keyword_norm"] in exclus} if seuls else None
+
     # Périmètre constant : le plus d'années complètes possible (5 au plus), avec assez de formulations.
     for ans in (5, 4, 3, 2):
         mois = [decaler(fin, i - ans * 12 + 1) for i in range(ans * 12)]
@@ -373,6 +384,7 @@ def calculer(theme: dict, lignes: dict) -> dict:
            "comparables": len(retenus), "constantes": len(constants), "serie": serie,
            "rupture": mois[rupture] if rupture is not None else None, "annees": annees, "saison": saison,
            "scenarios": scenarios, "sous_themes": sous,
+           "precises": precises, "seul": seul,
            "ensemble": {"mois": somme_a, "evolution": evolution(somme_a, somme_p)}, "hausses": hausses,
            "ecartes": [{"mot": u["keyword"], "avant": u["p"], "apres": u["a"]} for u in ecartes]}
     res["territoires"] = territoires(lignes.get("territoires") or [], exclus)
@@ -569,8 +581,9 @@ def pages_du_sommaire(pdf: Path, titres: list[list[str]]) -> tuple[dict, int]:
     pages = executer(["pdftotext", "-layout", str(pdf), "-"]).split("\f")[:-1]
     net = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
     trouve = {}
+    debut = next(i for i, p in enumerate(pages) if "Sommaire" in map(str.strip, p.splitlines())) + 1
     for titre, ident in titres:
-        for i, page in enumerate(pages[3:], 4):  # couverture, résumé et sommaire exclus
+        for i, page in enumerate(pages[debut:], debut + 1):  # couverture, résumé et sommaire exclus
             # Un titre long occupe deux lignes.
             li = [x.strip() for x in page.splitlines() if x.strip()]
             if net(titre) in {net(x) for x in li} | {net(f"{x} {y}") for x, y in zip(li, li[1:])}:
@@ -592,6 +605,7 @@ def fabriquer(donnees: dict | None, dossier: Path, nom: str, secteur: dict | Non
         pages, total = pages_du_sommaire(convertir_pdf(docx), infos["titres"])
     if len(pages) != len(infos["titres"]):
         raise Arret("sommaire incomplet : un titre est introuvable dans le PDF")
+    print(f"Titre : {infos['titre']}")
     return {"pages": total, "droit": infos["droit"], "fichiers": [docx.name, docx.with_suffix(".pdf").name]}
 
 

@@ -1,22 +1,20 @@
 {
   "_lisezmoi": "Vocabulaire et sous-thèmes de chaque secteur. « ref » est la référence de contrôle, au masculin singulier. Un secteur absent d'ici emploie « _autre ». Les motifs s'appliquent aux recherches en français ; dans une autre langue, les sous-thèmes viennent des mots les plus cherchés.",
   "droit": {
-    "nom": "Droit", "demande": "d’information et de conseil juridiques",
+    "nom": "Droit", "demande": "d’information juridique",
     "professionnels": "avocate?s?|juristes?|defenseurs? syndica|aides? juri|(conseils?|consultations?|assistance|accompagnement) juri",
     "marche": "juridique", "ref": "droit positif", "epreuve": "du droit", "relecteur": "un juriste",
     "acteur": "un cabinet", "acteurs": "des cabinets", "destinataires": "Avocats, juristes, directions juridiques",
-    "unites": "de situations ou de litiges", "honoraires": "en honoraires", "source": "article ou décision",
+    "unites": "de situations ou de litiges", "source": "article ou décision",
     "recente": "règle récente ou exception mal connue des internautes", "pied": "Ne constitue pas une consultation juridique.", "remplace": "une consultation",
-    "publications": "Décisions à connaître", "publication": "**[Juridiction, date]**, [numéro]. [Solution en deux phrases.]",
-    "deontologie": "La communication des avocats doit respecter les règles déontologiques de la profession, notamment en matière de publicité et de sollicitation personnalisée. Ce point est à vérifier avant toute campagne."
+    "publications": "Décisions à connaître", "publication": "**[Juridiction, date]**, [numéro]. [Solution en deux phrases.]"
   },
   "sante": {
-    "nom": "Santé", "demande": "d’information et de conseil en santé", "professionnels": "medecins?|docteurs?|specialistes?|cliniques?",
+    "nom": "Santé", "demande": "d’information en santé", "professionnels": "medecins?|docteurs?|specialistes?|cliniques?",
     "marche": "de la santé", "ref": "référentiel médical", "relecteur": "un professionnel de santé",
     "acteur": "un établissement ou un cabinet", "acteurs": "des professionnels", "destinataires": "Professionnels de santé, établissements, mutuelles",
     "unites": "de malades, de consultations ou de patients", "source": "recommandation officielle", "recente": "recommandation récente ou idée reçue des internautes",
     "pied": "Ne constitue pas un avis médical.", "remplace": "un avis médical",
-    "deontologie": "La communication des professions de santé est encadrée, et les données de santé sont protégées. Ces points sont à vérifier avant toute campagne.",
     "sous_themes": [
       ["symptomes", "Symptômes et causes", "symptome|signe|cause|douleur|pourquoi|reconnaitre"],
       ["traitements", "Traitements et remèdes", "traitement|soigner|remede|medicament|guerir|operation|vaccin|naturel"],
@@ -27,11 +25,10 @@
     ]
   },
   "immobilier": {
-    "nom": "Immobilier", "demande": "d’information et de conseil en immobilier", "professionnels": "agences?|agents? immobilier|notaires?|courtiers?",
+    "nom": "Immobilier", "demande": "d’information en immobilier", "professionnels": "agences?|agents? immobilier|notaires?|courtiers?",
     "marche": "immobilier", "ref": "cadre réglementaire", "relecteur": "un professionnel de l’immobilier",
     "acteur": "une agence", "acteurs": "des agences", "destinataires": "Agences, promoteurs, notaires, investisseurs",
     "unites": "de projets ou de ventes", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue des internautes",
-    "deontologie": "La publicité immobilière obéit à des mentions obligatoires, notamment sur les honoraires et l’énergie. Ce point est à vérifier avant toute campagne.",
     "sous_themes": [
       ["prix", "Prix, estimation et frais", "prix|estim|frais|cout|tarif|m2|valeur|combien|calcul|simul"],
       ["location", "Louer", "louer|location|loyer|locataire|\\bbail|coloc|meuble"],
@@ -42,12 +39,11 @@
     ]
   },
   "banque-et-assurance": {
-    "nom": "Banque et assurance", "demande": "d’information et de conseil en banque et assurance", "professionnels": "courtiers?|conseillers?",
+    "nom": "Banque et assurance", "demande": "d’information en banque et assurance", "professionnels": "courtiers?|conseillers?",
     "marche": "de la banque et de l’assurance", "ref": "cadre réglementaire", "relecteur": "un spécialiste de la conformité",
     "acteur": "un établissement", "acteurs": "des établissements", "destinataires": "Banques, assureurs, courtiers, conseillers",
     "unites": "de contrats ou de souscriptions", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue des internautes",
     "pied": "Ne constitue pas un conseil en investissement.", "remplace": "un conseil personnalisé",
-    "deontologie": "La publicité financière et d’assurance comporte des mentions obligatoires. Ce point est à vérifier avant toute campagne.",
     "sous_themes": [
       ["prix", "Prix, taux et simulation", "prix|taux|tarif|cout|simul|calcul|combien|frais|devis"],
       ["comparer", "Comparer et choisir", "compar|meilleur|avis|choisir|quelle|top\\b|moins cher|pas cher"],
@@ -87,10 +83,9 @@
   },
   "_autre": {
     "marche": "du secteur", "ref": "cadre de référence", "relecteur": "un spécialiste du secteur", "acteur": "une entreprise du secteur",
-    "acteurs": "des entreprises", "destinataires": "Entreprises et professionnels du secteur", "unites": "de projets ou d’achats", "honoraires": "en chiffre d’affaires",
+    "acteurs": "des entreprises", "destinataires": "Entreprises et professionnels du secteur", "unites": "de projets ou d’achats",
     "source": "source officielle", "recente": "information récente ou point mal connu des internautes", "pied": "Document d’information, sans valeur de conseil.",
     "remplace": "un conseil professionnel", "publications": "Publications à connaître", "publication": "**[Organisme, date]**, [titre]. [Apport en deux phrases.]",
-    "deontologie": "La communication du secteur peut être soumise à des règles propres. Ce point est à vérifier avant toute campagne.",
     "sous_themes": [
       ["prix", "Prix, devis et bons plans", "prix|tarif|cout|combien|devis|pas cher|promo|solde|budget|gratuit|simul|calcul"],
       ["comparer", "Comparer et choisir", "avis|compar|meilleur|choisir|top\\b|test|quel|difference|marque"],
