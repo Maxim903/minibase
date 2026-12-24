@@ -1,4 +1,4 @@
-// Console des collectes : formulaires générés depuis actions.json, registre GitHub Actions en direct.
+// Console Vantedge : formulaires générés depuis actions.json, registre GitHub Actions en direct.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -635,6 +635,7 @@ function showView(name) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
+  $(`tab-${name}`).scrollIntoView({ block: "nearest", inline: "center" }); // téléphone : la barre défile
   if (name === "dashboard" && (!state.dashboardAt || Date.now() - state.dashboardAt > 60000)) loadDashboard();
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
   if (name === "data") window.loadDataView?.();
