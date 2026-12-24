@@ -1,6 +1,10 @@
-"""Mots du client : règles et collecte complète avec des réponses simulées, sans réseau ni dépense."""
+"""Mots des internautes : règles et collecte complète avec des réponses simulées, sans réseau ni dépense."""
 import argparse
 import sys
+import json
+import re
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -80,6 +84,26 @@ class Regles(unittest.TestCase):
         x = [e(i, "a") for i in range(20)] + [e(30, "b"), e(31, "c")]
         r = rt.client({"jour": "2026-12-24", "pages": 1, "candidates": 1, "verifiees": 1, "expressions": x})
         self.assertEqual((len(r["expressions"]), {y["terme_pro"] for y in r["expressions"]}), (16, {"a", "b", "c"}))
+
+    def test_vocabulaire_internaute(self):
+        """« Client » est banni des textes affichés : on écrit « internaute », avec le pays et le thème."""
+        racine = Path(run_action.__file__).parent
+        for f in ("console/actions.json", "console/public/guide.html", "console/public/guide.js", "rapports/modele.js", "rapports/secteurs.json", "rapports/contenus/licenciement.js"):
+            texte = re.sub(r"g-mots-client|mots_client\w*|client_no|//.*", "", (racine / f).read_text(encoding="utf-8"))
+            self.assertIsNone(re.search(r"\bclient", texte, re.I), f)
+
+    @unittest.skipUnless(shutil.which("node") and (Path(run_action.__file__).parent / "rapports/node_modules").exists(), "Node absent")
+    def test_partie_internautes_du_rapport(self):
+        import rapport_theme as rt
+        from tests import test_rapport
+        e = {"expression": "mon boss me vire", "registre": "vecu", "volume": 10, "terme_pro": None, "pages_theme": 9, "pages_vues": 10, "page_url": None, "page_rang": None, "contient_theme": False}
+        lignes = {**test_rapport.lignes(), "client": {"jour": "2026-12-24", "pages": 1, "candidates": 2, "verifiees": 1, "questions": [], "expressions": [e]}}
+        d = {**rt.calculer(rt.definir_theme("licenciement"), lignes), "genere_le": "2026-12-24"}
+        code = "const r=require('./rapports/rapport.js');process.stdout.write(JSON.stringify(r.construire(JSON.parse(require('fs').readFileSync(0,'utf8'))).contenu))"
+        r = subprocess.run(["node", "-e", code], input=json.dumps(d), capture_output=True, text=True, cwd=Path(run_action.__file__).parent)
+        self.assertEqual(r.returncode, 0, r.stderr[-400:])
+        self.assertIn("Les mots des internautes en France sur le licenciement", r.stdout)
+        self.assertIsNone(re.search(r"\bclients?\b", r.stdout, re.I))
 
     def test_estimation(self):
         cmd, _ = run_action.plan("mots_client_estimation", run_action.validate("mots_client_estimation", {"theme": "licenciement"}))

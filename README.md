@@ -219,15 +219,15 @@ comparés à l'annuaire service-public ; la table légale prévaut (l'annuaire r
 Hautes-Pyrénées et le Vaucluse selon la région). Paris, Lyon et Marseille sont regroupés à partir de leurs
 arrondissements. Outre-mer : Google traite les DOM comme des pays, ils n'ont donc pas de zone A6.
 
-# mots_client — Les mots du client
+# mots_client — Les mots des internautes, par pays et par thème
 
-Trouve comment le public nomme un problème dont il ignore le terme professionnel, sans référentiel de départ :
+Trouve comment les internautes d'un pays nomment un problème dont ils ignorent le terme professionnel, sans référentiel de départ :
 
 1. les termes professionnels du thème sont cherchés dans Google ;
 2. DataForSEO Labs donne toutes les autres recherches qui mènent aux mêmes pages ;
 3. une IA (via DataForSEO) et l'équipe proposent des expressions, que Google complète ;
 4. Google Ads donne les volumes ; une proposition de l'IA sans volume est abandonnée ;
-5. une expression est gardée si elle est dite comme le public parle (première personne, mot familier, question) et mène à une
+5. une expression est gardée si elle est dite comme les internautes parlent (première personne, mot familier, question) et mène à une
    page étudiée ; à défaut de page connue, au moins 3 des 10 premières pages de Google doivent porter sur le thème.
 
 ```bash

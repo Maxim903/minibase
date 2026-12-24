@@ -40,6 +40,8 @@ const nomPays = (p) => {
 // d.secteur : profil de secteurs.json (vocabulaire, référence de contrôle, destinataires).
 function construire(d, droit) {
   const x0 = d.secteur, ref = x0.ref, epreuve = x0.epreuve || `du ${ref}`, legal = x0.cle === "droit", france = d.pays.pays_code === 2250, pays = nomPays(d.pays);
+  // Vocabulaire : « internautes », avec le pays et le thème ; jamais « client ».
+  const internautes = france ? "internautes en France" : `internautes (${pays})`, sujet = d.theme.sujet;
   const src = `Source : Vantedge Legal Intelligence, volumes de recherche Google (${pays}), relevé du ${jour(d.collecte.jour)}.`;
   const hors = d.ecartes.length ? ` Hors ${enListe(d.ecartes.map((e) => cite(e.mot)))}, au volume anormal.` : "";
   const derniere = d.annees.at(-1), avant = d.annees.at(-2), tendance = derniere.evolution ?? d.ensemble.evolution;
@@ -94,7 +96,7 @@ function construire(d, droit) {
       src: d.rupture ? `La série change brusquement de niveau en ${mois(d.rupture)}. Ce saut peut venir de la méthode de Google : les années qu’il touche ne sont pas comparées.` : "Même liste de formulations chaque année." },
     { h2: `Comment interpréter ${sens(tendance).nom}` },
     { ul: [`**Ce qui est établi :** l’évolution des recherches sur des formulations identiques d’une année à l’autre.`,
-      "**Ce qui est plausible :** le public formule sa question autrement, ou obtient sa réponse d’un assistant ou d’un résumé par IA.",
+      "**Ce qui est plausible :** les internautes formulent leur question autrement, ou obtiennent leur réponse d’un assistant ou d’un résumé par IA.",
       `**Ce que les données ne disent pas :** si le nombre ${x0.unites} évolue. Il faut pour cela d’autres statistiques.`] });
   if (d.saison) {
     figures.f2 = G.saison(d.saison);
@@ -122,9 +124,9 @@ function construire(d, droit) {
       `${h.ecarte ? "Volume anormal, écarté des totaux. " : h.ponctuel ? "Pic isolé ou recherche nouvelle. " : "Hausse sur l’année. "}Sommet : ${n(h.pic.volume)} en ${mois(h.pic.mois)}${h.pic.mois === d.fin ? "" : `, puis ${n(h.pic.dernier)} en ${mois(d.fin)}`}`]) },
       title: "Tableau 3. Recherches mensuelles moyennes en hausse", src: `${src} Au moins 100 recherches par mois et 20 % de hausse. Un pic est constaté, sa cause n’est pas établie.` });
 
-  /* Les mots du public */
-  const cl = d.client, metier = legal ? "droit" : "métier", public_ = legal ? "client" : "public";
-  blocs.push({ h1: `Les mots du ${public_}, les mots du ${metier}` });
+  /* Les mots des internautes */
+  const cl = d.client;
+  blocs.push({ h1: `Les mots des ${internautes} sur ${sujet}` });
   if (cl) {
     const dits = new Set();
     const confusion = (e) => {
@@ -136,24 +138,24 @@ function construire(d, droit) {
     };
     const preuve = (e) => (e.page_url ? `${net(e.page_url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}, rang ${e.page_rang}` : `${e.pages_theme} pages sur ${e.pages_vues}`);
     const premiere = cl.expressions[0];
-    blocs.push({ lead: `Celui qui vit le problème ne connaît pas toujours son nom. ${n(cl.gardees)} expression${s(cl.gardees)} du public ${cl.gardees > 1 ? "mènent" : "mène"} dans Google à des pages sur ce thème${cl.sans_theme === cl.gardees ? `. ${cl.gardees > 1 ? "Aucune" : "Elle"} n’emploie ${cl.gardees > 1 ? "" : "pas "}de mot commençant par` : cl.sans_theme ? `, dont ${n(cl.sans_theme)} sans employer de mot commençant par` : ""}${cl.sans_theme ? ` ${enListe(d.theme.mots.map(cite))}` : ""}.` },
-      { table: { plain: true, head: ["Ce que tape le public", "Recherches par mois", "Terme professionnel le plus proche", "Risque de confusion", "Preuve dans Google"], w: [24, 12, 18, 29, 17], right: [1],
+    blocs.push({ lead: `Celui qui vit le problème ne connaît pas toujours son nom. ${n(cl.gardees)} expression${s(cl.gardees)} des ${internautes} ${cl.gardees > 1 ? "mènent" : "mène"} dans Google à des pages sur ${sujet}${cl.sans_theme === cl.gardees ? `. ${cl.gardees > 1 ? "Aucune" : "Elle"} n’emploie ${cl.gardees > 1 ? "" : "pas "}de mot commençant par` : cl.sans_theme ? `, dont ${n(cl.sans_theme)} sans employer de mot commençant par` : ""}${cl.sans_theme ? ` ${enListe(d.theme.mots.map(cite))}` : ""}.` },
+      { table: { plain: true, head: ["Ce que tapent les internautes", "Recherches par mois", "Terme professionnel le plus proche", "Risque de confusion", "Preuve dans Google"], w: [24, 12, 18, 29, 17], right: [1],
         rows: cl.expressions.map((e) => [`**${net(maj(e.expression))}**`, e.volume === null ? "Non publié" : n(e.volume), e.terme_pro ? net(maj(e.terme_pro)) : "À préciser", confusion(e), preuve(e)]) },
-        title: `Tableau 3. Du mot du ${public_} au terme professionnel`,
+        title: `Tableau 3. Des mots des ${internautes} au terme professionnel`,
         src: `Source : Vantedge Legal Intelligence, volumes Google Ads et résultats Google (${pays}), relevé du ${jour(cl.jour)}. La preuve est la page du thème à laquelle mène l’expression, avec son rang, ou le nombre de pages du thème parmi les dix premières. Le terme le plus proche est celui qui mène aux mêmes pages. Ce rapprochement est à valider par ${x0.relecteur}.` },
       { h2: "Ce qu’il faut en retenir" }, { ul: [
-        `**L’expression du public la plus recherchée du tableau :** ${cite(premiere.expression)}${premiere.volume ? `, ${n(premiere.volume)} recherches par mois` : ""}.`,
-        ...(cl.vecu ? [`**Mots familiers ou première personne :** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)}. Le public y raconte une situation, il ne cherche pas une notion. Les autres sont des questions pratiques.`] : []),
+        `**L’expression la plus recherchée du tableau :** ${cite(premiere.expression)}${premiere.volume ? `, ${n(premiere.volume)} recherches par mois` : ""}.`,
+        ...(cl.vecu ? [`**Mots familiers ou première personne :** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)}. L’internaute y raconte une situation, il ne cherche pas une notion. Les autres sont des questions pratiques.`] : []),
         ...(cl.termes.length ? [`**Terme professionnel le plus souvent rapproché :** ${cite(cl.termes[0][0])}, pour ${n(cl.termes[0][1])} expression${s(cl.termes[0][1])}.`] : []),
         `**Ce qu’${x0.acteur} peut faire :** reprendre ces mots dans les titres et les premières lignes, puis donner aussitôt le terme exact.`] },
       ...(cl.questions.length ? [{ h2: "Les questions que Google associe à ces mots" }, { ul: cl.questions.map(net) }] : []),
-      { small: `Ces mots montrent ce qui préoccupe le public. Ils ne prouvent pas ce qu’il ressent, et ${legal ? "un étudiant ou un employeur" : "un professionnel"} peut les employer aussi.` });
-  } else blocs.push({ lead: "Les mots du public n’ont pas encore été collectés pour ce thème." }, "Pour remplir cette partie, lancez « Collecter les mots du client » dans la console sur le même thème, puis générez de nouveau le rapport.");
+      { small: `Ces mots montrent ce qui préoccupe les ${internautes} sur ${sujet}. Ils ne prouvent pas ce que ceux-ci ressentent, et ${legal ? "un étudiant ou un employeur" : "un professionnel"} peut les employer aussi.` });
+  } else blocs.push({ lead: `Les mots des ${internautes} sur ${sujet} n’ont pas encore été collectés.` }, "Pour remplir cette partie, lancez « Collecter les mots des internautes » dans la console, avec le même pays et le même thème, puis générez de nouveau le rapport.");
 
   /* Trois lectures */
   const avecFiche = droit ? classes.filter((x) => droit.fiches[x.cle]) : classes.slice(0, 4);
   const sansFiche = droit ? classes.filter((x) => !droit.fiches[x.cle]) : [];
-  blocs.push({ h1: "Trois lectures par sous-thème" }, { lead: `La donnée dit ce que le public demande. Le ${ref} dit ce qu’il faudrait lui répondre.` });
+  blocs.push({ h1: "Trois lectures par sous-thème" }, { lead: `La donnée dit ce que les ${internautes} demandent. Le ${ref} dit ce qu’il faudrait leur répondre.` });
   if (!droit) blocs.push({ guide: legal ? "Les données sont remplies. Un juriste complète le droit positif, avec l’article ou la décision et son lien, puis le commentaire." : `Les données sont remplies. ${maj(x0.relecteur)} complète le ${ref}, avec sa source et son lien, puis le commentaire.` });
   for (const x of avecFiche) blocs.push({ h2: x.nom }, { trois: { ref: `Le ${ref}`,
     donnee: `${n(x.mois)} recherches par mois, ${pct(x.evolution)} sur un an. Les plus demandées : ${enListe(x.tete.map((q) => `${cite(q.mot)} (${n(q.mois)})`))}.`,
@@ -173,7 +175,7 @@ function construire(d, droit) {
       { ul: [`**${p.nom}** représente ${Math.round(p.part_volume)} % des recherches pour ${Math.round(p.part_population)} % de la population. La donnée ne dit pas qui cherche.`,
         ...(t.villes.length ? [`**Dans les grandes villes** : ${enListe(t.villes.map((x) => `${x.nom} (${n(x.taux)})`))} recherches pour 100 000 habitants.`] : []),
         ...(t.bas.length ? [`**Départements d’un million d’habitants ou plus où l’on cherche le moins** : ${enListe(t.bas.map((x) => `${x.nom} (${n(x.taux)})`))}.`] : [])] },
-      { box: { title: `Ce que cela signifie pour ${x0.acteur}`, text: ["À population égale, le public est plus actif en ligne dans les territoires en tête. Ailleurs, le site internet seul risque de ne pas suffire ; les relais locaux méritent d’être testés.", "Les chiffres des villes sont compris dans ceux de leur département. Ils ne s’additionnent pas."] } });
+      { box: { title: `Ce que cela signifie pour ${x0.acteur}`, text: ["À population égale, les internautes sont plus actifs dans les territoires en tête. Ailleurs, le site internet seul risque de ne pas suffire ; les relais locaux méritent d’être testés.", "Les chiffres des villes sont compris dans ceux de leur département. Ils ne s’additionnent pas."] } });
   } else if (!france) blocs.push({ lead: absence }, "Le découpage automatique par département n’existe que pour la France. Ailleurs, des villes peuvent être mesurées une à une au lancement d’une collecte ; leurs volumes se lisent dans BigQuery.");
   else blocs.push({ lead: absence }, "Le découpage par département se demande au lancement d’une collecte Famille A dans la console. Cette partie se remplira au prochain rapport.");
 
@@ -232,16 +234,16 @@ function construire(d, droit) {
     `**Recherches :** collecte Vantedge du ${jour(d.collecte.jour)}. ${n(d.formulations)} formulations contenant un mot qui commence par ${mots} disposent d’un historique mensuel. Les variantes que Google compte ensemble ont été regroupées : il en reste ${n(d.uniques)}.`,
     `**Périmètre constant :** les évolutions ne comparent que des formulations présentes sur toute la période, soit ${n(d.constantes)} sur ${d.annees.length} ans et ${n(d.comparables)} sur deux ans.`,
     d.ecartes.length ? `**Exclusions :** volume au moins triplé en un an et pesant sur le total, sans explication établie : ${enListe(d.ecartes.map((e) => `${cite(e.mot)} (de ${n(e.avant)} à ${n(e.apres)} par mois)`))}.` : "**Exclusions :** aucune.",
-    cl ? `**Mots du public :** ${n(cl.candidates)} expressions trouvées à partir de ${n(cl.pages)} pages professionnelles, des suggestions de Google et, s’il y a lieu, de propositions d’une IA ou de l’équipe. ${n(cl.gardees)} sont gardées, sans les variantes : elles mènent à l’une de ces pages, ou au moins trois des dix premières pages de Google portent sur le thème (${n(cl.verifiees)} vérifiées ainsi). Aucune proposition de l’IA n’est gardée sans recherche réelle constatée.` : "**Mots du public :** pas de collecte sur ce thème.",
+    cl ? `**Mots des internautes :** ${n(cl.candidates)} expressions trouvées à partir de ${n(cl.pages)} pages professionnelles, des suggestions de Google et, s’il y a lieu, de propositions d’une IA ou de l’équipe. ${n(cl.gardees)} sont gardées, sans les variantes : elles mènent à l’une de ces pages, ou au moins trois des dix premières pages de Google portent sur le thème (${n(cl.verifiees)} vérifiées ainsi). Aucune proposition de l’IA n’est gardée sans recherche réelle constatée.` : "**Mots des internautes :** pas de collecte sur ce thème.",
     v ? `**Visibilité et IA :** ${v.passages} passage${s(v.passages)} de l’étude ${v.etude}, ${nb} recherche${s(nb)}, ${v.lieu}. Les réponses d’IA varient dans le temps et selon l’utilisateur.` : "**Visibilité et IA :** pas d’étude sur ce thème."] },
   { h2: "Les limites" }, { ul: ["Les volumes de Google sont des estimations arrondies par paliers. Un petit écart entre deux formulations n’a pas de sens.", "Google peut transférer un volume d’une formulation à une autre.",
-    `Les recherches qui n’emploient pas ${mots} ne sont pas comptées dans les totaux${cl ? " ; une partie d’entre elles figure dans « Les mots du " + public_ + ", les mots du " + metier + " »" : ""}.`, "Les sous-thèmes sont attribués automatiquement d’après les mots ; quelques classements peuvent être discutables."] },
+    `Les recherches qui n’emploient pas ${mots} ne sont pas comptées dans les totaux${cl ? " ; une partie d’entre elles figure dans la partie « Les mots des " + internautes + " sur " + sujet + " »" : ""}.`, "Les sous-thèmes sont attribués automatiquement d’après les mots ; quelques classements peuvent être discutables."] },
   { h2: legal ? "Le contrôle juridique" : "Le contrôle des réponses" }, droit ? droit.sources : "[Sources lues, date de lecture, points non contrôlés.]",
   { box: { kind: "alerte", title: legal ? "Validation juridique requise" : "Validation par un spécialiste requise", text: [`${droit ? "Le contrôle est un travail documentaire." : legal ? "La partie juridique de ce brouillon reste à rédiger." : "La partie de contrôle de ce brouillon reste à rédiger."} ${maj(x0.relecteur)} doit relire ce rapport avant toute diffusion. Il informe ; il ne remplace pas ${x0.remplace}.`, "Relu par : ……………………………………   Qualité : ……………………………………   Date : ………………"] } },
   { sign: [`Intelligence économique du marché ${x0.marche} en ligne`, `Édition du ${jour(d.genere_le)}`] });
 
   const statut = droit ? "Essai, à valider par un juriste avant publication" : legal ? "Brouillon, partie juridique à rédiger" : "Brouillon, partie de contrôle à rédiger";
-  return { figures, contenu: { genre: `Rapport de veille du marché ${x0.marche} en ligne`, titre: d.theme.nom, sousTitre: france ? `Ce que les Français cherchent, qui leur répond, et ce que le ${ref} en dit` : `Ce que le public cherche (${pays}), qui lui répond, et ce que le ${ref} en dit`,
+  return { figures, contenu: { genre: `Rapport de veille du marché ${x0.marche} en ligne`, titre: d.theme.nom, sousTitre: `Ce que les ${internautes} cherchent, qui leur répond, et ce que le ${ref} en dit`,
     courant: `${d.theme.nom}, ${mois(d.genere_le)}`, pied: `${droit ? "Édition d’essai" : "Brouillon"}. ${x0.pied}`, coverGap: 4000,
     fiche: [["Thème étudié", d.theme.branche ? `${d.theme.nom} (${d.theme.branche})` : d.theme.nom], ["Secteur", x0.nom], ["Pays", `${pays} (${d.pays.pays_iso}, code ${d.pays.pays_code})`], ["Destinataires", x0.destinataires], ["Période des données", maj(periode)],
       [legal ? "Droit vérifié au" : "Contrôle effectué au", droit ? jour(droit.verifieLe) + (perime ? ", à revérifier" : "") : "À compléter"], ["Édition", statut]],

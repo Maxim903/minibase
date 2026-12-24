@@ -19,9 +19,9 @@ faute:{droit:[`En matière disciplinaire, la sanction intervient entre deux jour
 inaptitude:{droit:[`Sans reclassement ni licenciement un mois après l’examen de reprise, l’employeur doit reprendre le versement du salaire (${a('L. 1226-4')}).`,`En cas d’accident du travail ou de maladie professionnelle, la rupture pendant l’arrêt n’est possible que pour faute grave ou impossibilité étrangère à l’accident (${a('L. 1226-9')}). À défaut, elle est nulle (${a('L. 1226-13')}).`],commentaire:'Le mot « piège », fréquent dans les recherches, exprime une inquiétude, pas une notion juridique. Un contenu utile nomme les droits concrets : reprise du salaire, indemnité spéciale, origine professionnelle ou non.'},
 contestation:{droit:[`La rupture se conteste dans les douze mois de sa notification. Ce délai ne vaut pas pour les actions fondées sur la discrimination ou le harcèlement (${a('L. 1471-1')}).`,`Si le licenciement est nul, le barème est écarté et l’indemnité ne peut être inférieure aux salaires des six derniers mois (${a('L. 1235-3-1')}).`],commentaire:'C’est ici que l’erreur coûte le plus cher : un délai manqué ferme l’action.'},
 },
-// Risque de confusion entre l’expression du public et chaque terme professionnel (clés : termes de themes.json, en minuscules).
+// Risque de confusion entre l’expression des internautes et chaque terme professionnel (clés : termes de themes.json, en minuscules).
 confusions:{
-'licenciement abusif':`Le public dit « abusif » pour tout. Le droit sépare le licenciement sans cause réelle et sérieuse, soumis au barème (${a('L. 1235-3')}), et le licenciement nul, qui y échappe (${a('L. 1235-3-1')}).`,
+'licenciement abusif':`L’internaute dit « abusif » pour tout. Le droit sépare le licenciement sans cause réelle et sérieuse, soumis au barème (${a('L. 1235-3')}), et le licenciement nul, qui y échappe (${a('L. 1235-3-1')}).`,
 'licenciement pour faute grave':`Toute faute n’est pas grave. La faute grave prive du préavis (${a('L. 1234-1')}) et de l’indemnité légale (${a('L. 1234-9')}).`,
 'licenciement économique':`La cause tient à l’entreprise, pas à la personne du salarié (${a('L. 1233-3')}).`,
 'licenciement pour inaptitude':`Un arrêt maladie n’est pas une inaptitude : seul le médecin du travail la déclare (${a('L. 4624-4')}).`,
@@ -58,17 +58,17 @@ exactes:[
 lecture:['L’IA restitue bien la règle générale. Elle hiérarchise mal les exceptions, alors que ce sont elles qui décident d’un dossier : point de départ d’un délai, origine de l’arrêt, adhésion à un dispositif.','Pour un professionnel, la valeur se déplace. Rappeler la règle ne suffit plus. Qualifier la situation, vérifier le délai et chiffrer le bon salaire restent un travail de juriste.'],
 },
 actualite:{
-lead:'Trois changements touchent directement ce que cherche le public. Deux se jouent au 1er janvier 2027.',
+lead:'Trois changements touchent directement ce que cherchent les internautes en France. Deux se jouent au 1er janvier 2027.',
 points:[
 ['Contribution de 50 € aux prud’hommes',`En vigueur depuis le [1er mars 2026](https://code.travail.gouv.fr/actualite/saisir-le-conseil-de-prudhommes-une-contribution-de-50-depuis-le-1er-mars-2026). Bénéficiaires de l’aide juridictionnelle exonérés.`,'À indiquer dans toute page sur la contestation'],
 ['CSP','La convention est prolongée [jusqu’au 31 décembre 2026](https://www.unedic.org/actualites/le-contrat-de-securisation-professionnelle-csp-prolonge-jusqua-fin-2026). Nous n’avons trouvé aucun texte publié pour 2027.','Vérifier le Journal officiel avant toute procédure engagée en janvier'],
 ['Fiscalité des indemnités de rupture',`Les projets de budget pour 2027 prévoient un [plafond d’exonération d’un PASS](https://www.voltaire-avocats.com/fr/indemnites-de-rupture-les-projets-de-budgets-pour-2027-prevoient-une-refonte-des-exonerations-fiscales-et-sociales/) (48 060 € en 2026). Texte final non confirmé à cette date.`,'Ne rien affirmer avant la publication ; préparer une page de mise à jour']],
 decisions:[`**Cass. soc., 18 mars 2026**, [n° 24-14.757](${CC1}), non publié au Bulletin. Le salaire de référence du barème se détermine selon la formule la plus avantageuse, avec prise en compte au prorata des primes annuelles dans le calcul sur trois mois. L’arrêt qui ne précise pas le salaire retenu est privé de base légale.`,`**Cass. soc., 6 mai 2026**, [n° 25-12.673](${CC2}), publié au Bulletin. L’indemnité pour irrégularité de procédure ne se cumule pas avec celle pour absence de cause réelle et sérieuse, quelles que soient l’ancienneté du salarié et la taille de l’entreprise.`],
-lien:['Ces deux décisions portent sur le montant de l’indemnité, l’une des premières questions du public. Une note claire sur chacune donne une information que les douze réponses de l’IA relevées le 23 décembre 2026 ne contiennent pas.'],
+lien:['Ces deux décisions portent sur le montant de l’indemnité, l’une des premières questions des internautes. Une note claire sur chacune donne une information que les douze réponses de l’IA relevées le 23 décembre 2026 ne contiennent pas.'],
 },
 plan:[
 ['Sous 15 jours','Relire toutes les pages citant le CSP, la fiscalité des indemnités et la saisine prud’homale','Changements possibles au 1er janvier 2027','Date de mise à jour affichée'],
-['Janvier 2027','Publier une page « calculer son indemnité » qui distingue indemnité légale et barème, avec le salaire de référence','Le montant est une question centrale du public','Positions et citations IA'],
+['Janvier 2027','Publier une page « calculer son indemnité » qui distingue indemnité légale et barème, avec le salaire de référence','Le montant est une question centrale des internautes','Positions et citations IA'],
 ['1er trimestre 2027','Publier cinq réponses courtes sur les exceptions du tableau 5','L’IA les omet','Nombre de citations IA'],
 ['1er trimestre 2027','Tourner deux vidéos courtes sur les mêmes questions','YouTube cité pour les six recherches du 23 décembre 2026','Présence dans les sources IA'],
 ['Toute l’année','Suivre les annonces de restructuration de son bassin','Pics de recherches très brefs','Délai entre l’annonce et la note publiée'],

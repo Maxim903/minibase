@@ -95,8 +95,8 @@
     "params": []
   },
   "mots_client_estimation": {
-    "group": "Mots du client",
-    "label": "Estimer le coût des mots du client",
+    "group": "Mots des internautes",
+    "label": "Estimer le coût des mots des internautes",
     "description": "Calcule le coût maximal de la collecte ci-dessous, sans aucun appel payant.",
     "cost": "gratuit",
     "params": [
@@ -105,7 +105,7 @@
       {"name": "location", "label": "Pays", "type": "int", "widget": "pays", "min": 1, "max": 99999999, "default": 2250, "required": true},
       {"name": "langue", "label": "Langue des recherches", "type": "string", "widget": "langue", "max_length": 10, "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$", "default": "fr", "required": true},
       {"name": "termes", "label": "Termes professionnels du thème, séparés par des points-virgules (vide = automatique)", "type": "string", "max_length": 600, "placeholder": "ex. : licenciement abusif ; rupture conventionnelle"},
-      {"name": "phrases", "label": "Phrases entendues chez les clients, séparées par des points-virgules (facultatif)", "type": "string", "max_length": 600, "placeholder": "ex. : mon patron veut me virer ; on m'a mis à la porte"},
+      {"name": "phrases", "label": "Phrases entendues en rendez-vous, séparées par des points-virgules (facultatif)", "type": "string", "max_length": 600, "placeholder": "ex. : mon patron veut me virer ; on m'a mis à la porte"},
       {"name": "mots", "label": "Mots du thème à reconnaître, séparés par des points-virgules (vide = le thème)", "type": "string", "max_length": 200, "placeholder": "ex. : licenci"},
       {"name": "ia", "label": "Demander aussi des propositions à une IA", "type": "bool", "default": true},
       {"name": "pages", "label": "Pages professionnelles à étudier", "type": "int", "min": 3, "max": 40, "default": 10},
@@ -113,9 +113,9 @@
     ]
   },
   "mots_client": {
-    "group": "Mots du client",
-    "label": "Collecter les mots du client",
-    "description": "Trouve comment le public nomme un problème sans connaître le terme professionnel. Une expression n'est gardée que si elle mène, dans Google, à des pages du thème. Le résultat remplit la partie « Les mots du client, les mots du droit » du rapport.",
+    "group": "Mots des internautes",
+    "label": "Collecter les mots des internautes",
+    "description": "Trouve comment les internautes du pays choisi nomment un problème, sur votre thème, sans connaître le terme professionnel. Une expression n'est gardée que si elle mène, dans Google, à des pages du thème. Le résultat remplit la partie « Les mots des internautes » du rapport, avec le pays et le thème.",
     "cost": "≈ 0,86 $ au plus",
     "params": [
       {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
@@ -124,7 +124,7 @@
       {"name": "location", "label": "Pays", "type": "int", "widget": "pays", "min": 1, "max": 99999999, "default": 2250, "required": true},
       {"name": "langue", "label": "Langue des recherches", "type": "string", "widget": "langue", "max_length": 10, "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$", "default": "fr", "required": true},
       {"name": "termes", "label": "Termes professionnels du thème, séparés par des points-virgules (vide = automatique)", "type": "string", "max_length": 600, "placeholder": "ex. : licenciement abusif ; rupture conventionnelle"},
-      {"name": "phrases", "label": "Phrases entendues chez les clients, séparées par des points-virgules (facultatif)", "type": "string", "max_length": 600, "placeholder": "ex. : mon patron veut me virer ; on m'a mis à la porte"},
+      {"name": "phrases", "label": "Phrases entendues en rendez-vous, séparées par des points-virgules (facultatif)", "type": "string", "max_length": 600, "placeholder": "ex. : mon patron veut me virer ; on m'a mis à la porte"},
       {"name": "mots", "label": "Mots du thème à reconnaître, séparés par des points-virgules (vide = le thème)", "type": "string", "max_length": 200, "placeholder": "ex. : licenci"},
       {"name": "ia", "label": "Demander aussi des propositions à une IA", "type": "bool", "default": true},
       {"name": "pages", "label": "Pages professionnelles à étudier", "type": "int", "min": 3, "max": 40, "default": 10},
@@ -151,7 +151,7 @@
       {"name": "appareils", "label": "Nouvelle étude : appareils", "type": "string", "max_length": 20, "pattern": "^(ordinateur,mobile|ordinateur|mobile)$", "default": "ordinateur,mobile"},
       {"name": "mode_ia_max", "label": "Nouvelle étude : Mode IA sur les N premières recherches (0 = aucun)", "type": "int", "min": 0, "max": 1000, "default": 1000},
       {"name": "offre", "label": "Nouvelle étude : offre", "type": "string", "max_length": 20, "pattern": "^(synthese|etude|diagnostic|suivi)$", "default": "etude", "placeholder": "synthese, etude, diagnostic ou suivi"},
-      {"name": "client_no", "label": "Nouvelle étude : numéro de client (jamais un nom)", "type": "string", "max_length": 30, "pattern": "^[A-Za-z0-9-]*[0-9][A-Za-z0-9-]*$"},
+      {"name": "client_no", "label": "Nouvelle étude : numéro de dossier (jamais un nom)", "type": "string", "max_length": 30, "pattern": "^[A-Za-z0-9-]*[0-9][A-Za-z0-9-]*$"},
       {"name": "passage", "label": "Reprendre un passage interrompu (vide = nouveau passage)", "type": "string", "max_length": 15, "pattern": "^[0-9]{8}-[0-9]{6}$"}
     ]
   },
@@ -173,7 +173,7 @@
       {"name": "appareils", "label": "Nouvelle étude : appareils", "type": "string", "max_length": 20, "pattern": "^(ordinateur,mobile|ordinateur|mobile)$", "default": "ordinateur,mobile"},
       {"name": "mode_ia_max", "label": "Nouvelle étude : Mode IA sur les N premières recherches (0 = aucun)", "type": "int", "min": 0, "max": 1000, "default": 1000},
       {"name": "offre", "label": "Nouvelle étude : offre", "type": "string", "max_length": 20, "pattern": "^(synthese|etude|diagnostic|suivi)$", "default": "etude", "placeholder": "synthese, etude, diagnostic ou suivi"},
-      {"name": "client_no", "label": "Nouvelle étude : numéro de client (jamais un nom)", "type": "string", "max_length": 30, "pattern": "^[A-Za-z0-9-]*[0-9][A-Za-z0-9-]*$"},
+      {"name": "client_no", "label": "Nouvelle étude : numéro de dossier (jamais un nom)", "type": "string", "max_length": 30, "pattern": "^[A-Za-z0-9-]*[0-9][A-Za-z0-9-]*$"},
       {"name": "passage", "label": "Reprendre un passage interrompu (vide = nouveau passage)", "type": "string", "max_length": 15, "pattern": "^[0-9]{8}-[0-9]{6}$"},
       {"name": "phase", "label": "Diagnostic : passage avant ou après le changement", "type": "string", "max_length": 10, "pattern": "^(aucune|avant|apres)$", "default": "aucune", "placeholder": "aucune, avant ou apres"},
       {"name": "max_cost", "label": "Plafond de dépense du passage ($)", "type": "float", "min": 0.01, "max": 100, "default": 5, "required": true},

@@ -183,7 +183,7 @@ def lire(theme: dict, etude: str | None = None, pays: int = FRANCE) -> dict:
     run = collectes[0]["run_id"]
     lignes = {"collecte": collectes[0], "pays": lieux[pays], "lieux": {str(k): v for k, v in lieux.items()}, "mots": requete(SQL_MOTS, "US", run=run, motif=m),
               "territoires": requete(SQL_TERRITOIRES, "US", run=run, motif=m)}
-    try:  # facultatif : la table naît avec la première collecte des mots du client
+    try:  # facultatif : la table naît avec la première collecte des mots des internautes
         if clients := requete(SQL_CLIENT_RUN, "US", theme=theme["cle"], pays=pays, secteur=theme["secteur"]["nom"]):
             lignes["client"] = {**clients[0], "expressions": requete(SQL_CLIENT, "US", cle=clients[0]["run_key"])}
     except NotFound:
@@ -375,7 +375,7 @@ def calculer(theme: dict, lignes: dict) -> dict:
 
 
 def client(collecte: dict | None) -> dict | None:
-    """Les expressions du public. Deux formulations que Google compte ensemble gardent chacune leur ligne : aucun total n'est donc affiché."""
+    """Les expressions des internautes. Deux formulations que Google compte ensemble gardent chacune leur ligne : aucun total n'est donc affiché."""
     if not collecte or not collecte["expressions"]:
         return None
     x = collecte["expressions"]

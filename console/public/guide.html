@@ -1,5 +1,5 @@
 <section class="g-partie" id="g-bref"><h3>1. En bref</h3>
-  <p>La console sert à savoir ce que le public cherche sur Google, qui lui répond, et à en tirer un rapport. Elle suit toujours le même chemin.</p>
+  <p>La console sert à savoir ce que les internautes d'un pays cherchent sur Google à propos d'un thème, qui leur répond, et à en tirer un rapport. Elle suit toujours le même chemin.</p>
   <ol class="g-etapes">
     <li><strong>Préparer.</strong> Vous dites quoi observer : des notions, un secteur, un pays. C'est gratuit.</li>
     <li><strong>Collecter.</strong> La console interroge DataForSEO, qui fournit les données de Google. C'est la seule partie payante.</li>
@@ -38,7 +38,7 @@
     <li><strong>Ouvrez <button type="button" data-lancer="famille_a_collecte">Lancer / reprendre la collecte</button></strong>, remettez exactement les mêmes réglages, et mettez un plafond juste au-dessus de l'estimation. Laissez « Charger ensuite dans BigQuery » coché.</li>
     <li><strong>Attendez le statut « Terminé »</strong>. Vous pouvez fermer la page : la collecte continue sans vous.</li>
     <li><strong>Lisez les résultats</strong> dans <button type="button" data-vue="data">Données</button>, « Famille A ».</li>
-    <li><strong>Collectez les <button type="button" data-lancer="mots_client">mots du client</button></strong> sur le même thème, pour savoir comment le public nomme le problème (moins de 1 $).</li>
+    <li><strong>Collectez les <button type="button" data-lancer="mots_client">mots des internautes</button></strong> sur le même thème, pour savoir comment les internautes de ce pays nomment le problème (moins de 1 $).</li>
     <li><strong>Fabriquez le rapport</strong> dans <button type="button" data-vue="rapports">Rapports</button> avec le thème <code>licenciement</code>, puis téléchargez le Word.</li>
   </ol>
   <p>Pour que le rapport montre aussi les sites visibles et les réponses de l'IA, faites avant l'étape 9 un relevé de visibilité sur le même thème (voir <a href="#g-visibilite">Visibilité</a>).</p>
@@ -62,7 +62,7 @@
   <p>Une notion est un sujet à surveiller, comme « Rupture conventionnelle ». La famille A ne collecte que les notions <strong>actives</strong> du secteur choisi.</p>
   <h4>Ajouter</h4>
   <ul>
-    <li><strong>Une par une :</strong> le libellé suffit. S'il est long ou technique, ajoutez une requête, avec les mots que le public tape vraiment. Limite : 10 mots et 80 caractères.</li>
+    <li><strong>Une par une :</strong> le libellé suffit. S'il est long ou technique, ajoutez une requête, avec les mots que les internautes tapent vraiment. Limite : 10 mots et 80 caractères.</li>
     <li><strong>En lot :</strong> une notion par ligne, 300 au plus par envoi. Pour donner une requête, écrivez <code>libellé ; requête</code>. Les notions déjà présentes sont ignorées.</li>
     <li><strong>Secteur :</strong> « Droit » par défaut. Choisissez une proposition ou tapez un autre nom.</li>
   </ul>
@@ -82,13 +82,13 @@
     <li>Remplissez les champs utiles. Les valeurs déjà inscrites conviennent dans la plupart des cas, sauf l'étape a6 pour un petit essai.</li>
     <li>Cliquez sur « Lancer ». Si l'action peut coûter de l'argent, une fenêtre rappelle le coût et vos réglages : relisez avant d'accepter.</li>
   </ol>
-  <h4 id="g-mots-client">Trouver les mots du client</h4>
-  <p>Le client tape « viré sans raison », le professionnel écrit « licenciement sans cause réelle et sérieuse ». <button type="button" data-lancer="mots_client">Collecter les mots du client</button> relie les deux :</p>
+  <h4 id="g-mots-client">Trouver les mots des internautes, par pays et par thème</h4>
+  <p>L'internaute tape « viré sans raison », le professionnel écrit « licenciement sans cause réelle et sérieuse ». <button type="button" data-lancer="mots_client">Collecter les mots des internautes</button> relie les deux, pour le pays et le thème choisis :</p>
   <ol class="g-etapes">
     <li>la console cherche vos termes professionnels dans Google et relève les pages bien placées ;</li>
     <li>elle lit toutes les autres recherches qui mènent à ces mêmes pages ;</li>
     <li>elle y ajoute vos phrases, des idées d'une IA et les suggestions de Google ;</li>
-    <li>elle garde les expressions dites comme le public parle, si elles mènent dans Google à des pages du thème.</li>
+    <li>elle garde les expressions dites comme les internautes parlent, si elles mènent dans Google à des pages du thème.</li>
   </ol>
   <p>Le terme professionnel proposé en face de chaque expression reste à valider par un spécialiste.</p>
   <h4>Suivre dans le registre</h4>
@@ -107,7 +107,7 @@
 <section class="g-partie" id="g-donnees"><h3>7. Données</h3>
   <p>Choisissez une famille en haut, puis l'exécution à lire dans la liste de droite.</p>
   <h4>Mot-clé 360° : un seul mot-clé, en profondeur</h4>
-  <p>Intentions, questions du public, vocabulaire associé, première page de Google et liste de tous les mots-clés trouvés.</p>
+  <p>Intentions, questions des internautes, vocabulaire associé, première page de Google et liste de tous les mots-clés trouvés.</p>
   <h4>Famille A : toutes vos notions</h4>
   <p>Notions les plus recherchées, évolution mois par mois, et notions sans demande mesurée. Une notion sans demande est souvent formulée de façon trop technique : changez sa requête.</p>
   <h4>Territoires et juridictions</h4>
@@ -148,7 +148,7 @@
   <ol class="g-etapes">
     <li>Ouvrez « Rapport sur un thème » et tapez un thème précis : « licenciement » plutôt que « droit du travail ».</li>
     <li>Choisissez le secteur et le pays de vos collectes. Le rapport ne lit que celles-là.</li>
-    <li>Si le public emploie d'autres mots, ajoutez-les dans « Mots à rechercher ».</li>
+    <li>Si les internautes emploient d'autres mots, ajoutez-les dans « Mots à rechercher ».</li>
     <li>Lancez. Après une minute environ, le rapport apparaît dans la liste, en Word et en PDF.</li>
   </ol>
   <h4>Ce qu'il faut avoir collecté</h4>
@@ -192,7 +192,7 @@
       <tr><td>Famille A, formulations (a1)</td><td>environ 0,07 $ par notion</td></tr>
       <tr><td>Famille A, volumes officiels (a4)</td><td>0,06 $ par millier de mots-clés, pour le pays et pour chaque ville ajoutée</td></tr>
       <tr><td>Famille A, territoires (a6)</td><td>environ 8 $, même avec très peu de notions</td></tr>
-      <tr><td>Mots du client, un thème</td><td>environ 0,86 $ au plus avec les réglages proposés</td></tr>
+      <tr><td>Mots des internautes, un pays et un thème</td><td>environ 0,86 $ au plus avec les réglages proposés</td></tr>
       <tr><td>Un passage de visibilité</td><td>environ 0,50 $ pour 100 recherches sur ordinateur et mobile</td></tr>
       <tr><td>Estimations, rapports, chargements, pays et villes</td><td>gratuit</td></tr>
     </tbody></table></div>
@@ -235,7 +235,7 @@
 
 <section class="g-partie" id="g-regles"><h3>15. Règles à respecter</h3>
   <ul>
-    <li><strong>Jamais de nom de client.</strong> Utilisez un numéro, comme <code>C-014</code>, dans les champs, les notions et les identifiants d'étude.</li>
+    <li><strong>Jamais de nom de personne ou de cabinet.</strong> Utilisez un numéro, comme <code>C-014</code>, dans les champs, les notions et les identifiants d'étude.</li>
     <li><strong>Un volume de recherche n'est pas un nombre de dossiers.</strong> Il mesure un besoin d'information.</li>
     <li><strong>Une réponse de l'IA peut être fausse.</strong> Vérifiez-la dans les sources officielles avant de la commenter.</li>
     <li><strong>Un rapport informe.</strong> Il ne remplace pas une consultation.</li>
