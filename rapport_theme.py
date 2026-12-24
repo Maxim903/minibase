@@ -64,7 +64,7 @@ def definir_secteur(nom: str | None) -> dict:
     nom = (nom or "Droit").strip()
     connu = SECTEURS.get(slug(nom), {}) if slug(nom) and not slug(nom).startswith("_") else {}
     nom = connu.get("nom") or nom[:1].upper() + nom[1:]
-    return {**SECTEURS["_autre"], "marche": f"« {nom} »", **connu, "nom": nom, "cle": slug(nom)}
+    return {**SECTEURS["_autre"], "marche": f"« {nom} »", "demande": f"d’information dans le secteur « {nom} »", **connu, "nom": nom, "cle": slug(nom)}
 
 
 def definir_theme(theme: str, mots: str | None = None, secteur: str | None = None) -> dict:
@@ -82,6 +82,7 @@ def definir_theme(theme: str, mots: str | None = None, secteur: str | None = Non
         raise Arret("chaque mot à rechercher doit avoir au moins 3 lettres")
     return {"cle": cle, "nom": connu.get("nom") or nom[:1].upper() + nom[1:],
             "sujet": connu.get("sujet") or f"« {nom} »", "branche": connu.get("branche"),
+            "branche_mots": connu.get("branche_mots") or [],
             "mots": liste, "secteur": profil,
             "sous_themes": connu.get("sous_themes") or (THEMES["_defaut"] if droit else profil)["sous_themes"]}
 
@@ -119,6 +120,8 @@ h AS (SELECT keyword_norm, FORMAT_DATE('%Y-%m', month) AS mois, MAX(search_volum
   FROM {FAMILLE_A}.historical_volumes` WHERE run_id = @run AND search_volume IS NOT NULL GROUP BY 1, 2)
 SELECT k.keyword_norm, k.keyword, k.cpc, STRING_AGG(CONCAT(h.mois, ':', h.v), ' ' ORDER BY h.mois) AS serie
 FROM k JOIN h USING (keyword_norm) GROUP BY 1, 2, 3 ORDER BY 1"""
+SQL_LIEUX_JUSTICE = f"""SELECT DISTINCT territoire FROM {FAMILLE_A}.volumes_territoires`
+WHERE run_id = @run AND type_territoire IN ('ville', 'tj', 'cph')"""
 SQL_TERRITOIRES = f"""SELECT type_territoire, territoire, keyword_norm, ANY_VALUE(keyword) AS keyword,
   MAX(volume_estime) AS volume, MAX(population) AS population
 FROM {FAMILLE_A}.volumes_territoires`
@@ -183,6 +186,10 @@ def lire(theme: dict, etude: str | None = None, pays: int = FRANCE) -> dict:
     run = collectes[0]["run_id"]
     lignes = {"collecte": collectes[0], "pays": lieux[pays], "lieux": {str(k): v for k, v in lieux.items()}, "mots": requete(SQL_MOTS, "US", run=run, motif=m),
               "territoires": requete(SQL_TERRITOIRES, "US", run=run, motif=m)}
+    if theme["branche_mots"] and (pro := theme["secteur"].get("professionnels")):
+        lignes["conseil"] = [r for r in requete(SQL_MOTS, "US", run=run, motif=f"(^| )({pro})")
+                             if re.search(motif(theme["branche_mots"]), r["keyword_norm"]) and not re.search(m, r["keyword_norm"])]
+        lignes["villes"] = [r["territoire"] for r in requete(SQL_LIEUX_JUSTICE, "US", run=run)]
     try:  # facultatif : la table naît avec la première collecte des mots des internautes
         if clients := requete(SQL_CLIENT_RUN, "US", theme=theme["cle"], pays=pays, secteur=theme["secteur"]["nom"]):
             lignes["client"] = {**clients[0], "expressions": requete(SQL_CLIENT, "US", cle=clients[0]["run_key"])}
@@ -371,7 +378,67 @@ def calculer(theme: dict, lignes: dict) -> dict:
     res["territoires"] = territoires(lignes.get("territoires") or [], exclus)
     res["visibilite"] = visibilite(lignes)
     res["client"] = client(lignes.get("client"))
+    res["conseil"] = conseil(theme, retenus, lignes, fin) if langue == "fr" else None
     return res
+
+
+OUTILS = r"(^| )(modele|exemple|lettre|simul|calcul|formulaire|cerfa|pdf|word)"
+# Ces mots signalent un métier, une rémunération ou une réputation, pas une demande de conseil.
+HORS_CONSEIL = r"(^| )(salaire|remuneration|convention|avis|formation|stage|metier|emploi|recrutement|disciplin|collaborat|secret|definition)"
+
+
+def conseil(theme: dict, retenus: list[dict], lignes: dict, fin: str) -> dict:
+    """Ce que demande chaque recherche du thème (information, outil, professionnel), puis les recherches de
+    professionnel dans toute la branche. Les deux ensembles ne s'additionnent pas : la branche dépasse le thème."""
+    pro = theme["secteur"].get("professionnels")
+    pro = f"(^| )({pro})" if pro else None
+
+    def demande(u):
+        k = u["keyword_norm"]
+        if pro and re.search(pro, k) and not re.search(HORS_CONSEIL, k):
+            return "conseil"
+        return "outil" if re.search(OUTILS, k) else "information"
+
+    def bilan(us, total):
+        a, p = sum(u["a"] for u in us), sum(u["p"] for u in us)
+        return {"n": len(us), "mois": a, "part": a / total * 100 if total else 0, "evolution": evolution(a, p),
+                "tete": [{"mot": u["keyword"], "mois": u["a"]} for u in sorted(us, key=lambda u: -u["a"])[:3]]}
+
+    total = sum(u["a"] for u in retenus)
+    types = {t: bilan([u for u in retenus if demande(u) == t], total) for t in ("information", "outil", "conseil")}
+    branche = []
+    for r in lignes.get("conseil") or []:
+        serie = {a: int(float(b)) for a, b in (x.split(":") for x in (r["serie"] or "").split())}
+        if serie and not re.search(HORS_CONSEIL, r["keyword_norm"]):
+            branche.append({**r, "m": serie})
+    branche = dedoublonner(branche, fin)
+    # Un seul mois au moins cinq fois au-dessus du mois médian fausserait la tendance : il est ramené à ce mois médian et signalé.
+    pics = []
+    annuel = sum(v for u in branche for k, v in u["m"].items() if k >= decaler(fin, -11))
+    for u in branche:
+        for debut in (decaler(fin, -23), decaler(fin, -11)):
+            mois = [x for x in (decaler(debut, i) for i in range(12)) if x in u["m"]]
+            milieu = sorted(u["m"][x] for x in mois)[len(mois) // 2] if mois else 0
+            for x in mois:
+                if milieu and u["m"][x] >= 5 * milieu and u["m"][x] - milieu >= 0.01 * annuel:
+                    pics.append({"mot": u["keyword"], "mois": x, "volume": u["m"][x]})
+                    u["m"] = {**u["m"], x: milieu}
+    branche = [{**u, "a": moyenne(u["m"], decaler(fin, -11)), "p": moyenne(u["m"], decaler(fin, -23))} for u in branche]
+    branche = [u for u in branche if u["a"] is not None and u["p"] is not None]
+    villes = {re.sub(r"^(tribunal judiciaire|conseil de prud hommes) (de la|de l|de|du|des|d) ", "", normalize(v)) for v in lignes.get("villes") or []}
+    ville = "( )(" + "|".join(map(_litteral, sorted(villes, key=lambda v: (-len(v), v)))) + ")$" if villes else None
+
+    def precision(u):
+        k = u["keyword_norm"]
+        if re.search(r"(^| )(gratuit|aides? )", k):
+            return "gratuit"
+        if re.search(r"(^| )(prix|tarif|cout|honoraire)", k):
+            return "prix"
+        return "ville" if ville and re.search(ville, k) else "general"
+
+    somme = sum(u["a"] for u in branche)
+    return {"mesure": bool(pro), "types": types, "branche": None if not somme else {
+        **bilan(branche, somme), "pics": pics, "groupes": {g: bilan([u for u in branche if precision(u) == g], somme) for g in ("general", "ville", "gratuit", "prix")}}}
 
 
 def client(collecte: dict | None) -> dict | None:

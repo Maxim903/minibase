@@ -78,6 +78,29 @@ class Calculs(unittest.TestCase):
         with self.assertRaisesRegex(rt.Arret, "seulement 5"):
             rt.calculer(rt.definir_theme("divorce"), l)
 
+    def test_information_et_conseil(self):
+        l = lignes([mot("divorce avocat", [10, 10, 10, 90]), mot("modele lettre divorce", [500] * 4), mot("salaire avocat divorce", [300] * 4)])
+        t = {**rt.definir_theme("divorce"), "branche": "droit de la famille"}
+        c = rt.calculer(t, l)["conseil"]
+        self.assertEqual({k: v["n"] for k, v in c["types"].items()}, {"information": 13, "outil": 1, "conseil": 1})
+        self.assertAlmostEqual(sum(x["part"] for x in c["types"].values()), 100)
+        self.assertIsNone(c["branche"])
+        pic = mot("avocat famille", [1000] * 4)
+        mois = pic["serie"].split()
+        mois[-7] = mois[-7].split(":")[0] + ":40000"
+        l.update(villes=["Tribunal judiciaire d'Angoulême", "Lyon"], conseil=[{**pic, "serie": " ".join(mois)}, mot("avocat famille lyon", [200] * 4),
+                 mot("avocat famille angouleme", [150] * 4), mot("avocat famille gratuit", [120] * 4), mot("salaire avocat famille", [900] * 4)])
+        d = rt.calculer(t, l)
+        b = d["conseil"]["branche"]
+        self.assertEqual({k: v["n"] for k, v in b["groupes"].items()}, {"general": 1, "ville": 2, "gratuit": 1, "prix": 0})
+        self.assertEqual((len(b["pics"]), b["pics"][0]["volume"]), (1, 40000))
+        self.assertLess(abs(b["evolution"]), 2)  # le pic isolé ne fait pas la tendance
+        self.assertEqual(d["ensemble"]["mois"], sum(x["mois"] for x in d["conseil"]["types"].values()))  # la branche ne s'ajoute pas
+
+    def test_nom_du_rapport(self):
+        for nom in ("Droit", "Santé", "Tourisme", "Énergie"):
+            self.assertTrue(rt.definir_secteur(nom)["demande"].startswith("d’information"))
+
     def test_extrait_sans_balisage(self):
         t = "Le ` [Début de la mise en surbrillance] **divorce** [Fin de la mise en surbrillance] ` est [prévu](https://a.fr).[[1]](https://b.fr)"
         self.assertEqual(rt.extrait(t), "Le divorce est prévu.")

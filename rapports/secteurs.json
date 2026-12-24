@@ -1,7 +1,9 @@
 {
   "_lisezmoi": "Vocabulaire et sous-thèmes de chaque secteur. « ref » est la référence de contrôle, au masculin singulier. Un secteur absent d'ici emploie « _autre ». Les motifs s'appliquent aux recherches en français ; dans une autre langue, les sous-thèmes viennent des mots les plus cherchés.",
   "droit": {
-    "nom": "Droit", "marche": "juridique", "ref": "droit positif", "epreuve": "du droit", "relecteur": "un juriste",
+    "nom": "Droit", "demande": "d’information et de conseil juridiques",
+    "professionnels": "avocate?s?|juristes?|defenseurs? syndica|aides? juri|(conseils?|consultations?|assistance|accompagnement) juri",
+    "marche": "juridique", "ref": "droit positif", "epreuve": "du droit", "relecteur": "un juriste",
     "acteur": "un cabinet", "acteurs": "des cabinets", "destinataires": "Avocats, juristes, directions juridiques",
     "unites": "de situations ou de litiges", "honoraires": "en honoraires", "source": "article ou décision",
     "recente": "règle récente ou exception mal connue des internautes", "pied": "Ne constitue pas une consultation juridique.", "remplace": "une consultation",
@@ -9,7 +11,8 @@
     "deontologie": "La communication des avocats doit respecter les règles déontologiques de la profession, notamment en matière de publicité et de sollicitation personnalisée. Ce point est à vérifier avant toute campagne."
   },
   "sante": {
-    "nom": "Santé", "marche": "de la santé", "ref": "référentiel médical", "relecteur": "un professionnel de santé",
+    "nom": "Santé", "demande": "d’information et de conseil en santé", "professionnels": "medecins?|docteurs?|specialistes?|cliniques?",
+    "marche": "de la santé", "ref": "référentiel médical", "relecteur": "un professionnel de santé",
     "acteur": "un établissement ou un cabinet", "acteurs": "des professionnels", "destinataires": "Professionnels de santé, établissements, mutuelles",
     "unites": "de malades, de consultations ou de patients", "source": "recommandation officielle", "recente": "recommandation récente ou idée reçue des internautes",
     "pied": "Ne constitue pas un avis médical.", "remplace": "un avis médical",
@@ -24,7 +27,8 @@
     ]
   },
   "immobilier": {
-    "nom": "Immobilier", "marche": "immobilier", "ref": "cadre réglementaire", "relecteur": "un professionnel de l’immobilier",
+    "nom": "Immobilier", "demande": "d’information et de conseil en immobilier", "professionnels": "agences?|agents? immobilier|notaires?|courtiers?",
+    "marche": "immobilier", "ref": "cadre réglementaire", "relecteur": "un professionnel de l’immobilier",
     "acteur": "une agence", "acteurs": "des agences", "destinataires": "Agences, promoteurs, notaires, investisseurs",
     "unites": "de projets ou de ventes", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue des internautes",
     "deontologie": "La publicité immobilière obéit à des mentions obligatoires, notamment sur les honoraires et l’énergie. Ce point est à vérifier avant toute campagne.",
@@ -38,7 +42,8 @@
     ]
   },
   "banque-et-assurance": {
-    "nom": "Banque et assurance", "marche": "de la banque et de l’assurance", "ref": "cadre réglementaire", "relecteur": "un spécialiste de la conformité",
+    "nom": "Banque et assurance", "demande": "d’information et de conseil en banque et assurance", "professionnels": "courtiers?|conseillers?",
+    "marche": "de la banque et de l’assurance", "ref": "cadre réglementaire", "relecteur": "un spécialiste de la conformité",
     "acteur": "un établissement", "acteurs": "des établissements", "destinataires": "Banques, assureurs, courtiers, conseillers",
     "unites": "de contrats ou de souscriptions", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue des internautes",
     "pied": "Ne constitue pas un conseil en investissement.", "remplace": "un conseil personnalisé",
@@ -53,7 +58,7 @@
     ]
   },
   "tourisme": {
-    "nom": "Tourisme", "marche": "du tourisme", "acteur": "un professionnel du tourisme", "destinataires": "Hébergeurs, offices de tourisme, agences de voyages",
+    "nom": "Tourisme", "demande": "d’information touristique", "marche": "du tourisme", "acteur": "un professionnel du tourisme", "destinataires": "Hébergeurs, offices de tourisme, agences de voyages",
     "unites": "de voyages ou de nuitées",
     "sous_themes": [
       ["prix", "Prix et bons plans", "prix|tarif|pas cher|promo|budget|gratuit|combien|cout"],
@@ -65,11 +70,11 @@
     ]
   },
   "commerce": {
-    "nom": "Commerce", "marche": "du commerce", "acteur": "une enseigne ou une marque", "acteurs": "des marques", "destinataires": "Marques, enseignes, e-commerçants",
+    "nom": "Commerce", "demande": "d’information avant achat", "marche": "du commerce", "acteur": "une enseigne ou une marque", "acteurs": "des marques", "destinataires": "Marques, enseignes, e-commerçants",
     "unites": "d’achats ou de visites"
   },
   "formation": {
-    "nom": "Formation", "marche": "de la formation", "acteur": "un organisme de formation", "acteurs": "des organismes", "destinataires": "Écoles, organismes de formation, responsables RH",
+    "nom": "Formation", "demande": "d’information sur la formation", "marche": "de la formation", "acteur": "un organisme de formation", "acteurs": "des organismes", "destinataires": "Écoles, organismes de formation, responsables RH",
     "unites": "d’inscriptions ou d’élèves",
     "sous_themes": [
       ["cout", "Coût et financement", "prix|tarif|cout|cpf|financ|gratuit|bourse|combien"],

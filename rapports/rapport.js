@@ -49,6 +49,8 @@ function enseignementsGeneraux(d, droit, classes, tendance, forts, acteur) {
     ? ["Le premier besoin est aussi le plus disputé.", `${cite(cher.nom)} a le prix du clic le plus élevé.`, "Y être visible demandera plus d’efforts."]
     : ["Le plus cherché n’est pas le plus disputé.", `Les annonceurs paient le plus cher pour ${cite(cher.nom)}, alors que ${cite(classes[0].nom)} attire le plus de recherches.`, "Audience et intérêt commercial se jugent séparément."]);
   if (cl && cl.vecu) l.push(["Il faut répondre avec les mots des internautes.", `${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)} ${cl.vecu > 1 ? "sont familières ou écrites" : "est familière ou écrite"} à la première personne.`, "Partir de la situation vécue, puis donner le terme exact."]);
+  const co = d.conseil;
+  if (co?.branche && co.types.conseil.part < 1) l.push(["Le conseil semble se chercher par matière.", `Les recherches collectées sur ${d.theme.sujet} ne demandent presque jamais un professionnel, alors que ${n(co.branche.mois)} recherches par mois en demandent un en ${d.theme.branche}.`, "Relier chaque page d’information à une offre de conseil claire."]);
   if (droit?.ia) l.push(["La valeur se trouve dans l’exception.", `${droit.ia.bilan[0]} affirmations de l’IA contrôlées sur ${droit.ia.bilan.reduce((a, b) => a + b)} sont exactes, ${droit.ia.bilan[1]} sont incomplètes.`, `Rappeler la règle générale ne distingue plus ${acteur}.`]);
   if (v) {
     const cites = v.sites.filter((x) => x.ia), sans = cites.filter((x) => !x.google);
@@ -196,6 +198,24 @@ function construire(d, droit) {
       { small: `Ces mots montrent ce qui préoccupe les ${internautes} sur ${sujet}. Ils ne prouvent pas ce que ceux-ci ressentent, et ${legal ? "un étudiant ou un employeur" : "un professionnel"} peut les employer aussi.` });
   } else blocs.push({ lead: `Les mots des ${internautes} sur ${sujet} n’ont pas encore été collectés.` }, "Pour remplir cette partie, lancez « Collecter les mots des internautes » dans la console, avec le même pays et le même thème, puis générez de nouveau le rapport.");
 
+  /* De l'information au conseil */
+  const co = d.conseil, exemples = (x) => (x.tete.length ? enListe(x.tete.slice(0, 2).map((q) => cite(q.mot))) : "Aucune");
+  if (co) {
+    const { information, outil, conseil } = co.types, b = co.branche, part = (x) => (x.n && x.part < 1 ? "< 1 %" : `${Math.round(x.part)} %`);
+    const ligne = (nom, x) => [nom, n(x.mois), part(x), x.n ? pct(x.evolution) : "n. d.", exemples(x)];
+    const colonnes = { head: ["Ce qui est demandé", "Recherches par mois", "Part", "Évolution sur un an", "Exemples"], w: [27, 14, 9, 14, 36], right: [1, 2, 3] };
+    blocs.push({ h1: "De l’information au conseil" },
+      { lead: `Sur ${sujet}, les ${internautes} cherchent d’abord à comprendre : ${part(information)} des recherches demandent une information${outil.n ? `, ${part(outil)} un calcul ou un modèle` : ""}.` },
+      { table: { ...colonnes, rows: [ligne("Une information", information), ligne("Un calcul, un modèle ou une lettre", outil), ...(co.mesure ? [ligne("Un professionnel ou un conseil", conseil)] : [])] },
+        title: `Tableau 3. Ce que demandent les recherches sur ${sujet}`, src: `${src} Classement automatique d’après les mots. Une recherche sans mot d’outil ni de professionnel est comptée comme une demande d’information.` });
+    if (b) blocs.push({ h2: `La demande de conseil en ${d.theme.branche}` },
+      `${conseil.part < 1 ? `La demande de professionnel existe, mais elle s’exprime autrement : par la matière plutôt que par le problème vécu. ` : ""}Les ${internautes} font ${n(b.mois)} recherches par mois pour trouver un professionnel ou un conseil en ${d.theme.branche} (${pct(b.evolution)} sur un an).`,
+      { table: { ...colonnes, rows: [["Un professionnel, sans précision", "general"], ["Un professionnel dans une ville", "ville"], ["Un conseil gratuit ou une aide", "gratuit"], ["Le prix", "prix"]].filter(([, g]) => b.groupes[g].n).map(([nom, g]) => ligne(nom, b.groupes[g])) },
+        title: `Tableau 3. Recherches d’un professionnel ou d’un conseil en ${d.theme.branche}`, src: `${src} ${n(b.n)} formulations, sans les recherches sur les salaires, les métiers ou les avis.${b.pics.length ? ` Pic isolé ramené au niveau habituel : ${enListe(b.pics.map((p) => `${cite(p.mot)}, ${n(p.volume)} en ${mois(p.mois)}`))}.` : ""}` },
+      { box: { title: "Ce qu’il ne faut pas en conclure", text: [`Ces recherches portent sur tout le ${d.theme.branche}. Elles ne s’ajoutent pas à celles sur ${sujet} et rien ne dit combien en viennent.`, "La collecte peut aussi avoir manqué des expressions qui associent le thème et un professionnel."] } });
+    else if (co.mesure) blocs.push({ small: "La demande de professionnel au-delà du thème n’a pas été mesurée pour ce rapport." });
+  }
+
   /* Trois lectures */
   const avecFiche = droit ? classes.filter((x) => droit.fiches[x.cle]) : classes.slice(0, 4);
   const sansFiche = droit ? classes.filter((x) => !droit.fiches[x.cle]) : [];
@@ -308,10 +328,10 @@ function construire(d, droit) {
     `Les recherches qui n’emploient pas ${mots} ne sont pas comptées dans les totaux${cl ? " ; une partie d’entre elles figure dans la partie « Les mots des " + internautes + " sur " + sujet + " »" : ""}.`, "Les sous-thèmes sont attribués automatiquement d’après les mots ; quelques classements peuvent être discutables."] },
   { h2: legal ? "Le contrôle juridique" : "Le contrôle des réponses" }, droit ? droit.sources : "[Sources lues, date de lecture, points non contrôlés.]",
   { box: { kind: "alerte", title: legal ? "Validation juridique requise" : "Validation par un spécialiste requise", text: [`${droit ? "Le contrôle est un travail documentaire." : legal ? "La partie juridique de ce brouillon reste à rédiger." : "La partie de contrôle de ce brouillon reste à rédiger."} ${maj(x0.relecteur)} doit relire ce rapport avant toute diffusion. Il informe ; il ne remplace pas ${x0.remplace}.`, "Relu par : ……………………………………   Qualité : ……………………………………   Date : ………………"] } },
-  { sign: [`Intelligence économique du marché ${x0.marche} en ligne`, `Édition du ${jour(d.genere_le)}`] });
+  { sign: [`La demande ${x0.demande} sur Google`, `Édition du ${jour(d.genere_le)}`] });
 
   const statut = droit ? "Essai, à valider par un juriste avant publication" : legal ? "Brouillon, partie juridique à rédiger" : "Brouillon, partie de contrôle à rédiger";
-  return { figures, contenu: { genre: `Rapport de veille du marché ${x0.marche} en ligne`, titre: d.theme.nom, sousTitre: `Ce que les ${internautes} cherchent, qui leur répond, et ce que le ${ref} en dit`,
+  return { figures, contenu: { genre: `Rapport sur la demande ${x0.demande} sur Google`, titre: d.theme.nom, sousTitre: `À travers leurs recherches Google : les questions que se posent les ${internautes}, les réponses qu’ils trouvent, et ce que ${legal ? "dit le droit" : "disent les sources officielles"}`,
     courant: `${d.theme.nom}, ${mois(d.genere_le)}`, pied: `${droit ? "Édition d’essai" : "Brouillon"}. ${x0.pied}`, coverGap: 4000,
     fiche: [["Thème étudié", d.theme.branche ? `${d.theme.nom} (${d.theme.branche})` : d.theme.nom], ["Secteur", x0.nom], ["Pays", `${pays} (${d.pays.pays_iso}, code ${d.pays.pays_code})`], ["Destinataires", x0.destinataires], ["Période des données", maj(periode)],
       [legal ? "Droit vérifié au" : "Contrôle effectué au", droit ? jour(droit.verifieLe) + (perime ? ", à revérifier" : "") : "À compléter"], ["Édition", statut]],
