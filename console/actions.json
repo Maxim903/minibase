@@ -108,14 +108,14 @@
       {"name": "phrases", "label": "Phrases entendues chez les clients, séparées par des points-virgules (facultatif)", "type": "string", "max_length": 600, "placeholder": "ex. : mon patron veut me virer ; on m'a mis à la porte"},
       {"name": "mots", "label": "Mots du thème à reconnaître, séparés par des points-virgules (vide = le thème)", "type": "string", "max_length": 200, "placeholder": "ex. : licenci"},
       {"name": "ia", "label": "Demander aussi des propositions à une IA", "type": "bool", "default": true},
-      {"name": "pages", "label": "Pages professionnelles à étudier", "type": "int", "min": 3, "max": 40, "default": 15},
-      {"name": "verifications", "label": "Expressions à vérifier dans Google", "type": "int", "min": 10, "max": 300, "default": 80}
+      {"name": "pages", "label": "Pages professionnelles à étudier", "type": "int", "min": 3, "max": 40, "default": 10},
+      {"name": "verifications", "label": "Expressions à vérifier une à une dans Google", "type": "int", "min": 10, "max": 300, "default": 40}
     ]
   },
   "mots_client": {
     "group": "Mots du client",
     "label": "Collecter les mots du client",
-    "description": "Trouve comment le public nomme un problème sans connaître le terme professionnel. Une expression n'est gardée que si Google y répond par des pages du thème. Le résultat remplit la partie « Les mots du client, les mots du droit » du rapport.",
+    "description": "Trouve comment le public nomme un problème sans connaître le terme professionnel. Une expression n'est gardée que si elle mène, dans Google, à des pages du thème. Le résultat remplit la partie « Les mots du client, les mots du droit » du rapport.",
     "cost": "≈ 0,75 $ au plus",
     "params": [
       {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
@@ -127,8 +127,8 @@
       {"name": "phrases", "label": "Phrases entendues chez les clients, séparées par des points-virgules (facultatif)", "type": "string", "max_length": 600, "placeholder": "ex. : mon patron veut me virer ; on m'a mis à la porte"},
       {"name": "mots", "label": "Mots du thème à reconnaître, séparés par des points-virgules (vide = le thème)", "type": "string", "max_length": 200, "placeholder": "ex. : licenci"},
       {"name": "ia", "label": "Demander aussi des propositions à une IA", "type": "bool", "default": true},
-      {"name": "pages", "label": "Pages professionnelles à étudier", "type": "int", "min": 3, "max": 40, "default": 15},
-      {"name": "verifications", "label": "Expressions à vérifier dans Google", "type": "int", "min": 10, "max": 300, "default": 80},
+      {"name": "pages", "label": "Pages professionnelles à étudier", "type": "int", "min": 3, "max": 40, "default": 10},
+      {"name": "verifications", "label": "Expressions à vérifier une à une dans Google", "type": "int", "min": 10, "max": 300, "default": 40},
       {"name": "max_cost", "label": "Plafond de dépense ($)", "type": "float", "min": 0.1, "max": 20, "default": 1, "required": true},
       {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
     ]

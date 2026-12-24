@@ -570,9 +570,9 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
             fig("Expressions gardées", fmt_int(len(r["gardees"])))
             fig("Vérifiées dans Google", fmt_int(r["verifiees"]))
             fig("Coût", money(r["cout"], 3))
-            res["tables"].append({"title": "Les mots du client", "columns": ["Expression", "Recherches/mois", "Terme professionnel le plus proche", "Pages du thème"],
+            res["tables"].append({"title": "Les mots du client", "columns": ["Expression", "Recherches/mois", "Terme professionnel le plus proche", "Preuve dans Google"],
                                   "rows": [[x["expression"], "non publié" if x["volume"] is None else fmt_int(x["volume"]), x["terme_pro"] or "à préciser",
-                                            f"{x['pages_theme']} sur {x['pages_vues']}"] for x in r["gardees"][:40]]})
+                                            f"{x['page_url'].split('/')[2]}, rang {x['page_rang']}" if x["page_url"] else f"{x['pages_theme']} pages sur {x['pages_vues']}"] for x in r["gardees"][:40]]})
             res["notes"] = ["Le terme professionnel est un rapprochement automatique, à valider par un spécialiste. "
                             "Générez de nouveau le rapport du thème pour y faire apparaître ces mots."]
             if r["erreurs"]:

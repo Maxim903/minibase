@@ -54,7 +54,7 @@ const AIDE_CHAMPS = {
   "phrases": "Ce que vos clients disent vraiment, avec leurs mots. Jamais de nom ni de détail permettant de reconnaître quelqu'un.",
   "ia": "L'IA ne donne que des idées à tester. Sans recherche réelle constatée, elles sont abandonnées.",
   "pages": "Pages bien placées sur les termes professionnels. La console lit toutes les recherches qui y mènent.",
-  "verifications": "Nombre d'expressions cherchées une à une dans Google pour prouver leur lien avec le thème.",
+  "verifications": "Pour les idées de l'IA, vos phrases et les suggestions : combien en chercher une à une dans Google. Celles qui mènent à une page étudiée n'en ont pas besoin.",
   "theme": "Un sujet précis, comme licenciement ou accident du travail.",
   "mots": "D'autres mots du même thème, séparés par des points-virgules. Vide = le thème lui-même.",
 };

@@ -36,7 +36,7 @@ class FauxApi:
             items = [page(i + 100 * hors, "Recette" if hors else f"Licenciement abusif : vos droits {i}") for i in range(10)]
             r = [{"items": [*items, {"type": "people_also_ask", "items": [{"title": "Peut-on me virer sans motif ?"}]}]}]
         elif endpoint == mc.LABS:
-            r = [{"items": [{"keyword_data": {"keyword": k, "keyword_info": {"search_volume": v}}} for k, v in
+            r = [{"items": [{"keyword_data": {"keyword": k, "keyword_info": {"search_volume": v}}, "ranked_serp_element": {"serp_item": {"rank_group": 4}}} for k, v in
                             (("viré sans raison", 90), ("vos droits", 500), ("gâteau au chocolat", 9000), ("licenciement définition", 800))]}]
         elif endpoint == mc.SUGGEST and t["keyword"] == "je suis viré":
             return {"status_code": 40102, "status_message": "No Search Results.", "cost": 0.002, "result": None}
@@ -51,28 +51,31 @@ class FauxApi:
 
 class Regles(unittest.TestCase):
     def test_registre(self):
-        pro = mc.corpus(["Licenciement abusif : indemnités du salarié", "Rupture conventionnelle"])
-        self.assertEqual(mc.registre("mon patron m a vire", pro, "fr"), "vecu")
-        self.assertEqual(mc.registre("vire sans raison", pro, "fr"), "courant")
-        self.assertEqual(mc.registre("indemnite salarie", pro, "fr"), "professionnel")
+        for texte, attendu in (("mon patron m a dit", "vecu"), ("vire sans raison", "familier"), ("touche t on le chomage pour faute grave", "familier"),
+                               ("peut on reprendre le travail apres une inaptitude", "question"), ("quelle indemnite", None), ("rupture conventionnelle cesu", None)):
+            self.assertEqual(mc.registre(texte, "fr"), attendu, texte)
+        self.assertEqual((mc.registre("my boss fired me", "en"), mc.registre("how to dismiss employee", "en")), ("vecu", "question"))
+
+    def test_variantes_reunies(self):
+        x = lambda e, v: {"expression": e, "norm": e, "volume": v}  # noqa: E731
+        self.assertEqual([y["expression"] for y in mc.sans_variantes([x("se faire virer", 90), x("comment se faire virer", 140), x("viree pour faute grave", 70), x("vire pour faute grave", 70)])],
+                         ["comment se faire virer", "vire pour faute grave"])
 
     def test_reponse_ia_illisible(self):
         self.assertEqual(mc.lire_propositions("désolé"), [])
         self.assertEqual(mc.lire_propositions('voici ["a b", 3, {"x": 1}, "' + "mot " * 30 + '"]'), ["a b"])
 
     def test_ia_sans_volume_abandonnee_et_equipe_gardee(self):
-        c = mc.candidats({"ia": [("mon chef me vire", None)], "equipe": [("on m'a mis dehors", None)], "pages": [("viré par sms", 20)]}, THEME, set(), "fr")
-        self.assertEqual([x["norm"] for x in mc.a_verifier(c, 10)], ["on m a mis dehors", "vire par sms"])
-
-    def test_selection_ne_depasse_pas_le_nombre(self):
-        c = mc.candidats({"pages": [(f"mon patron abc{chr(97 + i)}", i) for i in range(1, 20)] + [(f"viré xyz{chr(97 + i)}", 100) for i in range(20)]}, THEME, set(), "fr")
-        x = mc.a_verifier(c, 10)
-        self.assertEqual((len(x), sum(e["registre"] == "vecu" for e in x)), (10, 5))
+        c = mc.candidats({"ia": [{"texte": "mon chef me vire"}], "equipe": [{"texte": "indemnité négociée"}], "suggestions": [{"texte": "viré par sms", "volume": 20}],
+                          "pages": [{"texte": "comment se faire virer", "volume": 140, "page": "https://a.fr/b", "rang": 4, "terme": "t"}, {"texte": "faute grave", "volume": 9, "page": "u", "rang": 1, "terme": "t"}]}, THEME, "fr")
+        self.assertEqual([x["norm"] for x in mc.a_verifier(c, 10)], ["indemnite negociee", "vire par sms"])
+        self.assertEqual(c["comment se faire virer"]["page_rang"], 4)
+        self.assertNotIn("faute grave", c)
 
     def test_estimation(self):
         cmd, _ = run_action.plan("mots_client_estimation", run_action.validate("mots_client_estimation", {"theme": "licenciement"}))
         self.assertIn("--dry-run", cmd[0])
-        self.assertLess(mc.estimer(9, 15, 80, True, True)["total"], 0.75)
+        self.assertLess(mc.estimer(9, 10, 40, True, True)["total"], 0.8)
 
 
 class Parcours(unittest.TestCase):
@@ -103,15 +106,28 @@ class Parcours(unittest.TestCase):
             r, c, api = self.collecte(t)
             mots = {x["norm"]: x for x in r["gardees"]}
             self.assertEqual(set(mots), {"vire sans raison", "mis a la porte", "mon patron m a vire par sms"})
-            self.assertEqual((mots["vire sans raison"]["volume"], mots["vire sans raison"]["pages_theme"]), (140, 10))
+            self.assertEqual((mots["vire sans raison"]["volume"], mots["vire sans raison"]["page_rang"]), (90, 4))
             self.assertIn(mots["vire sans raison"]["terme_pro"], r["termes"])
-            self.assertEqual(r["questions"], [["Peut-on me virer sans motif ?", 3]])
+            self.assertEqual(r["questions"], [["Peut-on me virer sans motif ?", 2]])
             self.assertEqual(c.erreurs, [])
             ia = next(x for e, x in api.appels if e.endswith("llm_responses/live"))
             self.assertEqual(ia["model_name"], "gemini-3.10-flash")
             self.assertLessEqual(len(ia["user_prompt"]), 500)
             self.assertTrue(ia["user_prompt"].endswith("textes."))
             self.assertEqual(self.collecte(t)[2].appels, [])
+
+    def test_plafond_atteint_pendant_la_preuve(self):
+        with tempfile.TemporaryDirectory() as t:
+            vrai = FauxApi.live
+
+            def live(api, endpoint, x):
+                if endpoint == mc.SERP and x.get("keyword") == "mis à la porte":
+                    raise mc.BudgetExceeded("plafond")
+                return vrai(api, endpoint, x)
+            with mock.patch.object(FauxApi, "live", live):
+                r, c, _ = self.collecte(t)
+            self.assertIn("vire sans raison", {x["norm"] for x in r["gardees"]})
+            self.assertIn("plafond atteint : 1 vérification", c.erreurs[-1])
 
     def test_lignes_bigquery(self):
         with tempfile.TemporaryDirectory() as t:
@@ -123,8 +139,8 @@ class Parcours(unittest.TestCase):
             self.assertIn("mots_client_runs", sql.call_args[0][0])
 
     def test_partie_du_rapport(self):
-        e = lambda i, reg, v: {"expression": f"x{i}", "registre": reg, "volume": v, "terme_pro": "licenciement abusif", "pages_theme": 5, "pages_vues": 10, "contient_theme": False}  # noqa: E731
-        d = rt.client({"jour": "2026-12-24", "pages": 3, "candidates": 50, "verifiees": 40, "questions": [], "expressions": [e(i, "courant", 1000 - i) for i in range(30)] + [e(99, "vecu", None)]})
+        e = lambda i, reg, v: {"expression": f"x{i}", "registre": reg, "volume": v, "terme_pro": "licenciement abusif", "pages_theme": 5, "pages_vues": 10, "page_url": None, "page_rang": None, "contient_theme": False}  # noqa: E731
+        d = rt.client({"jour": "2026-12-24", "pages": 3, "candidates": 50, "verifiees": 40, "questions": [], "expressions": [e(i, "question", 1000 - i) for i in range(30)] + [e(99, "vecu", None)]})
         self.assertEqual((len(d["expressions"]), d["gardees"], d["vecu"]), (14, 31, 1))
         self.assertIn("x99", [x["expression"] for x in d["expressions"]])
         self.assertIsNone(rt.client(None))

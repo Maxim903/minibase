@@ -134,15 +134,16 @@ function construire(d, droit) {
       dits.add(e.terme_pro);
       return texte;
     };
+    const preuve = (e) => (e.page_url ? `${net(e.page_url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}, rang ${e.page_rang}` : `${e.pages_theme} pages sur ${e.pages_vues}`);
     const premiere = cl.expressions[0];
     blocs.push({ lead: `Celui qui vit le problème ne connaît pas toujours son nom. ${n(cl.gardees)} expression${s(cl.gardees)} du public ${cl.gardees > 1 ? "mènent" : "mène"} dans Google à des pages sur ce thème${cl.sans_theme ? `, dont ${n(cl.sans_theme)} sans employer de mot commençant par ${enListe(d.theme.mots.map(cite))}` : ""}.` },
-      { table: { plain: true, head: ["Ce que tape le public", "Recherches par mois", "Terme professionnel le plus proche", "Risque de confusion", "Pages du thème"], w: [25, 14, 20, 30, 11], right: [1, 4],
-        rows: cl.expressions.map((e) => [`**${net(maj(e.expression))}**`, e.volume === null ? "Non publié" : n(e.volume), e.terme_pro ? net(maj(e.terme_pro)) : "À préciser", confusion(e), `${e.pages_theme} sur ${e.pages_vues}`]) },
+      { table: { plain: true, head: ["Ce que tape le public", "Recherches par mois", "Terme professionnel le plus proche", "Risque de confusion", "Preuve dans Google"], w: [24, 12, 18, 29, 17], right: [1],
+        rows: cl.expressions.map((e) => [`**${net(maj(e.expression))}**`, e.volume === null ? "Non publié" : n(e.volume), e.terme_pro ? net(maj(e.terme_pro)) : "À préciser", confusion(e), preuve(e)]) },
         title: `Tableau 3. Du mot du ${public_} au terme professionnel`,
-        src: `Source : Vantedge Legal Intelligence, volumes Google Ads et résultats Google (${pays}), relevé du ${jour(cl.jour)}. Le terme le plus proche est celui dont les résultats Google partagent le plus de pages avec l’expression. Ce rapprochement est à valider par ${x0.relecteur}.` },
+        src: `Source : Vantedge Legal Intelligence, volumes Google Ads et résultats Google (${pays}), relevé du ${jour(cl.jour)}. La preuve est la page du thème à laquelle mène l’expression, avec son rang, ou le nombre de pages du thème parmi les dix premières. Le terme le plus proche est celui qui mène aux mêmes pages. Ce rapprochement est à valider par ${x0.relecteur}.` },
       { h2: "Ce qu’il faut en retenir" }, { ul: [
         `**L’expression du public la plus recherchée du tableau :** ${cite(premiere.expression)}${premiere.volume ? `, ${n(premiere.volume)} recherches par mois` : ""}.`,
-        ...(cl.vecu ? [`**À la première personne :** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)}. Le public y raconte une situation, il ne cherche pas une notion.`] : []),
+        ...(cl.vecu ? [`**Mots familiers ou première personne :** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)}. Le public y raconte une situation, il ne cherche pas une notion. Les autres sont des questions pratiques.`] : []),
         ...(cl.termes.length ? [`**Terme professionnel le plus souvent rapproché :** ${cite(cl.termes[0][0])}, pour ${n(cl.termes[0][1])} expression${s(cl.termes[0][1])}.`] : []),
         `**Ce que ${x0.acteur} peut faire :** reprendre ces mots dans les titres et les premières lignes, puis donner aussitôt le terme exact.`] },
       ...(cl.questions.length ? [{ h2: "Les questions que Google associe à ces mots" }, { ul: cl.questions.map(net) }] : []),
@@ -231,7 +232,7 @@ function construire(d, droit) {
     `**Recherches :** collecte Vantedge du ${jour(d.collecte.jour)}. ${n(d.formulations)} formulations contenant un mot qui commence par ${mots} disposent d’un historique mensuel. Les variantes que Google compte ensemble ont été regroupées : il en reste ${n(d.uniques)}.`,
     `**Périmètre constant :** les évolutions ne comparent que des formulations présentes sur toute la période, soit ${n(d.constantes)} sur ${d.annees.length} ans et ${n(d.comparables)} sur deux ans.`,
     d.ecartes.length ? `**Exclusions :** volume au moins triplé en un an et pesant sur le total, sans explication établie : ${enListe(d.ecartes.map((e) => `${cite(e.mot)} (de ${n(e.avant)} à ${n(e.apres)} par mois)`))}.` : "**Exclusions :** aucune.",
-    cl ? `**Mots du public :** ${n(cl.candidates)} expressions trouvées à partir de ${n(cl.pages)} pages professionnelles, des suggestions de Google et, s’il y a lieu, de propositions d’une IA ou de l’équipe. ${n(cl.verifiees)} ont été cherchées dans Google ; ${n(cl.gardees)} sont gardées, car au moins trois des dix premières pages portent sur le thème. Aucune proposition de l’IA n’est gardée sans recherche réelle constatée.` : "**Mots du public :** pas de collecte sur ce thème.",
+    cl ? `**Mots du public :** ${n(cl.candidates)} expressions trouvées à partir de ${n(cl.pages)} pages professionnelles, des suggestions de Google et, s’il y a lieu, de propositions d’une IA ou de l’équipe. ${n(cl.gardees)} sont gardées, sans les variantes : elles mènent à l’une de ces pages, ou au moins trois des dix premières pages de Google portent sur le thème (${n(cl.verifiees)} vérifiées ainsi). Aucune proposition de l’IA n’est gardée sans recherche réelle constatée.` : "**Mots du public :** pas de collecte sur ce thème.",
     v ? `**Visibilité et IA :** ${v.passages} passage${s(v.passages)} de l’étude ${v.etude}, ${nb} recherche${s(nb)}, ${v.lieu}. Les réponses d’IA varient dans le temps et selon l’utilisateur.` : "**Visibilité et IA :** pas d’étude sur ce thème."] },
   { h2: "Les limites" }, { ul: ["Les volumes de Google sont des estimations arrondies par paliers. Un petit écart entre deux formulations n’a pas de sens.", "Google peut transférer un volume d’une formulation à une autre.",
     `Les recherches qui n’emploient pas ${mots} ne sont pas comptées dans les totaux${cl ? " ; une partie d’entre elles figure dans « Les mots du " + public_ + ", les mots du " + metier + " »" : ""}.`, "Les sous-thèmes sont attribués automatiquement d’après les mots ; quelques classements peuvent être discutables."] },
