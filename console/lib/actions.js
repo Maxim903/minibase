@@ -71,6 +71,9 @@ function libelle(action, p) {
         .filter(Boolean).join(", ");
       return action === "famille_a_collecte" ? `${scope}, plafond ${p.max_cost} $` : scope;
     }
+    case "mots_client_estimation":
+    case "mots_client":
+      return [p.theme, p.run_id && `reprise de ${p.run_id}`, p.max_cost && `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
     case "releves_estimation":
     case "releves_collecte":
       return [p.etude, p.passage && `reprise de ${p.passage}`, p.phase && p.phase !== "aucune" && p.phase,

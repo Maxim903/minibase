@@ -162,6 +162,23 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         return [[PY, "referentiels_territoires.py", flag]], ctx
     if action == "lieux":
         return [[PY, "lieux.py", "--load"]], ctx
+    if action in ("mots_client_estimation", "mots_client"):
+        from rapport_theme import Arret, definir_theme
+        try:
+            cle = definir_theme(p["theme"], p.get("mots"), p["secteur"])["cle"]
+        except Arret as exc:
+            raise InvalidParams(str(exc)) from None
+        run_id = p.get("run_id") or new_run_id()
+        local = ROOT / "resultats" / "mots_client" / cle / run_id
+        cmd = [PY, "mots_client.py", f"--run-id={run_id}", *lieu_args(p),
+               *(f"--{k}={p[k]}" for k in ("theme", "mots", "termes", "phrases", "pages", "verifications") if k in p),
+               *([] if p["ia"] else ["--sans-ia"])]
+        if action == "mots_client_estimation":
+            ctx["estimate"] = local / "estimate.json"
+            return [[*cmd, "--dry-run"]], ctx
+        ctx.update(mots_client=local / "mots_client.json", run_key=f"{cle}/{run_id}", run_id=run_id,
+                   gcs=f"gs://{BUCKET}/mots_client/{cle}/{run_id}/")
+        return [[*cmd, f"--max-cost={p['max_cost']}", *(["--load"] if p.get("load_bq") else [])]], ctx
     if action in ("releves_estimation", "releves_collecte"):
         if p.get("requetes") and p.get("collecte"):
             raise InvalidParams("indiquez des recherches ou une collecte famille A, pas les deux")
@@ -209,7 +226,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
-    "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
+    "mots_client.py": "Mots du client", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
     "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 
@@ -410,6 +427,12 @@ def famille_a_queries(run_id: str | None) -> list[tuple[str, str]]:
     ]
 
 
+def mots_client_queries(run_key: str) -> list[tuple[str, str]]:
+    return [("Mots du client", f"SELECT expression, volume, registre, terme_pro, pages_theme, sources\n"
+                               f"FROM `{PROJECT}.univers_mots_cles.mots_client`\nWHERE run_key = '{run_key}'\n"
+                               f"ORDER BY volume DESC")]
+
+
 def releves_queries(passage_id: str | None) -> list[tuple[str, str]]:
     ds = f"`{PROJECT}.vantedge_etudes"
     if not passage_id:
@@ -533,6 +556,30 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
                 notes.append("Brouillon : la partie juridique est à rédiger et à valider par un juriste.")
             res["notes"] = notes
             res["gcs"].append(gcs_link(ctx["gcs"]))
+    elif action == "mots_client_estimation":
+        e = read_json(ctx.get("estimate", ""))
+        if e:
+            fig("Coût maximal", money(e["total"]))
+            res["tables"].append({"title": "Estimation (plafonds)", "columns": ["Étape", "Nombre", "Coût max"],
+                                  "rows": [[label, fmt_int(n), money(c, 3)] for label, n, c in e["rows"]]})
+            res["notes"] = ["Termes professionnels : " + (", ".join(e["termes"]) or "proposés par l'IA au lancement, ou le thème seul sans IA") + "."]
+    elif action == "mots_client":
+        r = read_json(ctx.get("mots_client", ""))
+        if r:
+            fig("Collecte", ctx["run_id"])
+            fig("Expressions gardées", fmt_int(len(r["gardees"])))
+            fig("Vérifiées dans Google", fmt_int(r["verifiees"]))
+            fig("Coût", money(r["cout"], 3))
+            res["tables"].append({"title": "Les mots du client", "columns": ["Expression", "Recherches/mois", "Terme professionnel le plus proche", "Pages du thème"],
+                                  "rows": [[x["expression"], "non publié" if x["volume"] is None else fmt_int(x["volume"]), x["terme_pro"] or "à préciser",
+                                            f"{x['pages_theme']} sur {x['pages_vues']}"] for x in r["gardees"][:40]]})
+            res["notes"] = ["Le terme professionnel est un rapprochement automatique, à valider par un spécialiste. "
+                            "Générez de nouveau le rapport du thème pour y faire apparaître ces mots."]
+            if r["erreurs"]:
+                res["notes"].append(f"{len(r['erreurs'])} appel(s) sans réponse : reprenez la collecte {ctx['run_id']} avec les mêmes réglages pour les refaire.")
+            res["gcs"].append(gcs_link(ctx["gcs"]))
+            if params.get("load_bq") and ok:
+                res["bigquery"] = bq_block("univers_mots_cles", tails["mots_client.py"], mots_client_queries(ctx["run_key"]))
     elif action == "releves_estimation":
         e = read_json(ctx.get("estimate", ""))
         if e:

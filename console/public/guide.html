@@ -29,7 +29,7 @@
 </section>
 
 <section class="g-partie" id="g-parcours"><h3>3. Premier parcours : de la notion au rapport</h3>
-  <p>Exemple avec le thème « licenciement », en France. Comptez moins de 1 $ avec trois notions, si vous suivez l'étape 3.</p>
+  <p>Exemple avec le thème « licenciement », en France. Comptez moins de 2 $ avec trois notions, si vous suivez l'étape 3.</p>
   <ol class="g-etapes">
     <li><strong>Ajoutez trois notions</strong> dans <button type="button" data-vue="notions">Notions</button>, par exemple « Licenciement abusif », « Licenciement économique » et « Indemnité de licenciement ». Laissez-les actives.</li>
     <li><strong>Ouvrez <button type="button" data-lancer="famille_a_estimation">Estimer le coût</button></strong>. Dans « Filtre sur le libellé », tapez <code>licenciement</code>, pour ne prendre que ces notions.</li>
@@ -38,9 +38,10 @@
     <li><strong>Ouvrez <button type="button" data-lancer="famille_a_collecte">Lancer / reprendre la collecte</button></strong>, remettez exactement les mêmes réglages, et mettez un plafond juste au-dessus de l'estimation. Laissez « Charger ensuite dans BigQuery » coché.</li>
     <li><strong>Attendez le statut « Terminé »</strong>. Vous pouvez fermer la page : la collecte continue sans vous.</li>
     <li><strong>Lisez les résultats</strong> dans <button type="button" data-vue="data">Données</button>, « Famille A ».</li>
+    <li><strong>Collectez les <button type="button" data-lancer="mots_client">mots du client</button></strong> sur le même thème, pour savoir comment le public nomme le problème (moins de 1 $).</li>
     <li><strong>Fabriquez le rapport</strong> dans <button type="button" data-vue="rapports">Rapports</button> avec le thème <code>licenciement</code>, puis téléchargez le Word.</li>
   </ol>
-  <p>Pour que le rapport montre aussi les sites visibles et les réponses de l'IA, faites avant l'étape 8 un relevé de visibilité sur le même thème (voir <a href="#g-visibilite">Visibilité</a>).</p>
+  <p>Pour que le rapport montre aussi les sites visibles et les réponses de l'IA, faites avant l'étape 9 un relevé de visibilité sur le même thème (voir <a href="#g-visibilite">Visibilité</a>).</p>
 </section>
 
 <section class="g-partie" id="g-dashboard"><h3>4. Tableau de bord</h3>
@@ -81,6 +82,15 @@
     <li>Remplissez les champs utiles. Les valeurs déjà inscrites conviennent dans la plupart des cas, sauf l'étape a6 pour un petit essai.</li>
     <li>Cliquez sur « Lancer ». Si l'action peut coûter de l'argent, une fenêtre rappelle le coût et vos réglages : relisez avant d'accepter.</li>
   </ol>
+  <h4 id="g-mots-client">Trouver les mots du client</h4>
+  <p>Le client tape « viré sans raison », le professionnel écrit « licenciement sans cause réelle et sérieuse ». <button type="button" data-lancer="mots_client">Collecter les mots du client</button> relie les deux :</p>
+  <ol class="g-etapes">
+    <li>la console cherche vos termes professionnels dans Google et relève les pages bien placées ;</li>
+    <li>elle lit toutes les autres recherches qui mènent à ces mêmes pages ;</li>
+    <li>elle y ajoute vos phrases, des idées d'une IA et les suggestions de Google ;</li>
+    <li>elle cherche ces expressions dans Google, et ne garde que celles dont les résultats parlent bien du thème.</li>
+  </ol>
+  <p>Le terme professionnel proposé en face de chaque expression reste à valider par un spécialiste.</p>
   <h4>Suivre dans le registre</h4>
   <dl class="g-liste">
     <dt>En attente</dt><dd>L'exécution démarre bientôt, ou attend la fin d'une autre du même type.</dd>
@@ -182,6 +192,7 @@
       <tr><td>Famille A, formulations (a1)</td><td>environ 0,07 $ par notion</td></tr>
       <tr><td>Famille A, volumes officiels (a4)</td><td>0,06 $ par millier de mots-clés, pour le pays et pour chaque ville ajoutée</td></tr>
       <tr><td>Famille A, territoires (a6)</td><td>environ 8 $, même avec très peu de notions</td></tr>
+      <tr><td>Mots du client, un thème</td><td>environ 0,75 $ au plus avec les réglages proposés</td></tr>
       <tr><td>Un passage de visibilité</td><td>environ 0,50 $ pour 100 recherches sur ordinateur et mobile</td></tr>
       <tr><td>Estimations, rapports, chargements, pays et villes</td><td>gratuit</td></tr>
     </tbody></table></div>

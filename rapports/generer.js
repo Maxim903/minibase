@@ -23,6 +23,7 @@ async function main([entree, sortie]) {
     ({ contenu, figures } = require("./rapport.js").construire(donnees, droit));
   } else {
     contenu = require("./modele.js")(secteur);
+    require("./rapport.js").numeroter(contenu.blocks);
     figures = {
       p1: G.emplacement("Insérer ici : Courbe mensuelle sur 60 mois", "Périmètre constant de formulations, hors termes anormaux"),
       p2: G.emplacement("Insérer ici : Barres horizontales par sous-thème", "Recherches mensuelles moyennes, 12 derniers mois"),

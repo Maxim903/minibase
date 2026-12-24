@@ -4,6 +4,7 @@
     "sujet": "le licenciement",
     "branche": "droit du travail",
     "mots": ["licenci"],
+    "termes": ["licenciement abusif", "licenciement pour faute grave", "licenciement économique", "licenciement pour inaptitude", "indemnité de licenciement", "entretien préalable au licenciement", "rupture conventionnelle", "rupture de la période d'essai", "abandon de poste"],
     "sous_themes": [
       ["indemnites", "Indemnités, calcul et barème", "indemn|calcul|simul|bareme|prime|tableau|montant|solde"],
       ["chomage", "Chômage après licenciement", "chomage|pole emploi|france travail|\\bare\\b|allocation"],
