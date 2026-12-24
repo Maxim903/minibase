@@ -98,12 +98,27 @@ class Regles(unittest.TestCase):
         from tests import test_rapport
         e = {"expression": "mon boss me vire", "registre": "vecu", "volume": 10, "terme_pro": None, "pages_theme": 9, "pages_vues": 10, "page_url": None, "page_rang": None, "contient_theme": False}
         lignes = {**test_rapport.lignes(), "client": {"jour": "2026-12-24", "pages": 1, "candidates": 2, "verifiees": 1, "questions": [], "expressions": [e]}}
+        lignes["mots"] = [test_rapport.mot(f"licenciement {w}", [900 + 31 * i, 880 + 29 * i, 700 + 23 * i, 500 + 17 * i]) for i, w in enumerate(
+            ("abusif", "economique", "faute grave", "inaptitude", "indemnite", "preavis", "chomage", "csp", "lettre", "calcul", "prudhommes", "definition"))]
         d = {**rt.calculer(rt.definir_theme("licenciement"), lignes), "genere_le": "2026-12-24"}
-        code = "const r=require('./rapports/rapport.js');process.stdout.write(JSON.stringify(r.construire(JSON.parse(require('fs').readFileSync(0,'utf8'))).contenu))"
+        code = "const r=require('./rapports/rapport.js');process.stdout.write(JSON.stringify(r.construire(JSON.parse(require('fs').readFileSync(0,'utf8')),require('./rapports/contenus/licenciement.js')).contenu))"
         r = subprocess.run(["node", "-e", code], input=json.dumps(d), capture_output=True, text=True, cwd=Path(run_action.__file__).parent)
         self.assertEqual(r.returncode, 0, r.stderr[-400:])
         self.assertIn("Les mots des internautes en France sur le licenciement", r.stdout)
         self.assertIsNone(re.search(r"\bclients?\b", r.stdout, re.I))
+        for attendu in ("Les enseignements à retenir", "Les enseignements généraux", "Un enseignement par sous-thème", "**Côté droit :**"):
+            self.assertIn(attendu, r.stdout)
+        self.assertEqual(r.stdout.count("à traiter avant les autres"), 1)
+        # Le résumé de la page 2 et la partie détaillée portent les mêmes leçons.
+        contenu = json.loads(r.stdout)
+        bref = next(b["ol"] for b in contenu["bref"] if "ol" in b)
+        detail = next(b["ol"] for b in contenu["blocks"] if isinstance(b, dict) and b.get("n") == 3)
+        self.assertTrue(bref and bref == detail[:5])
+        # Chaque enseignement rédigé correspond à un sous-thème commenté en droit.
+        cles = subprocess.run(["node", "-p", "const c=require('./rapports/contenus/licenciement.js');JSON.stringify([Object.keys(c.fiches),Object.keys(c.enseignements)])"],
+                              capture_output=True, text=True, cwd=Path(run_action.__file__).parent)
+        fiches, enseignements = json.loads(cles.stdout)
+        self.assertEqual(sorted(fiches), sorted(enseignements))
 
     def test_estimation(self):
         cmd, _ = run_action.plan("mots_client_estimation", run_action.validate("mots_client_estimation", {"theme": "licenciement"}))

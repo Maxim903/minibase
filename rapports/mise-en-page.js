@@ -57,7 +57,9 @@ const cover=[new Paragraph({spacing:{before:0,after:0},children:[new ImageRun({t
  P(c.genre,{spacing:{before:0,after:360,line:300}},W({size:26})),P(c.titre,{spacing:{before:120,after:240}},W({font:HF,bold:true,size:72})),P(c.sousTitre,{spacing:{before:0,after:0,line:290}},W({font:HF,size:30})),
  new Paragraph({children:[],spacing:{before:0,after:0,line:c.coverGap||3300,lineRule:'exact'}}),
  ...c.fiche.map(([a,b])=>new Paragraph({tabStops:[{type:TabStopType.LEFT,position:2600}],indent:{left:2600,hanging:2600},spacing:{before:0,after:100},children:[new TextRun({text:ty(a)+'\t',color:C.soft,size:22}),new TextRun({text:ty(b),bold:true,size:22,color:C.ink})]})),gap(1500),new Paragraph({border:{top:{style:BorderStyle.SINGLE,size:4,color:C.rule,space:10}},children:[new TextRun({text:'Vantedge Legal Intelligence',font:HF,bold:true,size:24,color:C.ink})]})];
-const som=[new Paragraph({pageBreakBefore:true,spacing:{before:0,after:260},children:[new TextRun({text:'Sommaire',font:HF,bold:true,size:40,color:C.ink})]}),
+const grand=t=>new Paragraph({pageBreakBefore:true,keepNext:true,spacing:{before:0,after:260},children:[new TextRun({text:ty(t),font:HF,bold:true,size:40,color:C.ink})]});
+const bref=[grand('Les enseignements en bref'),...c.bref.flatMap(block)];
+const som=[grand('Sommaire'),
  ...toc.map(([t,id])=>new Paragraph({tabStops:[{type:TabStopType.RIGHT,position:CW,leader:LeaderType.DOT}],spacing:{before:0,after:130},children:[new InternalHyperlink({anchor:id,children:[new TextRun({text:ty(t)+'\t'+(pages[id]||''),size:23,color:C.ink})]})]})),gap(200),...c.avant.flatMap(block)];
 const st=(size,before,after,color=C.ink,font=HF)=>({run:{font,size,bold:true,color},paragraph:{spacing:{before,after},keepNext:true}});
 const doc=new D.Document({creator:'Vantedge Legal Intelligence',title:c.titre+' - '+c.genre,description:c.sousTitre,
@@ -66,7 +68,7 @@ const doc=new D.Document({creator:'Vantedge Legal Intelligence',title:c.titre+' 
  sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1360,bottom:1200,left:1247,right:1247,header:600,footer:520}}},
  headers:{first:new Header({children:[new Paragraph({children:[]})]}),default:new Header({children:[new Paragraph({tabStops:[{type:TabStopType.RIGHT,position:CW}],border:{bottom:{style:BorderStyle.SINGLE,size:4,color:C.rule,space:6}},children:[new TextRun({text:'Vantedge Legal Intelligence',bold:true,size:18,color:C.ink}),new TextRun({text:'\t'+ty(c.courant),size:18,color:C.soft})]})]})},
  footers:{first:new Footer({children:[new Paragraph({children:[]})]}),default:new Footer({children:[new Paragraph({tabStops:[{type:TabStopType.RIGHT,position:CW}],style:'Pied',children:[new TextRun({text:ty(c.pied),size:17,color:C.soft}),...['\tPage ',PageNumber.CURRENT,' sur ',PageNumber.TOTAL_PAGES].map(x=>new TextRun({children:[x],size:17,color:C.soft}))]})]})},
- children:[...cover,...som,...body]}]});
+ children:[...cover,...bref,...som,...body]}]});
 return {octets:await D.Packer.toBuffer(doc),titres:toc.map(([t,i])=>[ty(t),i])};
 }
 module.exports={composer,typo:ty};
