@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Console des collectes, baromètre juridique</title>
+  <title>Console Vantedge</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,500;1,7..72,700&family=Public+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Public+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
   <script src="/data.js" defer></script>
@@ -19,10 +20,20 @@
 <body>
   <header class="masthead">
     <div class="masthead-inner">
-      <h1>Console des collectes</h1>
-      <p class="masthead-sub">Baromètre juridique : DataForSEO, Google Cloud Storage et BigQuery</p>
+      <h1>Console Vantedge</h1>
+      <p class="masthead-sub">Vantedge Legal Intelligence</p>
       <button type="button" class="link-button" id="logout" hidden>Se déconnecter</button>
     </div>
+    <nav class="tabs" id="tabs" hidden aria-label="Vues">
+      <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
+      <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
+      <button type="button" class="tab" id="tab-visibilite" aria-controls="visibilite" aria-selected="false">Visibilité</button>
+      <button type="button" class="tab" id="tab-rapports" aria-controls="rapports" aria-selected="false">Rapports</button>
+      <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
+      <button type="button" class="tab" id="tab-lieux" aria-controls="lieux" aria-selected="false">Pays et villes</button>
+      <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
+      <button type="button" class="tab" id="tab-guide" aria-controls="guide" aria-selected="false">Guide</button>
+    </nav>
   </header>
 
   <main id="app">
@@ -38,17 +49,6 @@
         <button type="submit" class="primary">Se connecter</button>
       </form>
     </section>
-
-    <nav class="tabs" id="tabs" hidden aria-label="Vues">
-      <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
-      <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
-      <button type="button" class="tab" id="tab-visibilite" aria-controls="visibilite" aria-selected="false">Visibilité</button>
-      <button type="button" class="tab" id="tab-rapports" aria-controls="rapports" aria-selected="false">Rapports</button>
-      <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
-      <button type="button" class="tab" id="tab-lieux" aria-controls="lieux" aria-selected="false">Pays et villes</button>
-      <button type="button" class="tab" id="tab-workspace" aria-controls="workspace" aria-selected="false">Lancer et suivre</button>
-      <button type="button" class="tab" id="tab-guide" aria-controls="guide" aria-selected="false">Guide</button>
-    </nav>
 
     <section class="dashboard" id="dashboard" hidden aria-labelledby="dashboard-title">
       <div class="dashboard-head">

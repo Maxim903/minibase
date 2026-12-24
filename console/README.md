@@ -1,4 +1,4 @@
-# Console des collectes (Vercel + GitHub Actions)
+# Console Vantedge (Vercel + GitHub Actions)
 
 Interface web, protégée par mot de passe, pour lancer les scripts du dépôt et suivre leur exécution.
 
