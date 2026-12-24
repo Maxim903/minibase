@@ -180,7 +180,7 @@ class Collecte:
     def appel(self, nom: str, endpoint: str, tache: dict, lieu: bool = True) -> list[dict]:
         """Une tâche payante, relue du stockage si elle a déjà réussi. Une erreur isolée n'arrête pas la collecte."""
         deja = self.store.read(f"{nom}.json")
-        if deja and deja.get("status_code") == 20000:
+        if deja and deja.get("status_code") in (20000, 40102):
             return deja["result"]
         try:
             t = self.api.live(endpoint, {**(self.base if lieu else {}), **tache})

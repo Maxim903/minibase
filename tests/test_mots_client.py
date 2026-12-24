@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 import mots_client as mc  # noqa: E402
 import rapport_theme as rt  # noqa: E402
 import run_action  # noqa: E402
-from univers_mots_cles import Store  # noqa: E402
+from univers_mots_cles import FAILED_A1, Store  # noqa: E402
 
 THEME = rt.definir_theme("licenciement")
 
@@ -38,6 +38,8 @@ class FauxApi:
         elif endpoint == mc.LABS:
             r = [{"items": [{"keyword_data": {"keyword": k, "keyword_info": {"search_volume": v}}} for k, v in
                             (("viré sans raison", 90), ("vos droits", 500), ("gâteau au chocolat", 9000), ("licenciement définition", 800))]}]
+        elif endpoint == mc.SUGGEST and t["keyword"] == "je suis viré":
+            return {"status_code": 40102, "status_message": "No Search Results.", "cost": 0.002, "result": None}
         elif endpoint == mc.SUGGEST:
             r = [{"items": [{"suggestion": "mon patron m'a viré par sms"}]}]
         elif endpoint == mc.ADS:
@@ -74,6 +76,12 @@ class Regles(unittest.TestCase):
 
 
 class Parcours(unittest.TestCase):
+    def test_absence_de_resultat_n_est_pas_un_refus(self):
+        self.assertFalse(mc.fatal_status(40102))
+        self.assertTrue(mc.fatal_status(40100) and mc.fatal_status(40200))
+        self.assertFalse(FAILED_A1.search("40102 No Search Results."))
+        self.assertTrue(FAILED_A1.search("40200 Payment Required"))
+
     def collecte(self, dossier):
         a = argparse.Namespace(lang="fr", termes=None, phrases="mis à la porte", ia=True, pages=3, verifications=20)
         api = FauxApi()

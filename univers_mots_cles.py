@@ -100,8 +100,9 @@ FATAL_HTTP = {401: "identifiants DataForSEO refusés", 402: "crédit DataForSEO 
 
 
 def fatal_status(code) -> bool:
-    """Codes DataForSEO 401xx (authentification) et 402xx (paiement, crédit insuffisant)."""
-    return isinstance(code, int) and 40100 <= code < 40300
+    """Codes DataForSEO 401xx (authentification) et 402xx (paiement, crédit insuffisant).
+    40102 fait exception : il veut dire « aucun résultat » pour cette recherche."""
+    return isinstance(code, int) and 40100 <= code < 40300 and code != 40102
 
 
 class DataForSEO:
@@ -361,7 +362,7 @@ GEO_CHOICES = ("aucune", "departements", "departements_villes")
 def part(step: str) -> dict:
     """Vide pour une étape étrangère à la famille A (run_queue sert aussi à releves_visibilite.py)."""
     return {"part": PARTS[step], "parts": len(PARTS)} if step in PARTS else {}
-FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40[12]\d\d\b")
+FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40(?!102)[12]\d\d\b")
 
 
 def a1_failed(doc: dict | None) -> bool:
