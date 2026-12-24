@@ -142,8 +142,8 @@ ORDER BY ia DESC, google DESC, site"""
 SQL_CLIENT_RUN = f"""SELECT run_key, DATE(collected_at) AS jour, termes, pages, candidates, verifiees, questions
 FROM {FAMILLE_A}.mots_client_runs` WHERE theme = @theme AND location_code = @pays AND LOWER(secteur) = LOWER(@secteur)
 ORDER BY collected_at DESC LIMIT 1"""
-SQL_CLIENT = f"""SELECT expression, registre, volume, terme_pro, pages_theme, pages_vues, contient_theme
-FROM {FAMILLE_A}.mots_client` WHERE run_key = @cle ORDER BY IFNULL(volume, 0) DESC, pages_theme DESC, expression"""
+SQL_CLIENT = f"""SELECT expression, registre, volume, terme_pro, pages_theme, pages_vues, page_url, page_rang, contient_theme
+FROM {FAMILLE_A}.mots_client` WHERE run_key = @cle ORDER BY IFNULL(volume, 0) DESC, expression"""
 SQL_LIEUX = f"""SELECT location_code, nom, categorie, pays_iso, pays_code, pays_nom
 FROM `{PROJECT}.referentiel.lieux_dataforseo` WHERE location_code IN UNNEST(@codes)"""
 LIEUX_CONNUS = {2250: {"nom": "France", "categorie": "pays", "pays_iso": "FR", "pays_code": 2250, "pays_nom": "France"},
@@ -382,9 +382,9 @@ def client(collecte: dict | None) -> dict | None:
     termes = OrderedDict()
     for e in x:
         termes[e["terme_pro"]] = termes.get(e["terme_pro"], 0) + 1
-    # Les plus recherchées, avec toujours une place pour la première personne : c'est là que le vécu s'exprime.
-    vecu = [e for e in x if e["registre"] == "vecu"]
-    choix = vecu[:6] + [e for e in x if e["registre"] != "vecu"][:14 - min(6, len(vecu))]
+    # Les mots du vécu d'abord, même moins recherchés que les questions : c'est là que l'écart avec le terme professionnel se voit.
+    vecu = [e for e in x if e["registre"] != "question"]
+    choix = vecu[:10] + [e for e in x if e["registre"] == "question"][:14 - min(10, len(vecu))]
     return {**{k: collecte[k] for k in ("jour", "pages", "candidates", "verifiees")}, "gardees": len(x), "vecu": len(vecu),
             "sans_theme": sum(not e["contient_theme"] for e in x), "questions": list(collecte.get("questions") or [])[:8],
             "termes": sorted(([t, n] for t, n in termes.items() if t), key=lambda y: (-y[1], y[0])),

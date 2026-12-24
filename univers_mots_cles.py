@@ -99,9 +99,14 @@ FATAL_HTTP = {401: "identifiants DataForSEO refusés", 402: "crédit DataForSEO 
               403: "accès DataForSEO refusé"}
 
 
+# Codes 401xx et 402xx qui ne sont pas des refus d'accès ou de crédit (docs.dataforseo.com/v3/appendix/errors).
+PASSAGERS = {40101, 40103, 40202, 40209}            # panne du moteur, échec d'exécution, trop de requêtes : à réessayer
+SANS_REFUS = PASSAGERS | {40102, 40105, 40106, 40107}  # aucun résultat, tâche effacée, résultat partiel, délai dépassé
+
+
 def fatal_status(code) -> bool:
-    """Codes DataForSEO 401xx (authentification) et 402xx (paiement, crédit insuffisant)."""
-    return isinstance(code, int) and 40100 <= code < 40300
+    """Refus d'accès (401xx) ou de crédit (402xx) qui vaudra pour tous les appels suivants."""
+    return isinstance(code, int) and 40100 <= code < 40300 and code not in SANS_REFUS
 
 
 class DataForSEO:
@@ -110,6 +115,7 @@ class DataForSEO:
         self.headers = {"Authorization": f"Basic {token}", "Content-Type": "application/json"}
         self.max_cost = max_cost
         self.spent = spent
+        self.engage = 0.0  # coût prévu des appels en cours : des appels simultanés ne dépassent pas le plafond
         self._lock = threading.Lock()
 
     def _request(self, endpoint: str, body=None, retries: int = 4) -> dict:
@@ -119,7 +125,7 @@ class DataForSEO:
             try:
                 req = urllib.request.Request(url, data=data, headers=self.headers,
                                              method="GET" if body is None else "POST")
-                with urllib.request.urlopen(req, timeout=180) as resp:
+                with urllib.request.urlopen(req, timeout=300) as resp:
                     payload = json.loads(resp.read().decode())
                 break
             except urllib.error.HTTPError as exc:
@@ -141,14 +147,25 @@ class DataForSEO:
         return payload
 
     def guard(self, upcoming: float = 0.0) -> None:
-        if self.spent + upcoming > self.max_cost:
+        if self.spent + self.engage + upcoming > self.max_cost:
             raise BudgetExceeded(f"plafond atteint : {self.spent:.2f} $ dépensés, "
                                  f"+{upcoming:.2f} $ prévus > --max-cost {self.max_cost:.2f} $")
 
-    def live(self, endpoint: str, task: dict) -> dict:
-        """Une tâche live ; renvoie la tâche (status_code, cost, result…)."""
-        self.guard()
-        return self._request(endpoint, [task])["tasks"][0]
+    def live(self, endpoint: str, task: dict, prevu: float = 0.0) -> dict:
+        """Une tâche live ; renvoie la tâche (status_code, cost, result…). Une panne passagère est réessayée deux fois.
+        prevu : coût maximal de l'appel, réservé sur le plafond pendant qu'il est en cours."""
+        for attente in (2, 5, None):
+            with self._lock:
+                self.guard(prevu)
+                self.engage += prevu
+            try:
+                t = self._request(endpoint, [task])["tasks"][0]
+            finally:
+                with self._lock:
+                    self.engage -= prevu
+            if t.get("status_code") not in PASSAGERS or attente is None:
+                return t
+            time.sleep(attente)
 
     def post(self, endpoint: str, tasks: list[dict]) -> list[dict]:
         """File standard : poste les tâches (par 100) et renvoie les tâches créées."""
@@ -361,7 +378,7 @@ GEO_CHOICES = ("aucune", "departements", "departements_villes")
 def part(step: str) -> dict:
     """Vide pour une étape étrangère à la famille A (run_queue sert aussi à releves_visibilite.py)."""
     return {"part": PARTS[step], "parts": len(PARTS)} if step in PARTS else {}
-FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40[12]\d\d\b")
+FAILED_A1 = re.compile(r"HTTP 40[123]\b|\b40(?!102)[12]\d\d\b")
 
 
 def a1_failed(doc: dict | None) -> bool:
@@ -521,8 +538,9 @@ def run_queue(api: DataForSEO, store: Store, folder: str, post_endpoint: str, ge
 
 
 def a2_failed(doc: dict | None) -> bool:
-    """Fichier A2 écrit avec un refus d'accès ou de crédit (code 401xx/402xx) : à recollecter."""
-    return bool(doc) and fatal_status(doc.get("status_code")) and not doc.get("result")
+    """Fichier A2 écrit avec un refus ou une panne passagère (code 401xx/402xx) : à recollecter."""
+    code = (doc or {}).get("status_code")
+    return (fatal_status(code) or code in PASSAGERS) and not doc.get("result")
 
 
 def step_a2(api, store, notions, a) -> None:

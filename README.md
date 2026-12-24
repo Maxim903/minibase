@@ -227,7 +227,8 @@ Trouve comment le public nomme un problème dont il ignore le terme professionne
 2. DataForSEO Labs donne toutes les autres recherches qui mènent aux mêmes pages ;
 3. une IA (via DataForSEO) et l'équipe proposent des expressions, que Google complète ;
 4. Google Ads donne les volumes ; une proposition de l'IA sans volume est abandonnée ;
-5. chaque expression est cherchée dans Google : elle est gardée si au moins 3 des 10 premières pages portent sur le thème.
+5. une expression est gardée si elle est dite comme le public parle (première personne, mot familier, question) et mène à une
+   page étudiée ; à défaut de page connue, au moins 3 des 10 premières pages de Google doivent porter sur le thème.
 
 ```bash
 python3 mots_client.py --theme licenciement --dry-run            # coût maximal, gratuit
