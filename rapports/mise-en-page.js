@@ -34,7 +34,7 @@ function kpi(b){const n=b.items.length,w=Array(n).fill(Math.floor(CW/n));w[n-1]+
 const gap=(n=120)=>new Paragraph({children:[],spacing:{before:0,after:0,line:n,lineRule:'exact'}});
 let bm=0,toc=[];
 function block(b){if(typeof b==='string')return[P(b,{spacing:{before:0,after:140,line:276}})];
- if(b.h1){const id='s'+(++bm);b={...b,h1:bm+'. '+b.h1};toc.push([b.h1,id]);return[new Paragraph({heading:HeadingLevel.HEADING_1,pageBreakBefore:!b.suite,children:[new Bookmark({id,children:[new TextRun(ty(b.h1))]})]})]}
+ if(b.h1){const id='s'+(++bm);b={...b,h1:bm+'. '+b.h1};toc.push([b.h1,id,b.partie]);return[new Paragraph({heading:HeadingLevel.HEADING_1,pageBreakBefore:!b.suite,children:[new Bookmark({id,children:[new TextRun(ty(b.h1))]})]})]}
  if(b.h2)return[new Paragraph({heading:HeadingLevel.HEADING_2,pageBreakBefore:!!b.page,children:[new TextRun(ty(b.h2))]})];
  if(b.h3)return[new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun(ty(b.h3))]})];
  if(b.lead)return[P(b.lead,{spacing:{before:0,after:200,line:290}},{size:25,color:C.soft,font:HF})];
@@ -53,14 +53,15 @@ async function composer(c,lesImages,pages={}){images=lesImages;bm=0;toc=[];
 const body=c.blocks.flatMap(block);
 const W=t=>({color:'FFFFFF',...t});
 const cover=[new Paragraph({spacing:{before:0,after:0},children:[new ImageRun({type:'png',data:images.couverture.png,transformation:{width:794,height:1123},altText:{name:'fond',title:'Fond de couverture',description:'Fond décoratif'},floating:{horizontalPosition:{relative:HorizontalPositionRelativeFrom.PAGE,offset:0},verticalPosition:{relative:VerticalPositionRelativeFrom.PAGE,offset:0},behindDocument:true,allowOverlap:true,wrap:{type:TextWrappingType.NONE}}}),new TextRun(W({text:'VANTEDGE',font:HF,bold:true,size:36,characterSpacing:80}))]}),
- P('Legal Intelligence',{spacing:{before:0,after:2100}},W({font:HF,size:26})),
- P(c.genre,{spacing:{before:0,after:360,line:300}},W({size:26})),P(c.titre,{spacing:{before:120,after:240}},W({font:HF,bold:true,size:72})),P(c.sousTitre,{spacing:{before:0,after:0,line:290}},W({font:HF,size:30})),
- new Paragraph({children:[],spacing:{before:0,after:0,line:c.coverGap||3300,lineRule:'exact'}}),
- ...c.fiche.map(([a,b])=>new Paragraph({tabStops:[{type:TabStopType.LEFT,position:2600}],indent:{left:2600,hanging:2600},spacing:{before:0,after:100},children:[new TextRun({text:ty(a)+'\t',color:C.soft,size:22}),new TextRun({text:ty(b),bold:true,size:22,color:C.ink})]})),gap(1500),new Paragraph({border:{top:{style:BorderStyle.SINGLE,size:4,color:C.rule,space:10}},children:[new TextRun({text:'Vantedge Legal Intelligence',font:HF,bold:true,size:24,color:C.ink})]})];
+ P('Legal Intelligence',{spacing:{before:0,after:1300}},W({font:HF,size:26})),
+ P(c.genre,{spacing:{before:0,after:360,line:300}},W({size:26})),P(c.titre,{spacing:{before:0,after:240}},W({font:HF,bold:true,size:64})),P(c.sousTitre,{spacing:{before:0,after:0,line:290}},W({font:HF,size:30})),
+ new Paragraph({children:[],spacing:{before:0,after:0,line:Math.max(300,5400-760*Math.ceil(ty(c.titre).length/30)-300*Math.ceil(c.sousTitre.length/62)),lineRule:'exact'}}),
+ ...(c.accroche||[]).map((t,i)=>P(t,{spacing:{before:0,after:i?260:60}},i?{size:20,color:C.soft}:{size:25,font:HF,color:C.ink})),
+ ...c.fiche.map(([a,b])=>new Paragraph({tabStops:[{type:TabStopType.LEFT,position:2600}],indent:{left:2600,hanging:2600},spacing:{before:0,after:100},children:[new TextRun({text:ty(a)+'\t',color:C.soft,size:22}),new TextRun({text:ty(b),bold:true,size:22,color:C.ink})]})),gap(500),new Paragraph({border:{top:{style:BorderStyle.SINGLE,size:4,color:C.rule,space:10}},children:[new TextRun({text:'Vantedge Legal Intelligence',font:HF,bold:true,size:24,color:C.ink})]})];
 const grand=t=>new Paragraph({pageBreakBefore:true,keepNext:true,spacing:{before:0,after:260},children:[new TextRun({text:ty(t),font:HF,bold:true,size:40,color:C.ink})]});
 const bref=[grand('Les enseignements en bref'),...c.bref.flatMap(block)];
 const som=[grand('Sommaire'),
- ...toc.map(([t,id])=>new Paragraph({tabStops:[{type:TabStopType.RIGHT,position:CW,leader:LeaderType.DOT}],spacing:{before:0,after:130},children:[new InternalHyperlink({anchor:id,children:[new TextRun({text:ty(t)+'\t'+(pages[id]||''),size:23,color:C.ink})]})]})),gap(200),...c.avant.flatMap(block)];
+ ...toc.flatMap(([t,id,q],i)=>[...(q&&q!==(toc[i-1]||[])[2]?[P(c.questions[q],{spacing:{before:i?170:0,after:c.reponses?.[q]?10:60},keepNext:true},{font:HF,bold:true,size:25}),...(c.reponses?.[q]?[P(c.reponses[q],{spacing:{before:0,after:70},keepNext:true},{size:20,color:C.soft})]:[])]:[]),new Paragraph({tabStops:[{type:TabStopType.RIGHT,position:CW,leader:LeaderType.DOT}],spacing:{before:0,after:60},indent:{left:260},children:[new InternalHyperlink({anchor:id,children:[new TextRun({text:ty(t)+'\t'+(pages[id]||''),size:22,color:C.ink})]})]})]),gap(200),...c.avant.flatMap(block)];
 const st=(size,before,after,color=C.ink,font=HF)=>({run:{font,size,bold:true,color},paragraph:{spacing:{before,after},keepNext:true}});
 const doc=new D.Document({creator:'Vantedge Legal Intelligence',title:c.titre+' - '+c.genre,description:c.sousTitre,
  styles:{default:{document:{run:{font:BF,size:22,color:C.ink,language:{value:'fr-FR'}}},heading1:st(40,0,200),heading2:st(28,280,120),heading3:st(23,200,80,C.blue,BF)},paragraphStyles:[{id:'Pied',name:'Pied de page Vantedge',basedOn:'Normal',run:{size:17,color:C.soft,font:BF}}]},

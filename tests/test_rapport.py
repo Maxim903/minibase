@@ -1,4 +1,6 @@
 """Calculs des rapports, sans réseau. La fabrication complète est testée si Node et LibreOffice sont présents."""
+import json
+import subprocess
 import re
 import shutil
 import sys
@@ -77,6 +79,46 @@ class Calculs(unittest.TestCase):
         l["mots"] = l["mots"][:5]
         with self.assertRaisesRegex(rt.Arret, "seulement 5"):
             rt.calculer(rt.definir_theme("divorce"), l)
+
+    def test_information_et_conseil(self):
+        l = lignes([mot("divorce avocat", [10, 10, 10, 90]), mot("modele lettre divorce", [500] * 4), mot("salaire avocat divorce", [300] * 4)])
+        t = {**rt.definir_theme("divorce"), "branche": "droit de la famille"}
+        c = rt.calculer(t, l)["conseil"]
+        self.assertEqual({k: v["n"] for k, v in c["types"].items()}, {"information": 13, "outil": 1, "conseil": 1})
+        self.assertAlmostEqual(sum(x["part"] for x in c["types"].values()), 100)
+        self.assertIsNone(c["branche"])
+        pic = mot("avocat famille", [1000] * 4)
+        mois = pic["serie"].split()
+        mois[-7] = mois[-7].split(":")[0] + ":40000"
+        l.update(villes=["Tribunal judiciaire d'Angoulême", "Lyon"], conseil=[{**pic, "serie": " ".join(mois)}, mot("avocat famille lyon", [200] * 4),
+                 mot("avocat famille angouleme", [150] * 4), mot("avocat famille gratuit", [120] * 4), mot("salaire avocat famille", [900] * 4)])
+        d = rt.calculer(t, l)
+        b = d["conseil"]["branche"]
+        self.assertEqual({k: v["n"] for k, v in b["groupes"].items()}, {"general": 1, "ville": 2, "gratuit": 1, "prix": 0})
+        self.assertEqual((len(b["pics"]), b["pics"][0]["volume"]), (1, 40000))
+        self.assertLess(abs(b["evolution"]), 2)  # le pic isolé ne fait pas la tendance
+        self.assertEqual(d["ensemble"]["mois"], sum(x["mois"] for x in d["conseil"]["types"].values()))  # la branche ne s'ajoute pas
+
+    def test_recherches_precises_et_mot_seul(self):
+        d = self.calc([mot("divorce", [2000, 2000, 2000, 9000]), mot("les divorces", [300] * 4)])
+        self.assertEqual((d["precises"]["n"], d["seul"]["mot"], d["seul"]["ecarte"]), (12, "divorce", True))
+        self.assertLess(d["precises"]["evolution"], -40)  # le mot seul n'entre pas dans les recherches précises
+        self.assertAlmostEqual(d["precises"]["total"], 12 * self.calc()["ensemble"]["mois"])
+
+    def test_titre_de_couverture(self):
+        cas = [["Le licenciement", 1907390, 2863060, -33.4], ["Les congés payés", 500000, 400000, 25], ["L’astreinte", 1200000, 1190000, 1], ["Le bail", 30000, 10000, 200], ["Le vol", 83, 100, -17]]
+        js = "const {titre}=require('./rapports/rapport.js');console.log(JSON.stringify(" + json.dumps(cas) + ".map(([a,t,p,e])=>titre(a,{total:t,avant:p,evolution:e}))))"
+        r = json.loads(subprocess.run(["node", "-e", js], cwd=Path(__file__).parents[1], capture_output=True, text=True, check=True).stdout)
+        r = [x.replace("\u202f", " ").replace("\u00a0", " ") for x in r]
+        self.assertEqual(r[0], "Licenciement : 1 recherche précise sur 3 a disparu en un an")
+        self.assertEqual(r[1], "Congés payés : +25 % de recherches précises en un an")
+        self.assertEqual(r[2], "Astreinte : 1,2 million de recherches précises en un an")
+        self.assertEqual(r[3], "Bail : 3,0 fois plus de recherches précises en un an")
+        self.assertEqual(r[4], "Vol : −17 % de recherches précises en un an")
+
+    def test_nom_du_rapport(self):
+        for nom in ("Droit", "Santé", "Tourisme", "Énergie"):
+            self.assertTrue(rt.definir_secteur(nom)["demande"].startswith("d’information"))
 
     def test_extrait_sans_balisage(self):
         t = "Le ` [Début de la mise en surbrillance] **divorce** [Fin de la mise en surbrillance] ` est [prévu](https://a.fr).[[1]](https://b.fr)"

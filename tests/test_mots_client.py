@@ -108,7 +108,10 @@ class Regles(unittest.TestCase):
         self.assertIsNone(re.search(r"\bclients?\b", r.stdout, re.I))
         for attendu in ("Les enseignements à retenir", "Les enseignements généraux", "Un enseignement par sous-thème", "**Côté droit :**"):
             self.assertIn(attendu, r.stdout)
-        self.assertEqual(r.stdout.count("à traiter avant les autres"), 1)
+        self.assertEqual(r.stdout.count("Première question des internautes, "), 1)
+        # Le rapport éclaire l'évolution des recherches : aucun conseil pour attirer une clientèle.
+        for interdit in ("Plan d’action", "Décisions à prendre", "offre de conseil", "Publier", "page de référence", "prix du clic", "campagne"):
+            self.assertNotIn(interdit.lower(), r.stdout.lower())
         # Le résumé de la page 2 et la partie détaillée portent les mêmes leçons.
         contenu = json.loads(r.stdout)
         bref = next(b["ol"] for b in contenu["bref"] if "ol" in b)
