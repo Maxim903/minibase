@@ -219,6 +219,24 @@ comparés à l'annuaire service-public ; la table légale prévaut (l'annuaire r
 Hautes-Pyrénées et le Vaucluse selon la région). Paris, Lyon et Marseille sont regroupés à partir de leurs
 arrondissements. Outre-mer : Google traite les DOM comme des pays, ils n'ont donc pas de zone A6.
 
+# mots_client — Les mots du client
+
+Trouve comment le public nomme un problème dont il ignore le terme professionnel, sans référentiel de départ :
+
+1. les termes professionnels du thème sont cherchés dans Google ;
+2. DataForSEO Labs donne toutes les autres recherches qui mènent aux mêmes pages ;
+3. une IA (via DataForSEO) et l'équipe proposent des expressions, que Google complète ;
+4. Google Ads donne les volumes ; une proposition de l'IA sans volume est abandonnée ;
+5. chaque expression est cherchée dans Google : elle est gardée si au moins 3 des 10 premières pages portent sur le thème.
+
+```bash
+python3 mots_client.py --theme licenciement --dry-run            # coût maximal, gratuit
+python3 mots_client.py --theme licenciement --max-cost 1 --load  # collecte et chargement dans BigQuery
+```
+
+Tables `univers_mots_cles.mots_client_runs` et `univers_mots_cles.mots_client`, créées à la première collecte. Le rapport du
+thème lit la dernière collecte. Le terme professionnel associé à chaque expression est à valider par un spécialiste.
+
 # Relevés de visibilité Vantedge (`releves_visibilite.py`)
 
 Relève, pour une liste figée de recherches et un lieu, **qui apparaît sur Google et qui l'IA cite** :

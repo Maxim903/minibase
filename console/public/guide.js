@@ -50,6 +50,11 @@ const AIDE_CHAMPS = {
   "client_no": "Un numéro, jamais un nom.",
   "passage": "Vide pour un nouveau passage. Sinon, l'identifiant du passage interrompu.",
   "phase": "Pour un diagnostic : avant ou apres une modification du site. Sinon, aucune.",
+  "termes": "Les mots que vous employez entre professionnels. Vide : ils sont déjà réglés pour le licenciement ; ailleurs, l'IA en propose.",
+  "phrases": "Ce que vos clients disent vraiment, avec leurs mots. Jamais de nom ni de détail permettant de reconnaître quelqu'un.",
+  "ia": "L'IA ne donne que des idées à tester. Sans recherche réelle constatée, elles sont abandonnées.",
+  "pages": "Pages bien placées sur les termes professionnels. La console lit toutes les recherches qui y mènent.",
+  "verifications": "Nombre d'expressions cherchées une à une dans Google pour prouver leur lien avec le thème.",
   "theme": "Un sujet précis, comme licenciement ou accident du travail.",
   "mots": "D'autres mots du même thème, séparés par des points-virgules. Vide = le thème lui-même.",
 };

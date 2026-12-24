@@ -139,6 +139,11 @@ FROM g FULL OUTER JOIN c USING (site) LEFT JOIN {VISIBILITE}.sites` f USING (sit
 ORDER BY ia DESC, google DESC, site"""
 
 
+SQL_CLIENT_RUN = f"""SELECT run_key, DATE(collected_at) AS jour, termes, pages, candidates, verifiees, questions
+FROM {FAMILLE_A}.mots_client_runs` WHERE theme = @theme AND location_code = @pays AND LOWER(secteur) = LOWER(@secteur)
+ORDER BY collected_at DESC LIMIT 1"""
+SQL_CLIENT = f"""SELECT expression, registre, volume, terme_pro, pages_theme, pages_vues, contient_theme
+FROM {FAMILLE_A}.mots_client` WHERE run_key = @cle ORDER BY IFNULL(volume, 0) DESC, pages_theme DESC, expression"""
 SQL_LIEUX = f"""SELECT location_code, nom, categorie, pays_iso, pays_code, pays_nom
 FROM `{PROJECT}.referentiel.lieux_dataforseo` WHERE location_code IN UNNEST(@codes)"""
 LIEUX_CONNUS = {2250: {"nom": "France", "categorie": "pays", "pays_iso": "FR", "pays_code": 2250, "pays_nom": "France"},
@@ -178,6 +183,11 @@ def lire(theme: dict, etude: str | None = None, pays: int = FRANCE) -> dict:
     run = collectes[0]["run_id"]
     lignes = {"collecte": collectes[0], "pays": lieux[pays], "lieux": {str(k): v for k, v in lieux.items()}, "mots": requete(SQL_MOTS, "US", run=run, motif=m),
               "territoires": requete(SQL_TERRITOIRES, "US", run=run, motif=m)}
+    try:  # facultatif : la table naît avec la première collecte des mots du client
+        if clients := requete(SQL_CLIENT_RUN, "US", theme=theme["cle"], pays=pays, secteur=theme["secteur"]["nom"]):
+            lignes["client"] = {**clients[0], "expressions": requete(SQL_CLIENT, "US", cle=clients[0]["run_key"])}
+    except NotFound:
+        pass
     progress("Lecture de la visibilité", 1, 3)
     # L'étude de visibilité est facultative : la plus récente qui contient des recherches du thème.
     concernees = [r for r in etudes if lieux.get(r["location_code"], {}).get("pays_code") == pays]
@@ -360,7 +370,25 @@ def calculer(theme: dict, lignes: dict) -> dict:
            "ecartes": [{"mot": u["keyword"], "avant": u["p"], "apres": u["a"]} for u in ecartes]}
     res["territoires"] = territoires(lignes.get("territoires") or [], exclus)
     res["visibilite"] = visibilite(lignes)
+    res["client"] = client(lignes.get("client"))
     return res
+
+
+def client(collecte: dict | None) -> dict | None:
+    """Les expressions du public. Deux formulations que Google compte ensemble gardent chacune leur ligne : aucun total n'est donc affiché."""
+    if not collecte or not collecte["expressions"]:
+        return None
+    x = collecte["expressions"]
+    termes = OrderedDict()
+    for e in x:
+        termes[e["terme_pro"]] = termes.get(e["terme_pro"], 0) + 1
+    # Les plus recherchées, avec toujours une place pour la première personne : c'est là que le vécu s'exprime.
+    vecu = [e for e in x if e["registre"] == "vecu"]
+    choix = vecu[:6] + [e for e in x if e["registre"] != "vecu"][:14 - min(6, len(vecu))]
+    return {**{k: collecte[k] for k in ("jour", "pages", "candidates", "verifiees")}, "gardees": len(x), "vecu": len(vecu),
+            "sans_theme": sum(not e["contient_theme"] for e in x), "questions": list(collecte.get("questions") or [])[:8],
+            "termes": sorted(([t, n] for t, n in termes.items() if t), key=lambda y: (-y[1], y[0])),
+            "expressions": sorted(choix, key=lambda e: (-(e["volume"] or 0), e["expression"]))}
 
 
 def territoires(lignes: list[dict], exclus: set) -> dict | None:
