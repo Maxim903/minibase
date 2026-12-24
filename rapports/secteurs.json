@@ -3,15 +3,15 @@
   "droit": {
     "nom": "Droit", "marche": "juridique", "ref": "droit positif", "epreuve": "du droit", "relecteur": "un juriste",
     "acteur": "un cabinet", "acteurs": "des cabinets", "destinataires": "Avocats, juristes, directions juridiques",
-    "unites": "de situations, de litiges ou de clients", "honoraires": "en honoraires", "source": "article ou décision",
-    "recente": "règle récente ou exception mal connue du public", "pied": "Ne constitue pas une consultation juridique.", "remplace": "une consultation",
+    "unites": "de situations ou de litiges", "honoraires": "en honoraires", "source": "article ou décision",
+    "recente": "règle récente ou exception mal connue des internautes", "pied": "Ne constitue pas une consultation juridique.", "remplace": "une consultation",
     "publications": "Décisions à connaître", "publication": "**[Juridiction, date]**, [numéro]. [Solution en deux phrases.]",
     "deontologie": "La communication des avocats doit respecter les règles déontologiques de la profession, notamment en matière de publicité et de sollicitation personnalisée. Ce point est à vérifier avant toute campagne."
   },
   "sante": {
     "nom": "Santé", "marche": "de la santé", "ref": "référentiel médical", "relecteur": "un professionnel de santé",
     "acteur": "un établissement ou un cabinet", "acteurs": "des professionnels", "destinataires": "Professionnels de santé, établissements, mutuelles",
-    "unites": "de malades, de consultations ou de patients", "source": "recommandation officielle", "recente": "recommandation récente ou idée reçue du public",
+    "unites": "de malades, de consultations ou de patients", "source": "recommandation officielle", "recente": "recommandation récente ou idée reçue des internautes",
     "pied": "Ne constitue pas un avis médical.", "remplace": "un avis médical",
     "deontologie": "La communication des professions de santé est encadrée, et les données de santé sont protégées. Ces points sont à vérifier avant toute campagne.",
     "sous_themes": [
@@ -26,7 +26,7 @@
   "immobilier": {
     "nom": "Immobilier", "marche": "immobilier", "ref": "cadre réglementaire", "relecteur": "un professionnel de l’immobilier",
     "acteur": "une agence", "acteurs": "des agences", "destinataires": "Agences, promoteurs, notaires, investisseurs",
-    "unites": "de projets, de ventes ou de clients", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue du public",
+    "unites": "de projets ou de ventes", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue des internautes",
     "deontologie": "La publicité immobilière obéit à des mentions obligatoires, notamment sur les honoraires et l’énergie. Ce point est à vérifier avant toute campagne.",
     "sous_themes": [
       ["prix", "Prix, estimation et frais", "prix|estim|frais|cout|tarif|m2|valeur|combien|calcul|simul"],
@@ -40,7 +40,7 @@
   "banque-et-assurance": {
     "nom": "Banque et assurance", "marche": "de la banque et de l’assurance", "ref": "cadre réglementaire", "relecteur": "un spécialiste de la conformité",
     "acteur": "un établissement", "acteurs": "des établissements", "destinataires": "Banques, assureurs, courtiers, conseillers",
-    "unites": "de contrats, de souscriptions ou de clients", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue du public",
+    "unites": "de contrats ou de souscriptions", "source": "texte ou source officielle", "recente": "règle récente ou exception mal connue des internautes",
     "pied": "Ne constitue pas un conseil en investissement.", "remplace": "un conseil personnalisé",
     "deontologie": "La publicité financière et d’assurance comporte des mentions obligatoires. Ce point est à vérifier avant toute campagne.",
     "sous_themes": [
@@ -54,7 +54,7 @@
   },
   "tourisme": {
     "nom": "Tourisme", "marche": "du tourisme", "acteur": "un professionnel du tourisme", "destinataires": "Hébergeurs, offices de tourisme, agences de voyages",
-    "unites": "de voyages, de nuitées ou de clients",
+    "unites": "de voyages ou de nuitées",
     "sous_themes": [
       ["prix", "Prix et bons plans", "prix|tarif|pas cher|promo|budget|gratuit|combien|cout"],
       ["hebergement", "Se loger", "hotel|camping|gite|location|chambre|airbnb|heberg|dormir|village"],
@@ -66,11 +66,11 @@
   },
   "commerce": {
     "nom": "Commerce", "marche": "du commerce", "acteur": "une enseigne ou une marque", "acteurs": "des marques", "destinataires": "Marques, enseignes, e-commerçants",
-    "unites": "d’achats, de visites ou de clients"
+    "unites": "d’achats ou de visites"
   },
   "formation": {
     "nom": "Formation", "marche": "de la formation", "acteur": "un organisme de formation", "acteurs": "des organismes", "destinataires": "Écoles, organismes de formation, responsables RH",
-    "unites": "d’inscriptions, d’élèves ou de clients",
+    "unites": "d’inscriptions ou d’élèves",
     "sous_themes": [
       ["cout", "Coût et financement", "prix|tarif|cout|cpf|financ|gratuit|bourse|combien"],
       ["contenu", "Programme et diplômes", "diplome|programme|certif|niveau|\\bbac\\b|\\bbts\\b|master|licence|titre"],
@@ -82,8 +82,8 @@
   },
   "_autre": {
     "marche": "du secteur", "ref": "cadre de référence", "relecteur": "un spécialiste du secteur", "acteur": "une entreprise du secteur",
-    "acteurs": "des entreprises", "destinataires": "Entreprises et professionnels du secteur", "unites": "de projets, d’achats ou de clients", "honoraires": "en chiffre d’affaires",
-    "source": "source officielle", "recente": "information récente ou point mal connu du public", "pied": "Document d’information, sans valeur de conseil.",
+    "acteurs": "des entreprises", "destinataires": "Entreprises et professionnels du secteur", "unites": "de projets ou d’achats", "honoraires": "en chiffre d’affaires",
+    "source": "source officielle", "recente": "information récente ou point mal connu des internautes", "pied": "Document d’information, sans valeur de conseil.",
     "remplace": "un conseil professionnel", "publications": "Publications à connaître", "publication": "**[Organisme, date]**, [titre]. [Apport en deux phrases.]",
     "deontologie": "La communication du secteur peut être soumise à des règles propres. Ce point est à vérifier avant toute campagne.",
     "sous_themes": [

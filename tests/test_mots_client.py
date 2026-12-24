@@ -1,6 +1,10 @@
-"""Mots du client : règles et collecte complète avec des réponses simulées, sans réseau ni dépense."""
+"""Mots des internautes : règles et collecte complète avec des réponses simulées, sans réseau ni dépense."""
 import argparse
 import sys
+import json
+import re
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -73,6 +77,33 @@ class Regles(unittest.TestCase):
         self.assertEqual([x["norm"] for x in mc.a_verifier(c, 10)], ["indemnite negociee", "vire par sms"])
         self.assertEqual(c["comment se faire virer"]["page_rang"], 4)
         self.assertNotIn("faute grave", c)
+
+    def test_questions_du_rapport_reparties_par_terme(self):
+        import rapport_theme as rt
+        e = lambda i, t: {"expression": f"q{i:02d}", "registre": "question", "volume": 900 - i, "terme_pro": t, "contient_theme": False}  # noqa: E731
+        x = [e(i, "a") for i in range(20)] + [e(30, "b"), e(31, "c")]
+        r = rt.client({"jour": "2026-12-24", "pages": 1, "candidates": 1, "verifiees": 1, "expressions": x})
+        self.assertEqual((len(r["expressions"]), {y["terme_pro"] for y in r["expressions"]}), (16, {"a", "b", "c"}))
+
+    def test_vocabulaire_internaute(self):
+        """« Client » est banni des textes affichés : on écrit « internaute », avec le pays et le thème."""
+        racine = Path(run_action.__file__).parent
+        for f in ("console/actions.json", "console/public/guide.html", "console/public/guide.js", "rapports/modele.js", "rapports/secteurs.json", "rapports/contenus/licenciement.js"):
+            texte = re.sub(r"g-mots-client|mots_client\w*|client_no|//.*", "", (racine / f).read_text(encoding="utf-8"))
+            self.assertIsNone(re.search(r"\bclient", texte, re.I), f)
+
+    @unittest.skipUnless(shutil.which("node") and (Path(run_action.__file__).parent / "rapports/node_modules").exists(), "Node absent")
+    def test_partie_internautes_du_rapport(self):
+        import rapport_theme as rt
+        from tests import test_rapport
+        e = {"expression": "mon boss me vire", "registre": "vecu", "volume": 10, "terme_pro": None, "pages_theme": 9, "pages_vues": 10, "page_url": None, "page_rang": None, "contient_theme": False}
+        lignes = {**test_rapport.lignes(), "client": {"jour": "2026-12-24", "pages": 1, "candidates": 2, "verifiees": 1, "questions": [], "expressions": [e]}}
+        d = {**rt.calculer(rt.definir_theme("licenciement"), lignes), "genere_le": "2026-12-24"}
+        code = "const r=require('./rapports/rapport.js');process.stdout.write(JSON.stringify(r.construire(JSON.parse(require('fs').readFileSync(0,'utf8'))).contenu))"
+        r = subprocess.run(["node", "-e", code], input=json.dumps(d), capture_output=True, text=True, cwd=Path(run_action.__file__).parent)
+        self.assertEqual(r.returncode, 0, r.stderr[-400:])
+        self.assertIn("Les mots des internautes en France sur le licenciement", r.stdout)
+        self.assertIsNone(re.search(r"\bclients?\b", r.stdout, re.I))
 
     def test_estimation(self):
         cmd, _ = run_action.plan("mots_client_estimation", run_action.validate("mots_client_estimation", {"theme": "licenciement"}))
@@ -160,7 +191,7 @@ class Parcours(unittest.TestCase):
     def test_partie_du_rapport(self):
         e = lambda i, reg, v: {"expression": f"x{i}", "registre": reg, "volume": v, "terme_pro": "licenciement abusif", "pages_theme": 5, "pages_vues": 10, "page_url": None, "page_rang": None, "contient_theme": False}  # noqa: E731
         d = rt.client({"jour": "2026-12-24", "pages": 3, "candidates": 50, "verifiees": 40, "questions": [], "expressions": [e(i, "question", 1000 - i) for i in range(30)] + [e(99, "vecu", None)]})
-        self.assertEqual((len(d["expressions"]), d["gardees"], d["vecu"]), (14, 31, 1))
+        self.assertEqual((len(d["expressions"]), d["gardees"], d["vecu"]), (16, 31, 1))
         self.assertIn("x99", [x["expression"] for x in d["expressions"]])
         self.assertIsNone(rt.client(None))
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-mots_client.py — Les mots du client : comment le public nomme un problème dont il ignore le terme professionnel.
+mots_client.py — Les mots des internautes d'un pays sur un thème : comment ils nomment un problème dont ils ignorent le terme professionnel.
 
   python3 mots_client.py --theme licenciement --dry-run
   python3 mots_client.py --theme licenciement --max-cost 1 --load
@@ -13,7 +13,7 @@ Aucun référentiel n'existe pour ces mots : ils sont trouvés, puis vérifiés,
   C5 volumes       recherches mensuelles Google Ads ; une proposition de l'IA sans volume est abandonnée
   C6 preuve        une expression trouvée en C2 est déjà prouvée : elle mène à une page du thème. Les autres sont cherchées
                    dans Google et gardées si au moins PREUVE_MIN des dix premières pages parlent du thème.
-Une expression n'est retenue que si elle est dite comme le public parle : première personne, mot familier ou question.
+Une expression n'est retenue que si elle est dite comme les internautes parlent : première personne, mot familier ou question.
 Le terme professionnel le plus proche est celui dont les résultats Google contiennent la même page.
 Fichiers : gs://minibase/mots_client/<theme>/<run_id>/ ; tables univers_mots_cles.mots_client et mots_client_runs.
 Une collecte interrompue se reprend avec --run-id : les réponses déjà payées sont relues.
@@ -42,7 +42,7 @@ BUCKET = os.getenv("GCS_BUCKET", "minibase")
 DATASET = "univers_mots_cles"
 PREUVE_MIN = 3          # pages du thème parmi les dix premières
 RANG_MAX = 20           # C2 : la page doit être dans les vingt premiers résultats
-MOTS_PAR_PAGE = 300     # les expressions du public sont peu cherchées : il faut descendre dans la liste
+MOTS_PAR_PAGE = 300     # les expressions des internautes sont peu cherchées : il faut descendre dans la liste
 SUGGESTIONS = 20        # C4 : propositions complétées par Google
 WORKERS = 8
 PRIX = {"serp": 0.004, "labs_task": 0.012, "labs_item": 0.00012, "suggestion": 0.002, "volumes": 0.09,
@@ -333,7 +333,7 @@ def collecter(c: Collecte, theme: dict, a) -> dict:
 
     cands = candidats(sources, theme, langue)
     if not cands:
-        raise Arret("aucune expression du public trouvée : ajoutez des phrases ou des termes professionnels")
+        raise Arret("aucune expression d'internaute trouvée : ajoutez des phrases ou des termes professionnels")
     # Volumes : Labs les donne pour les expressions trouvées par une page. Google Ads mesure les autres, en un appel.
     Counter("Volumes Google Ads", 1, part=5, parts=6)
     mesures = {normalize(r.get("keyword") or ""): r.get("search_volume") for f in c.store.list("c5") for r in (c.store.read(f"c5/{f}") or {}).get("result") or []}
@@ -381,7 +381,7 @@ def termes_du_theme(theme: dict, a) -> list[str]:
 # --------------------------------------------------------------------------- #
 CLE = [("run_key", "STRING", "<theme>/<run_id>"), ("collected_at", "TIMESTAMP", "Fin de la collecte (UTC)")]
 TABLES = {
-    "mots_client_runs": {"description": "Collectes des mots du client, une ligne par collecte (mots_client.py).", "cluster": ["run_key"], "columns": [
+    "mots_client_runs": {"description": "Collectes des mots des internautes, par pays et par thème, une ligne par collecte (mots_client.py).", "cluster": ["run_key"], "columns": [
         *CLE, ("theme", "STRING", "Identifiant du thème"), ("theme_nom", "STRING", "Nom du thème"), ("secteur", "STRING", "Secteur"),
         ("location_code", "INT64", "Code du pays"), ("language_code", "STRING", "Langue"), ("termes", "ARRAY<STRING>", "Termes professionnels"),
         ("pages", "INT64", "Pages professionnelles étudiées"), ("candidates", "INT64", "Expressions trouvées"),
@@ -390,7 +390,7 @@ TABLES = {
         ("cout", "FLOAT64", "Coût DataForSEO ($)"), ("gcs_uri", "STRING", "Fichiers d'origine")]},
     "mots_client": {"description": "Expressions du public vérifiées dans Google. Le rapprochement avec le terme professionnel est à valider par un spécialiste.",
                     "cluster": ["run_key"], "added": ("page_url", "page_rang"), "columns": [
-        *CLE, ("expression", "STRING", "Ce que tape le public"), ("expression_norm", "STRING", "Forme normalisée"),
+        *CLE, ("expression", "STRING", "Ce que tapent les internautes"), ("expression_norm", "STRING", "Forme normalisée"),
         ("registre", "STRING", "vecu (première personne), familier, question ou equipe"), ("volume", "INT64", "Recherches par mois, vide si Google n'en publie pas"),
         ("terme_pro", "STRING", "Terme professionnel dont les résultats Google sont les plus proches"),
         ("pages_communes", "INT64", "Pages communes avec ce terme"), ("pages_theme", "INT64", "Pages du thème parmi les dix premières"),
@@ -422,7 +422,7 @@ def main() -> int:
     p.add_argument("--theme", required=True)
     p.add_argument("--mots", help="mots du thème, séparés par des points-virgules (défaut : le thème)")
     p.add_argument("--termes", help="termes professionnels, séparés par des points-virgules")
-    p.add_argument("--phrases", help="phrases entendues chez les clients, séparées par des points-virgules")
+    p.add_argument("--phrases", help="phrases entendues en rendez-vous, séparées par des points-virgules")
     p.add_argument("--secteur", default="Droit")
     p.add_argument("--location", type=int, default=2250)
     p.add_argument("--lang", default="fr")

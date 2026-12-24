@@ -5,7 +5,7 @@
 
 /* Que mettre dans chaque champ : « action.champ » l'emporte sur « champ ». */
 const AIDE_CHAMPS = {
-  "keyword": "Le mot-clé à analyser, comme le public le tape.",
+  "keyword": "Le mot-clé à analyser, comme les internautes le tapent.",
   "secteur": "Le secteur de vos notions. Choisissez une proposition ou tapez un autre nom.",
   "releves_estimation.secteur": "Le secteur de l'étude. Il doit être le même que celui du futur rapport.",
   "releves_collecte.secteur": "Le secteur de l'étude. Il doit être le même que celui du futur rapport.",
@@ -51,7 +51,7 @@ const AIDE_CHAMPS = {
   "passage": "Vide pour un nouveau passage. Sinon, l'identifiant du passage interrompu.",
   "phase": "Pour un diagnostic : avant ou apres une modification du site. Sinon, aucune.",
   "termes": "Les mots que vous employez entre professionnels. Vide : ils sont déjà réglés pour le licenciement ; ailleurs, l'IA en propose.",
-  "phrases": "Ce que vos clients disent vraiment, avec leurs mots. Jamais de nom ni de détail permettant de reconnaître quelqu'un.",
+  "phrases": "Ce que les gens vous disent vraiment, avec leurs mots. Jamais de nom ni de détail permettant de reconnaître quelqu'un.",
   "ia": "L'IA ne donne que des idées à tester. Sans recherche réelle constatée, elles sont abandonnées.",
   "pages": "Pages bien placées sur les termes professionnels. La console lit toutes les recherches qui y mènent.",
   "verifications": "Pour les idées de l'IA, vos phrases et les suggestions : combien en chercher une à une dans Google. Celles qui mènent à une page étudiée n'en ont pas besoin.",

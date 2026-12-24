@@ -226,7 +226,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
-    "mots_client.py": "Mots du client", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
+    "mots_client.py": "Mots des internautes", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
     "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 
@@ -428,7 +428,7 @@ def famille_a_queries(run_id: str | None) -> list[tuple[str, str]]:
 
 
 def mots_client_queries(run_key: str) -> list[tuple[str, str]]:
-    return [("Mots du client", f"SELECT expression, volume, registre, terme_pro, pages_theme, sources\n"
+    return [("Mots des internautes", f"SELECT expression, volume, registre, terme_pro, pages_theme, sources\n"
                                f"FROM `{PROJECT}.univers_mots_cles.mots_client`\nWHERE run_key = '{run_key}'\n"
                                f"ORDER BY volume DESC")]
 
@@ -570,7 +570,9 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
             fig("Expressions gardées", fmt_int(len(r["gardees"])))
             fig("Vérifiées dans Google", fmt_int(r["verifiees"]))
             fig("Coût", money(r["cout"], 3))
-            res["tables"].append({"title": "Les mots du client", "columns": ["Expression", "Recherches/mois", "Terme professionnel le plus proche", "Preuve dans Google"],
+            ou = "en France" if params.get("location", 2250) == 2250 else f"(pays {params['location']})"
+            titre = f"Les mots des internautes {ou}, thème « {params['theme'].strip()} »"
+            res["tables"].append({"title": titre, "columns": ["Expression", "Recherches/mois", "Terme professionnel le plus proche", "Preuve dans Google"],
                                   "rows": [[x["expression"], "non publié" if x["volume"] is None else fmt_int(x["volume"]), x["terme_pro"] or "à préciser",
                                             f"{x['page_url'].split('/')[2]}, rang {x['page_rang']}" if x["page_url"] else f"{x['pages_theme']} pages sur {x['pages_vues']}"] for x in r["gardees"][:40]]})
             res["notes"] = ["Le terme professionnel est un rapprochement automatique, à valider par un spécialiste. "
