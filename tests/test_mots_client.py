@@ -76,6 +76,13 @@ class Regles(unittest.TestCase):
 
 
 class Parcours(unittest.TestCase):
+    def test_adresses_masquees_par_google(self):
+        cachee = {"url": "https://google.com/goto?url=CAES", "breadcrumb": "https://www.cfdt.fr › mes-droits", "title": "J'ai un entretien"}
+        claire = {**cachee, "url": "https://www.cfdt.fr/mes-droits/x"}
+        self.assertTrue(mc.masquee(cachee["url"]) and not mc.masquee(claire["url"]))
+        self.assertEqual((mc.site(cachee), mc.site(claire)), ("cfdt.fr", "cfdt.fr"))
+        self.assertEqual(mc.terme_proche([mc.reperes(cachee)], {"a": set(), "b": mc.reperes(claire)}), ("b", 1))
+
     def test_absence_de_resultat_n_est_pas_un_refus(self):
         self.assertFalse(mc.fatal_status(40102))
         self.assertFalse(mc.fatal_status(40101))

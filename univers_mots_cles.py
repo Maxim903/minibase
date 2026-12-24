@@ -124,7 +124,7 @@ class DataForSEO:
             try:
                 req = urllib.request.Request(url, data=data, headers=self.headers,
                                              method="GET" if body is None else "POST")
-                with urllib.request.urlopen(req, timeout=180) as resp:
+                with urllib.request.urlopen(req, timeout=300) as resp:
                     payload = json.loads(resp.read().decode())
                 break
             except urllib.error.HTTPError as exc:

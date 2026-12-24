@@ -53,6 +53,7 @@ PERSONNE = {
     "de": "ich mein meine meinem meinen mich mir wir uns", "it": "io mio mia miei mi noi", "pt": "eu meu minha me nos",
     "nl": "ik mijn mij me wij ons",
 }
+RECHERCHE = {"depth": 10, "resolve_goto_urls": True}  # sans cette option, Google masque l'adresse des pages
 SERP = "serp/google/organic/live/advanced"
 LABS = "dataforseo_labs/google/ranked_keywords/live"
 SUGGEST = "serp/google/autocomplete/live/advanced"
@@ -102,14 +103,33 @@ def organiques(resultat: list[dict]) -> list[dict]:
     return items[:10]
 
 
+def masquee(url: str) -> bool:
+    """Google remplace parfois l'adresse d'une page par une redirection illisible (google.com/goto)."""
+    return bool(re.match(r"https?://(www\.)?google\.[a-z.]+/(goto|url)\b", url))
+
+
+def site(item: dict) -> str | None:
+    """Vrai site d'un résultat ; si son adresse est masquée, celui que Google affiche au-dessus du titre."""
+    if not masquee(item["url"]):
+        return re.sub(r"^https?://(www\.)?", "", item["url"]).split("/")[0]
+    m = re.match(r"(?:https?://)?(?:www\.)?([\w-]+(?:\.[\w-]+)+)", item.get("breadcrumb") or "")
+    return m[1] if m else None
+
+
+def reperes(item: dict) -> set[str]:
+    """Ce qui identifie une page d'une recherche à l'autre : son adresse, ou son site et le début de son titre."""
+    s, titre = site(item), normalize(item.get("title") or "")[:40]
+    return ({item["url"]} if not masquee(item["url"]) else set()) | ({f"{s} {titre}"} if s and titre else set())
+
+
 def questions(resultat: list[dict]) -> list[str]:
     return [q["title"] for r in resultat or [] for i in r.get("items") or [] if i.get("type") == "people_also_ask"
             for q in i.get("items") or [] if q.get("title")]
 
 
-def terme_proche(urls: set[str], termes: dict[str, set[str]]) -> tuple[str | None, int]:
+def terme_proche(pages: list[set[str]], termes: dict[str, set[str]]) -> tuple[str | None, int]:
     """Le terme professionnel dont les résultats Google partagent le plus de pages avec l'expression."""
-    communs = {t: len(urls & u) for t, u in termes.items()}
+    communs = {t: sum(bool(p & u) for p in pages) for t, u in termes.items()}
     meilleur = max(communs, key=communs.get, default=None)
     return (meilleur, communs[meilleur]) if meilleur and communs[meilleur] else (None, 0)
 
@@ -237,7 +257,7 @@ def collecter(c: Collecte, theme: dict, a) -> dict:
         termes = liste(";".join([theme["nom"], *termes]))
     nom = lambda i, t: f"{i:03d}-{re.sub(r'[^a-z0-9]+', '-', normalize(t))[:50].strip('-') or 'x'}"  # noqa: E731
 
-    res = c.serie("Termes professionnels dans Google", 1, [(f"c1/{nom(i, t)}", SERP, {"keyword": t, "depth": 10}) for i, t in enumerate(termes)])
+    res = c.serie("Termes professionnels dans Google", 1, [(f"termes/{nom(i, t)}", SERP, {"keyword": t, **RECHERCHE}) for i, t in enumerate(termes)])
     par_terme = {t: organiques(r) for t, r in zip(termes, res)}
     if not any(par_terme.values()):
         raise Arret("Google n'a renvoyé aucune page pour les termes professionnels : " + " ; ".join(c.erreurs[:2] or termes))
@@ -246,10 +266,12 @@ def collecter(c: Collecte, theme: dict, a) -> dict:
     poids: Compte = Compte()
     for items in par_terme.values():
         for rang, i in enumerate(items):
-            if re.search(rx, normalize(i.get("title") or "")) or i in items[:3]:
+            if not masquee(i["url"]) and (re.search(rx, normalize(i.get("title") or "")) or i in items[:3]):
                 poids[i["url"]] += 11 - rang
     pages = [u for u, _ in sorted(poids.items(), key=lambda x: (-x[1], x[0])) if re.sub(r"https?://[^/]+", "", u).strip("/")][:a.pages]
 
+    if not pages:
+        c.erreurs.append("Google a masqué l'adresse de toutes les pages : la source principale n'a rien donné")
     filtres = ["ranked_serp_element.serp_item.rank_group", "<=", RANG_MAX]
     res = c.serie("Recherches qui mènent aux mêmes pages", 2, [(f"c2/{hash_stable(u)}", LABS, {
         "target": u, "limit": MOTS_PAR_PAGE, "item_types": ["organic"], "order_by": ["keyword_data.keyword_info.search_volume,desc"],
@@ -287,14 +309,14 @@ def collecter(c: Collecte, theme: dict, a) -> dict:
             x["volume"] = r["search_volume"]
 
     choisies = a_verifier(cands, a.verifications)
-    res = c.serie("Preuve dans Google", 6, [(f"c6/{nom(0, x['norm'])[4:]}-{hash_stable(x['norm'])}", SERP, {"keyword": x["expression"], "depth": 10}) for x in choisies])
-    urls_termes = {t: {i["url"] for i in items} for t, items in par_terme.items()}
+    res = c.serie("Preuve dans Google", 6, [(f"preuve/{nom(0, x['norm'])[4:]}-{hash_stable(x['norm'])}", SERP, {"keyword": x["expression"], **RECHERCHE}) for x in choisies])
+    urls_termes = {t: set().union(*(reperes(i) for i in items)) for t, items in par_terme.items()}
     gardees, toutes_questions = [], Compte()
     for x, r in zip(choisies, res):
         items = organiques(r)
         x["pages_theme"], x["pages_vues"] = pages_du_theme(items, rx), len(items)
-        x["terme_pro"], x["pages_communes"] = terme_proche({i["url"] for i in items}, urls_termes)
-        x["site_premier"] = items[0].get("domain") if items else None
+        x["terme_pro"], x["pages_communes"] = terme_proche([reperes(i) for i in items], urls_termes)
+        x["site_premier"] = site(items[0]) if items else None
         if x["pages_theme"] >= PREUVE_MIN:
             gardees.append(x)
             toutes_questions.update(set(questions(r)))
