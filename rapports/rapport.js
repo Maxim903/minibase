@@ -136,7 +136,7 @@ function construire(d, droit) {
     };
     const preuve = (e) => (e.page_url ? `${net(e.page_url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}, rang ${e.page_rang}` : `${e.pages_theme} pages sur ${e.pages_vues}`);
     const premiere = cl.expressions[0];
-    blocs.push({ lead: `Celui qui vit le problème ne connaît pas toujours son nom. ${n(cl.gardees)} expression${s(cl.gardees)} du public ${cl.gardees > 1 ? "mènent" : "mène"} dans Google à des pages sur ce thème${cl.sans_theme ? `, dont ${n(cl.sans_theme)} sans employer de mot commençant par ${enListe(d.theme.mots.map(cite))}` : ""}.` },
+    blocs.push({ lead: `Celui qui vit le problème ne connaît pas toujours son nom. ${n(cl.gardees)} expression${s(cl.gardees)} du public ${cl.gardees > 1 ? "mènent" : "mène"} dans Google à des pages sur ce thème${cl.sans_theme === cl.gardees ? `. ${cl.gardees > 1 ? "Aucune" : "Elle"} n’emploie ${cl.gardees > 1 ? "" : "pas "}de mot commençant par` : cl.sans_theme ? `, dont ${n(cl.sans_theme)} sans employer de mot commençant par` : ""}${cl.sans_theme ? ` ${enListe(d.theme.mots.map(cite))}` : ""}.` },
       { table: { plain: true, head: ["Ce que tape le public", "Recherches par mois", "Terme professionnel le plus proche", "Risque de confusion", "Preuve dans Google"], w: [24, 12, 18, 29, 17], right: [1],
         rows: cl.expressions.map((e) => [`**${net(maj(e.expression))}**`, e.volume === null ? "Non publié" : n(e.volume), e.terme_pro ? net(maj(e.terme_pro)) : "À préciser", confusion(e), preuve(e)]) },
         title: `Tableau 3. Du mot du ${public_} au terme professionnel`,
@@ -145,7 +145,7 @@ function construire(d, droit) {
         `**L’expression du public la plus recherchée du tableau :** ${cite(premiere.expression)}${premiere.volume ? `, ${n(premiere.volume)} recherches par mois` : ""}.`,
         ...(cl.vecu ? [`**Mots familiers ou première personne :** ${n(cl.vecu)} expression${s(cl.vecu)} sur ${n(cl.gardees)}. Le public y raconte une situation, il ne cherche pas une notion. Les autres sont des questions pratiques.`] : []),
         ...(cl.termes.length ? [`**Terme professionnel le plus souvent rapproché :** ${cite(cl.termes[0][0])}, pour ${n(cl.termes[0][1])} expression${s(cl.termes[0][1])}.`] : []),
-        `**Ce que ${x0.acteur} peut faire :** reprendre ces mots dans les titres et les premières lignes, puis donner aussitôt le terme exact.`] },
+        `**Ce qu’${x0.acteur} peut faire :** reprendre ces mots dans les titres et les premières lignes, puis donner aussitôt le terme exact.`] },
       ...(cl.questions.length ? [{ h2: "Les questions que Google associe à ces mots" }, { ul: cl.questions.map(net) }] : []),
       { small: `Ces mots montrent ce qui préoccupe le public. Ils ne prouvent pas ce qu’il ressent, et ${legal ? "un étudiant ou un employeur" : "un professionnel"} peut les employer aussi.` });
   } else blocs.push({ lead: "Les mots du public n’ont pas encore été collectés pour ce thème." }, "Pour remplir cette partie, lancez « Collecter les mots du client » dans la console sur le même thème, puis générez de nouveau le rapport.");

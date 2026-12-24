@@ -384,7 +384,13 @@ def client(collecte: dict | None) -> dict | None:
         termes[e["terme_pro"]] = termes.get(e["terme_pro"], 0) + 1
     # Les mots du vécu d'abord, même moins recherchés que les questions : c'est là que l'écart avec le terme professionnel se voit.
     vecu = [e for e in x if e["registre"] != "question"]
-    choix = vecu[:10] + [e for e in x if e["registre"] == "question"][:14 - min(10, len(vecu))]
+    # Puis les questions, une par terme professionnel à tour de rôle : sinon le terme le plus cherché prend toutes les places.
+    rang: dict = defaultdict(int)
+    questions = []
+    for e in (e for e in x if e["registre"] == "question"):
+        questions.append((rang[e["terme_pro"]], len(questions), e))
+        rang[e["terme_pro"]] += 1
+    choix = vecu[:11] + [e for *_, e in sorted(questions, key=lambda y: y[:2])][:16 - min(11, len(vecu))]
     return {**{k: collecte[k] for k in ("jour", "pages", "candidates", "verifiees")}, "gardees": len(x), "vecu": len(vecu),
             "sans_theme": sum(not e["contient_theme"] for e in x), "questions": list(collecte.get("questions") or [])[:8],
             "termes": sorted(([t, n] for t, n in termes.items() if t), key=lambda y: (-y[1], y[0])),

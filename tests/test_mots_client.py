@@ -74,6 +74,13 @@ class Regles(unittest.TestCase):
         self.assertEqual(c["comment se faire virer"]["page_rang"], 4)
         self.assertNotIn("faute grave", c)
 
+    def test_questions_du_rapport_reparties_par_terme(self):
+        import rapport_theme as rt
+        e = lambda i, t: {"expression": f"q{i:02d}", "registre": "question", "volume": 900 - i, "terme_pro": t, "contient_theme": False}  # noqa: E731
+        x = [e(i, "a") for i in range(20)] + [e(30, "b"), e(31, "c")]
+        r = rt.client({"jour": "2026-12-24", "pages": 1, "candidates": 1, "verifiees": 1, "expressions": x})
+        self.assertEqual((len(r["expressions"]), {y["terme_pro"] for y in r["expressions"]}), (16, {"a", "b", "c"}))
+
     def test_estimation(self):
         cmd, _ = run_action.plan("mots_client_estimation", run_action.validate("mots_client_estimation", {"theme": "licenciement"}))
         self.assertIn("--dry-run", cmd[0])
@@ -160,7 +167,7 @@ class Parcours(unittest.TestCase):
     def test_partie_du_rapport(self):
         e = lambda i, reg, v: {"expression": f"x{i}", "registre": reg, "volume": v, "terme_pro": "licenciement abusif", "pages_theme": 5, "pages_vues": 10, "page_url": None, "page_rang": None, "contient_theme": False}  # noqa: E731
         d = rt.client({"jour": "2026-12-24", "pages": 3, "candidates": 50, "verifiees": 40, "questions": [], "expressions": [e(i, "question", 1000 - i) for i in range(30)] + [e(99, "vecu", None)]})
-        self.assertEqual((len(d["expressions"]), d["gardees"], d["vecu"]), (14, 31, 1))
+        self.assertEqual((len(d["expressions"]), d["gardees"], d["vecu"]), (16, 31, 1))
         self.assertIn("x99", [x["expression"] for x in d["expressions"]])
         self.assertIsNone(rt.client(None))
 
