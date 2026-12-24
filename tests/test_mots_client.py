@@ -109,6 +109,11 @@ class Regles(unittest.TestCase):
         for attendu in ("Les enseignements à retenir", "Les enseignements généraux", "Un enseignement par sous-thème", "**Côté droit :**"):
             self.assertIn(attendu, r.stdout)
         self.assertEqual(r.stdout.count("à traiter avant les autres"), 1)
+        # Le résumé de la page 2 et la partie détaillée portent les mêmes leçons.
+        contenu = json.loads(r.stdout)
+        bref = next(b["ol"] for b in contenu["bref"] if "ol" in b)
+        detail = next(b["ol"] for b in contenu["blocks"] if isinstance(b, dict) and b.get("n") == 3)
+        self.assertTrue(bref and bref == detail[:5])
         # Chaque enseignement rédigé correspond à un sous-thème commenté en droit.
         cles = subprocess.run(["node", "-p", "const c=require('./rapports/contenus/licenciement.js');JSON.stringify([Object.keys(c.fiches),Object.keys(c.enseignements)])"],
                               capture_output=True, text=True, cwd=Path(run_action.__file__).parent)

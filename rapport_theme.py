@@ -503,7 +503,7 @@ def pages_du_sommaire(pdf: Path, titres: list[list[str]]) -> tuple[dict, int]:
     net = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
     trouve = {}
     for titre, ident in titres:
-        for i, page in enumerate(pages[2:], 3):  # couverture et sommaire exclus
+        for i, page in enumerate(pages[3:], 4):  # couverture, résumé et sommaire exclus
             # Un titre long occupe deux lignes.
             li = [x.strip() for x in page.splitlines() if x.strip()]
             if net(titre) in {net(x) for x in li} | {net(f"{x} {y}") for x, y in zip(li, li[1:])}:
