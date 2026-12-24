@@ -109,7 +109,7 @@ input::placeholder { color: #8a94a6; font-style: italic; }
 .action-name { font-weight: 600; }
 .action-cost { color: var(--ink-soft); font-size: var(--step--1); text-align: right; }
 .action-desc { grid-column: 1 / -1; color: var(--ink-soft); font-size: var(--step--1); max-width: 62ch; }
-.action form { padding: 0.25rem 1rem 1.1rem; display: grid; gap: 0.9rem; }
+.action form { padding: 0.25rem 1rem 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 .action form .primary { justify-self: start; }
 
 /* Registre ---------------------------------------------------------------------- */
@@ -344,7 +344,7 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
   .tbl-row { grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem; }
   .tbl-row > :nth-child(4), .tbl-row > :nth-child(5) { display: none; }
   .entry-row { grid-template-columns: 6.5rem minmax(0, 1fr); }
-  .entry-when { grid-column: 2; text-align: left; }
+  .entry-when { grid-column: 2; text-align: left; white-space: normal; }
   .entry-detail { padding-left: 0.25rem; }
   .action summary { grid-template-columns: 1fr; }
   .action-cost { text-align: left; }
@@ -435,7 +435,7 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
 .rap-run .progress { padding: 0.5rem 0 0; margin: 0; }
 
 /* Pays, villes et langues ---------------------------------------------------------------- */
-.lieu { display: grid; gap: 0.45rem; margin-bottom: 0.45rem; }
+.lieu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; margin-bottom: 0.45rem; }
 .lieu select { font: inherit; color: var(--ink); background: #fff; border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.5rem 0.6rem; width: 100%; min-width: 0; }
 .lieu .check, .lieu .hint { margin: 0; font-size: var(--step--1); }
 input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
@@ -444,3 +444,4 @@ input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
 .lieux-scroll thead th { position: sticky; top: 0; background: var(--sheet); }
 .lieux-scroll tr.choisi td { background: var(--paper); }
 #lieux-villes { margin-top: 1rem; }
+.action form [role="status"] { overflow-wrap: anywhere; }

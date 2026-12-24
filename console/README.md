@@ -28,6 +28,7 @@ Définies dans `console/actions.json` (source unique : formulaires, validation c
 | Vantedge : lancer / reprendre un passage | `releves_visibilite.py`, puis `releves_visibilite_bq.py` |
 | Vantedge : recharger dans BigQuery | `releves_visibilite_bq.py` |
 | Rapports : rapport sur un thème, modèle vierge | `rapport_theme.py` (onglet « Rapports », voir `rapports/README.md`) |
+| Référentiels : pays et villes DataForSEO | `lieux.py --load` (onglet « Pays et villes ») |
 | Référentiels : référentiels territoriaux | `referentiels_territoires.py` (`verifier`, `charger` ou `inspecter`) |
 
 Le résumé de chaque exécution (paramètres, coût, rapport) est sur la page GitHub de l'exécution, et
@@ -133,7 +134,7 @@ La console écrit dans ce seul dataset : le compte `console-lecture` y a le rôl
 ```sql
 CREATE SCHEMA `test-barometre-juridique.referentiel` OPTIONS(location='US');
 CREATE TABLE `test-barometre-juridique.referentiel.notions` (
-  id_notion STRING NOT NULL, libelle_notion STRING NOT NULL, requete STRING, categorie STRING, description STRING,
+  id_notion STRING NOT NULL, libelle_notion STRING NOT NULL, requete STRING, secteur STRING, categorie STRING, description STRING,
   actif BOOL DEFAULT TRUE NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP() NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP() NOT NULL);
 GRANT `roles/bigquery.dataEditor` ON SCHEMA `test-barometre-juridique.referentiel`
@@ -144,6 +145,26 @@ L'ancienne taxonomie (`taximonie_juridique.notions_juridiques`) reste utilisable
 `--notions-bq`. Variable facultative : `NOTIONS_DATASET` (défaut `referentiel`).
 
 Pour une protection supplémentaire, activer aussi *Deployment Protection* dans Vercel.
+
+### 5. Secteur, pays, ville et langue
+
+**Secteur.** Chaque notion, collecte, étude et rapport porte un secteur. Vide = Droit (tout ce qui existait avant).
+La famille A ne collecte que les notions du secteur choisi. Les noms proposés sont dans `SECTEURS` (`public/app.js`) et
+`rapports/secteurs.json` ; tout autre nom est accepté.
+
+**Pays et villes.** `lieux.py --load` lit les listes DataForSEO (appels gratuits) et les écrit dans
+`referentiel.lieux_dataforseo` et dans `gs://minibase/referentiels/lieux/` (un fichier par pays, lu par `/api/lieux`).
+À relancer une ou deux fois par an. Les codes postaux ne sont pas repris.
+
+| Collecte | Pays | Ville |
+|---|---|---|
+| Mot-clé 360° | 94 pays (base de mots-clés Labs) | résultats Google et suggestions |
+| Famille A | les mêmes 94 pays | volumes Google Ads, en plus du pays (0,06 $ par ville et par millier de mots-clés) |
+| Relevés de visibilité | tous, sauf la Biélorussie (pas de code de pays) | toutes celles que Google accepte |
+
+L'étape A6 (départements et juridictions) n'existe que pour la France ; ailleurs elle est ignorée. Un pays ou une langue
+sans base de mots-clés est refusé avant toute dépense. Les facettes et l'intention par mots de l'analyse 360° reposent sur
+des listes françaises et anglaises : elles sont moins fines dans les autres langues.
 
 ## Sécurité
 

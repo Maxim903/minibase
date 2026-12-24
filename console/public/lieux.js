@@ -91,9 +91,12 @@ async function brancherLieux(form, spec) {
       if (id !== demande) return;
       const admis = (l) => garde(l) && (tout.checked || l.categorie === "ville");
       const total = lieux.filter(admis).length, trouves = chercher(lieux, q.value, admis);
+      // La ville déjà choisie reste toujours dans la liste, même au-delà des 300 premières.
+      const choisie = q.value.trim() ? null : lieux.find((l) => String(l.code) === input.value);
+      const montres = [...(choisie ? [choisie] : []), ...trouves.filter((l) => l !== choisie).slice(0, 300)];
       liste.replaceChildren(el("option", { value: "", text: vide(pays) }),
-        ...trouves.slice(0, 300).map((l) => el("option", { value: l.code, text: `${l.nom}${l.region ? `, ${l.region}` : ""} (${l.code})` })));
-      if (trouves.some((l) => String(l.code) === input.value)) liste.value = input.value;
+        ...montres.map((l) => el("option", { value: l.code, text: `${l.nom}${l.region ? `, ${l.region}` : ""} (${l.code})` })));
+      if (choisie) liste.value = input.value;
       compte.textContent = q.value.trim() ? `${num(trouves.length)} résultat(s)${trouves.length > 300 ? ", les 300 premiers sont affichés : précisez" : ""}`
         : `${num(total)} ${tout.checked ? "lieux" : "villes"} pour ${pays.fr}. Tapez un nom pour filtrer.`;
       if (q.value.trim() && trouves.length) { liste.value = String(trouves[0].code); remplir(liste.value); }

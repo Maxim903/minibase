@@ -20,12 +20,19 @@ Onglet **Rapports** › « Rapport sur un thème » : taper le thème, lancer, p
 Sans fichier dans `contenus/`, le rapport est un brouillon : le droit reste entre crochets et les
 réponses de l'IA sont listées « À vérifier ». Rien n'est inventé.
 
+## Secteurs et pays
+
+`secteurs.json` donne à chaque secteur son vocabulaire : référence de contrôle (« droit positif », « référentiel médical »…),
+destinataires, relecteur, règles de communication, sous-thèmes. Un secteur absent du fichier emploie le profil commun `_autre`.
+Le rapport ne lit que les collectes et les études du secteur et du pays demandés. Hors du français, les sous-thèmes sont
+les mots les plus cherchés avec le thème. Le texte du rapport reste en français, signé Vantedge Legal Intelligence.
+
 ## Ajouter ou mettre à jour un thème
 
 1. `themes.json` (facultatif) : nom, mots recherchés, sous-thèmes (expressions régulières, sans accents,
    la première qui correspond l'emporte).
 2. `contenus/<theme>.js` : copier `licenciement.js`. Lire chaque texte à la source. Dater `verifieLe` ;
-   après `valableJusquau`, le rapport affiche une alerte « à revérifier ».
+   `secteur` et `pays` y sont facultatifs (par défaut : `droit`, 2250). Après `valableJusquau`, le rapport affiche une alerte « à revérifier ».
 
 ## Règles de calcul (`calculer()` dans `rapport_theme.py`)
 
