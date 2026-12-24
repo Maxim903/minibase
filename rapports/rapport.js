@@ -25,8 +25,15 @@ function sens(x) {
   return x >= 3 ? { verbe: "progresse", nom: "cette hausse" } : { verbe: "est stable", nom: "cette stabilité" };
 }
 
+/** Nom français du pays d'après son code ISO. */
+const nomPays = (p) => {
+  try { return new Intl.DisplayNames(["fr"], { type: "region" }).of(p.pays_iso) || p.pays_nom; } catch { return p.pays_nom; }
+};
+
+// d.secteur : profil de secteurs.json (vocabulaire, référence de contrôle, destinataires).
 function construire(d, droit) {
-  const src = `Source : Vantedge Legal Intelligence, volumes de recherche Google (France), relevé du ${jour(d.collecte.jour)}.`;
+  const x0 = d.secteur, ref = x0.ref, epreuve = x0.epreuve || `du ${ref}`, legal = x0.cle === "droit", france = d.pays.pays_code === 2250, pays = nomPays(d.pays);
+  const src = `Source : Vantedge Legal Intelligence, volumes de recherche Google (${pays}), relevé du ${jour(d.collecte.jour)}.`;
   const hors = d.ecartes.length ? ` Hors ${enListe(d.ecartes.map((e) => cite(e.mot)))}, au volume anormal.` : "";
   const derniere = d.annees.at(-1), avant = d.annees.at(-2), tendance = derniere.evolution ?? d.ensemble.evolution;
   const classes = d.sous_themes.filter((x) => x.cle !== "autres");
@@ -54,7 +61,7 @@ function construire(d, droit) {
   const decisions = droit?.decisions || [
     `**Commencer par le premier besoin** : ${tete.nom.toLowerCase()}.`,
     ...(forts.length ? [`**Publier avant les mois forts** : ${enListe(forts)}.`] : []),
-    "**[Action tirée du droit positif]** : [règle récente ou exception mal connue du public].",
+    `**[Action tirée du ${ref}]** : [${x0.recente}].`,
     "**[Action tirée du contrôle des réponses de l’IA]** : [erreur ou oubli à corriger].",
   ];
   const cartes = [[derniere.evolution === null ? rond(derniere.total) : pct(derniere.evolution), derniere.evolution === null ? "recherches sur douze mois" : "de recherches en un an, à périmètre constant"],
@@ -81,7 +88,7 @@ function construire(d, droit) {
     { h2: `Comment interpréter ${sens(tendance).nom}` },
     { ul: [`**Ce qui est établi :** l’évolution des recherches sur des formulations identiques d’une année à l’autre.`,
       "**Ce qui est plausible :** le public formule sa question autrement, ou obtient sa réponse d’un assistant ou d’un résumé par IA.",
-      "**Ce que les données ne disent pas :** si le nombre de situations, de litiges ou de clients évolue. Il faut pour cela d’autres statistiques."] });
+      `**Ce que les données ne disent pas :** si le nombre ${x0.unites} évolue. Il faut pour cela d’autres statistiques.`] });
   if (d.saison) {
     figures.f2 = G.saison(d.saison);
     blocs.push({ h2: "La saison de la demande", page: true },
@@ -102,7 +109,7 @@ function construire(d, droit) {
     { table: { head: ["Sous-thème", "Recherches par mois", "Évolution sur un an", "Prix moyen du clic"], w: [40, 20, 20, 20], right: [1, 2, 3], total: true, rows: [
       ...d.sous_themes.map((x) => [x.nom, n(x.mois), pct(x.evolution), x.clic === null ? "n. d." : `${x.clic.toFixed(2).replace(".", ",")} $`]),
       ["Ensemble", n(d.ensemble.mois), pct(d.ensemble.evolution), ""]] }, title: "Tableau 2. Poids, évolution et valeur publicitaire",
-      src: "Le prix du clic est celui payé par les annonceurs. Il indique l’intérêt commercial d’un sujet, pas sa valeur en honoraires." });
+      src: `Le prix du clic est celui payé par les annonceurs. Il indique l’intérêt commercial d’un sujet, pas sa valeur ${x0.honoraires}.` });
   if (d.hausses.length) blocs.push({ h2: "Ce qui progresse", page: true }, "Ces formulations montent. Elles demandent une lecture prudente : un pic isolé n’est pas une tendance.",
     { table: { head: ["Formulation", "Il y a un an", "Aujourd’hui", "Lecture"], w: [34, 14, 14, 38], right: [1, 2], rows: d.hausses.map((h) => [net(maj(h.mot)), n(h.avant), n(h.apres),
       `${h.ecarte ? "Volume anormal, écarté des totaux. " : h.ponctuel ? "Pic isolé ou recherche nouvelle. " : "Hausse sur l’année. "}Sommet : ${n(h.pic.volume)} en ${mois(h.pic.mois)}${h.pic.mois === d.fin ? "" : `, puis ${n(h.pic.dernier)} en ${mois(d.fin)}`}`]) },
@@ -111,16 +118,17 @@ function construire(d, droit) {
   /* Trois lectures */
   const avecFiche = droit ? classes.filter((x) => droit.fiches[x.cle]) : classes.slice(0, 4);
   const sansFiche = droit ? classes.filter((x) => !droit.fiches[x.cle]) : [];
-  blocs.push({ h1: "Trois lectures par sous-thème" }, { lead: "La donnée dit ce que le public demande. Le droit positif dit ce qu’il faudrait lui répondre." });
-  if (!droit) blocs.push({ guide: "Les données sont remplies. Un juriste complète le droit positif, avec l’article ou la décision et son lien, puis le commentaire." });
-  for (const x of avecFiche) blocs.push({ h2: x.nom }, { trois: {
+  blocs.push({ h1: "Trois lectures par sous-thème" }, { lead: `La donnée dit ce que le public demande. Le ${ref} dit ce qu’il faudrait lui répondre.` });
+  if (!droit) blocs.push({ guide: legal ? "Les données sont remplies. Un juriste complète le droit positif, avec l’article ou la décision et son lien, puis le commentaire." : `Les données sont remplies. ${maj(x0.relecteur)} complète le ${ref}, avec sa source et son lien, puis le commentaire.` });
+  for (const x of avecFiche) blocs.push({ h2: x.nom }, { trois: { ref: `Le ${ref}`,
     donnee: `${n(x.mois)} recherches par mois, ${pct(x.evolution)} sur un an. Les plus demandées : ${enListe(x.tete.map((q) => `${cite(q.mot)} (${n(q.mois)})`))}.`,
-    droit: droit?.fiches[x.cle].droit || ["[Règle en une phrase] ([article ou décision, avec lien]).", "[Exception ou évolution récente] ([source])."],
+    droit: droit?.fiches[x.cle].droit || [`[${legal ? "Règle" : "Repère"} en une phrase] ([${x0.source}, avec lien]).`, "[Exception ou évolution récente] ([source])."],
     commentaire: droit?.fiches[x.cle].commentaire || "[Ce que nous déduisons. Séparer le fait, l’analyse et l’hypothèse.]" } });
   if (sansFiche.length) blocs.push({ small: `Non commenté en droit dans cette édition : ${enListe(sansFiche.map((x) => x.nom.toLowerCase()))}.` });
 
   /* Territoires */
   blocs.push({ h1: "Les territoires" });
+  const absence = "Aucune mesure par territoire n’a été collectée pour ce thème.";
   if (t) {
     const p = t.premiers[0], rapport = p.taux / t.moyenne;
     figures.f4 = G.barres(t.premiers.map((x) => ({ nom: x.nom, valeur: x.taux })), { gauche: 210, repere: { valeur: t.moyenne, nom: `Ensemble : ${n(t.moyenne)}` } });
@@ -130,8 +138,9 @@ function construire(d, droit) {
       { ul: [`**${p.nom}** représente ${Math.round(p.part_volume)} % des recherches pour ${Math.round(p.part_population)} % de la population. La donnée ne dit pas qui cherche.`,
         ...(t.villes.length ? [`**Dans les grandes villes** : ${enListe(t.villes.map((x) => `${x.nom} (${n(x.taux)})`))} recherches pour 100 000 habitants.`] : []),
         ...(t.bas.length ? [`**Départements d’un million d’habitants ou plus où l’on cherche le moins** : ${enListe(t.bas.map((x) => `${x.nom} (${n(x.taux)})`))}.`] : [])] },
-      { box: { title: "Ce que cela signifie pour un cabinet", text: ["À population égale, le public est plus actif en ligne dans les territoires en tête. Ailleurs, le site internet seul risque de ne pas suffire ; les relais locaux méritent d’être testés.", "Les chiffres des villes sont compris dans ceux de leur département. Ils ne s’additionnent pas."] } });
-  } else blocs.push({ lead: "Aucune mesure par territoire n’a été collectée pour ce thème." }, "Le découpage par département se demande au lancement d’une collecte Famille A dans la console. Cette partie se remplira au prochain rapport.");
+      { box: { title: `Ce que cela signifie pour ${x0.acteur}`, text: ["À population égale, le public est plus actif en ligne dans les territoires en tête. Ailleurs, le site internet seul risque de ne pas suffire ; les relais locaux méritent d’être testés.", "Les chiffres des villes sont compris dans ceux de leur département. Ils ne s’additionnent pas."] } });
+  } else if (!france) blocs.push({ lead: absence }, "Le découpage automatique par département n’existe que pour la France. Ailleurs, des villes peuvent être mesurées une à une au lancement d’une collecte ; leurs volumes se lisent dans BigQuery.");
+  else blocs.push({ lead: absence }, "Le découpage par département se demande au lancement d’une collecte Famille A dans la console. Cette partie se remplira au prochain rapport.");
 
   /* Visibilité */
   blocs.push({ h1: "Qui capte l’attention" });
@@ -139,7 +148,7 @@ function construire(d, droit) {
     { lead: `Sur ${nb} recherche${s(nb)} type${s(nb)} observée${s(nb)} (${v.lieu}), ${v.sites.length} sites se partagent les dix premiers résultats de Google et les citations de l’IA.` },
     { table: { head: ["Site", "Nature", "Google : recherches où il est dans les dix premiers", "IA : recherches où il est cité"], w: [34, 24, 21, 21], right: [2, 3],
       rows: v.sites.slice(0, 12).map((x) => [net(x.site), x.famille ? maj(net(x.famille)) : "À classer", `${x.google} sur ${nb}`, `${x.ia} sur ${nb}`]) }, title: "Tableau 4. Présence dans Google et dans les réponses de l’IA",
-      src: `Source : Vantedge Legal Intelligence, ${v.passages} passage${s(v.passages)}, ${v.jours[0] === v.jours[1] ? `le ${jour(v.jours[0])}` : `du ${jour(v.jours[0])} au ${jour(v.jours[1])}`}, localisation ${v.lieu}. Présentation descriptive, sans jugement sur la qualité des sites ou des cabinets.` },
+      src: `Source : Vantedge Legal Intelligence, ${v.passages} passage${s(v.passages)}, ${v.jours[0] === v.jours[1] ? `le ${jour(v.jours[0])}` : `du ${jour(v.jours[0])} au ${jour(v.jours[1])}`}, localisation ${v.lieu}. Présentation descriptive, sans jugement sur la qualité des sites ou ${x0.acteurs}.` },
     { h2: "Ce qu’il faut en retenir" }, { ul: [
       `**Cités par l’IA sans être classés :** ${enListe(v.sites.filter((x) => x.ia && !x.google).slice(0, 4).map((x) => net(x.site))) || "aucun site"}.`,
       `**Classés sans être cités par l’IA :** ${enListe([...v.sites].sort((a, b) => b.google - a.google).filter((x) => x.google && !x.ia).slice(0, 4).map((x) => net(x.site))) || "aucun site"}.`,
@@ -148,8 +157,8 @@ function construire(d, droit) {
   else blocs.push({ lead: "Aucune étude de visibilité ne porte encore sur ce thème." }, "Pour remplir cette partie, lancez un relevé Vantedge dans la console avec des recherches de ce thème, puis générez de nouveau le rapport.");
 
   /* Contrôle de l'IA */
-  blocs.push({ h1: "Les réponses de l’IA à l’épreuve du droit" });
-  const definitions = { ul: ["**Exacte :** conforme au texte ou à la fiche officielle.", "**Incomplète :** vraie en principe, mais une condition ou une exception importante manque.", "**Inexacte :** contraire au texte sur un point précis."] };
+  blocs.push({ h1: `Les réponses de l’IA à l’épreuve ${epreuve}` });
+  const definitions = { ul: [legal ? "**Exacte :** conforme au texte ou à la fiche officielle." : "**Exacte :** conforme à la source officielle.", "**Incomplète :** vraie en principe, mais une condition ou une exception importante manque.", legal ? "**Inexacte :** contraire au texte sur un point précis." : "**Inexacte :** contraire à la source sur un point précis."] };
   if (ia) {
     const total = ia.bilan.reduce((a, b) => a + b);
     figures.f5 = G.parts([["Exactes", ia.bilan[0], "#1e5b4b"], ["Incomplètes", ia.bilan[1], "#9a6a12"], ["Inexactes", ia.bilan[2], "#8e1b2e"]]);
@@ -163,24 +172,24 @@ function construire(d, droit) {
       { table: { plain: true, head: ["Sujet", "Affirmations exactes", "Texte de contrôle"], w: [16, 56, 28], rows: ia.exactes }, title: "Tableau 6. Les affirmations exactes" },
       { box: { kind: "cle", title: "Notre lecture", text: ia.lecture } });
   } else if (v && v.reponses.length) blocs.push(
-    { lead: `${v.reponses.length} réponse${s(v.reponses.length)} de l’IA à contrôler. Aucun verdict n’est donné tant qu’un juriste ne les a pas comparées au texte.` },
-    definitions, { guide: "Lire la réponse complète dans l’onglet Visibilité de la console. Vérifier chaque affirmation dans le texte officiel, puis remplacer « À vérifier »." },
-    { table: { plain: true, head: ["Recherche", "Début de la réponse", "Ce que dit le droit positif", "Verdict"], w: [20, 42, 26, 12], rows: v.reponses.map((r) => [`${net(maj(r.requete))} (${r.surface})`, net(r.extrait), "[Règle, article et lien]", "À vérifier"]) }, title: "Tableau 5. Réponses à contrôler", src: `Réponses relevées jusqu’au ${jour(v.jours[1])}.` });
+    { lead: `${v.reponses.length} réponse${s(v.reponses.length)} de l’IA à contrôler. Aucun verdict n’est donné tant qu’${x0.relecteur} ne les a pas comparées ${legal ? "au texte" : `au ${ref}`}.` },
+    definitions, { guide: `Lire la réponse complète dans l’onglet Visibilité de la console. Vérifier chaque affirmation dans ${legal ? "le texte officiel" : "la source officielle"}, puis remplacer « À vérifier ».` },
+    { table: { plain: true, head: ["Recherche", "Début de la réponse", `Ce que dit le ${ref}`, "Verdict"], w: [20, 42, 26, 12], rows: v.reponses.map((r) => [`${net(maj(r.requete))} (${r.surface})`, net(r.extrait), legal ? "[Règle, article et lien]" : "[Repère, source et lien]", "À vérifier"]) }, title: "Tableau 5. Réponses à contrôler", src: `Réponses relevées jusqu’au ${jour(v.jours[1])}.` });
   else blocs.push({ lead: "Aucune réponse de l’IA n’a été relevée pour ce thème." }, "Cette partie se remplira après un relevé de visibilité sur le thème.");
 
   /* Actualité, plan */
-  blocs.push({ h1: "L’actualité du droit positif" });
+  blocs.push({ h1: `L’actualité du ${ref}` });
   if (droit) blocs.push({ lead: droit.actualite.lead }, { table: { head: ["Sujet", `État au ${jour(droit.verifieLe)}`, "Conséquence pratique"], w: [24, 46, 30], rows: droit.actualite.points }, title: "Tableau 7. Points à surveiller" },
     { h2: "Décisions à connaître" }, { ul: droit.actualite.decisions }, { box: { title: "Le lien avec la demande", text: droit.actualite.lien } });
-  else blocs.push({ guide: "Lire les textes et les décisions eux-mêmes, jamais un résumé seul." },
+  else blocs.push({ guide: legal ? "Lire les textes et les décisions eux-mêmes, jamais un résumé seul." : "Lire les sources elles-mêmes, jamais un résumé seul." },
     { table: { head: ["Sujet", "État au [date]", "Conséquence pratique"], w: [24, 46, 30], rows: [1, 2, 3].map((i) => [`[Sujet ${i}]`, "[En vigueur, à venir ou en discussion, avec lien]", "[Action]"]) }, title: "Tableau 7. Points à surveiller" },
-    { h2: "Décisions à connaître" }, { ul: ["**[Juridiction, date]**, [numéro]. [Solution en deux phrases.]"] });
-  blocs.push({ h1: "Plan d’action" }, { lead: "Ce qu’un cabinet peut engager, dans l’ordre." },
+    { h2: x0.publications }, { ul: [x0.publication] });
+  blocs.push({ h1: "Plan d’action" }, { lead: `Ce qu’${x0.acteur} peut engager, dans l’ordre.` },
     { table: { head: ["Échéance", "Action", "Pourquoi", "Mesure de suivi"], w: [15, 37, 28, 20], rows: droit?.plan || [
       ["[Date]", `Publier une réponse claire sur : ${tete.nom.toLowerCase()}`, `${n(tete.mois)} recherches par mois`, "Positions et citations IA"],
-      ["[Date]", "[Action tirée du droit positif]", "[Constat lié]", "[Indicateur]"], ["[Date]", "[Action tirée du contrôle de l’IA]", "[Constat lié]", "[Indicateur]"],
+      ["[Date]", `[Action tirée du ${ref}]`, "[Constat lié]", "[Indicateur]"], ["[Date]", "[Action tirée du contrôle de l’IA]", "[Constat lié]", "[Indicateur]"],
       ["Dans un an", "Refaire ce rapport avec les mêmes formulations", "Mesurer la tendance", "Évolution à périmètre constant"]] }, title: "Tableau 8. Feuille de route" },
-    { small: "La communication des avocats doit respecter les règles déontologiques de la profession, notamment en matière de publicité et de sollicitation personnalisée. Ce point est à vérifier avant toute campagne." });
+    { small: x0.deontologie });
 
   /* Méthode */
   const mots = enListe(d.theme.mots.map(cite));
@@ -191,19 +200,19 @@ function construire(d, droit) {
     v ? `**Visibilité et IA :** ${v.passages} passage${s(v.passages)} de l’étude ${v.etude}, ${nb} recherche${s(nb)}, ${v.lieu}. Les réponses d’IA varient dans le temps et selon l’utilisateur.` : "**Visibilité et IA :** pas d’étude sur ce thème."] },
   { h2: "Les limites" }, { ul: ["Les volumes de Google sont des estimations arrondies par paliers. Un petit écart entre deux formulations n’a pas de sens.", "Google peut transférer un volume d’une formulation à une autre.",
     `Les recherches qui n’emploient pas ${mots} ne sont pas comptées.`, "Les sous-thèmes sont attribués automatiquement d’après les mots ; quelques classements peuvent être discutables."] },
-  { h2: "Le contrôle juridique" }, droit ? droit.sources : "[Sources lues, date de lecture, points non contrôlés.]",
-  { box: { kind: "alerte", title: "Validation juridique requise", text: [`${droit ? "Le contrôle est un travail documentaire." : "La partie juridique de ce brouillon reste à rédiger."} Un juriste doit relire ce rapport avant toute diffusion. Il informe ; il ne remplace pas une consultation.`, "Relu par : ……………………………………   Qualité : ……………………………………   Date : ………………"] } },
-  { sign: ["Intelligence économique du marché juridique en ligne", `Édition du ${jour(d.genere_le)}`] });
+  { h2: legal ? "Le contrôle juridique" : "Le contrôle des réponses" }, droit ? droit.sources : "[Sources lues, date de lecture, points non contrôlés.]",
+  { box: { kind: "alerte", title: legal ? "Validation juridique requise" : "Validation par un spécialiste requise", text: [`${droit ? "Le contrôle est un travail documentaire." : legal ? "La partie juridique de ce brouillon reste à rédiger." : "La partie de contrôle de ce brouillon reste à rédiger."} ${maj(x0.relecteur)} doit relire ce rapport avant toute diffusion. Il informe ; il ne remplace pas ${x0.remplace}.`, "Relu par : ……………………………………   Qualité : ……………………………………   Date : ………………"] } },
+  { sign: [`Intelligence économique du marché ${x0.marche} en ligne`, `Édition du ${jour(d.genere_le)}`] });
 
-  const statut = droit ? "Essai, à valider par un juriste avant publication" : "Brouillon, partie juridique à rédiger";
-  return { figures, contenu: { genre: "Rapport de veille du marché juridique en ligne", titre: d.theme.nom, sousTitre: "Ce que les Français cherchent, qui leur répond, et ce que le droit positif en dit",
-    courant: `${d.theme.nom}, ${mois(d.genere_le)}`, pied: `${droit ? "Édition d’essai" : "Brouillon"}. Ne constitue pas une consultation juridique.`, coverGap: 4000,
-    fiche: [["Thème étudié", d.theme.branche ? `${d.theme.nom} (${d.theme.branche})` : d.theme.nom], ["Destinataires", "Avocats, juristes, directions juridiques"], ["Période des données", maj(periode)],
-      ["Droit vérifié au", droit ? jour(droit.verifieLe) + (perime ? ", à revérifier" : "") : "À compléter"], ["Édition", statut]],
-    avant: [{ box: { title: "Comment lire ce rapport", text: ["Chaque sujet est lu trois fois : **la donnée** (ce que montrent les recherches), **le droit positif** (le texte ou la décision applicable), puis **le commentaire** (ce que nous en déduisons).",
-      "Un volume de recherche mesure une curiosité ou un besoin d’information. Il ne mesure pas un nombre de situations, de litiges ou de clients."] } },
-    ...(droit ? [] : [{ box: { title: "Ce brouillon est à compléter", text: ["Les chiffres sont remplis automatiquement. Les champs entre crochets et les consignes en vert sont à remplacer par un juriste."] } }])],
+  const statut = droit ? "Essai, à valider par un juriste avant publication" : legal ? "Brouillon, partie juridique à rédiger" : "Brouillon, partie de contrôle à rédiger";
+  return { figures, contenu: { genre: `Rapport de veille du marché ${x0.marche} en ligne`, titre: d.theme.nom, sousTitre: france ? `Ce que les Français cherchent, qui leur répond, et ce que le ${ref} en dit` : `Ce que le public cherche (${pays}), qui lui répond, et ce que le ${ref} en dit`,
+    courant: `${d.theme.nom}, ${mois(d.genere_le)}`, pied: `${droit ? "Édition d’essai" : "Brouillon"}. ${x0.pied}`, coverGap: 4000,
+    fiche: [["Thème étudié", d.theme.branche ? `${d.theme.nom} (${d.theme.branche})` : d.theme.nom], ["Secteur", x0.nom], ["Pays", `${pays} (${d.pays.pays_iso}, code ${d.pays.pays_code})`], ["Destinataires", x0.destinataires], ["Période des données", maj(periode)],
+      [legal ? "Droit vérifié au" : "Contrôle effectué au", droit ? jour(droit.verifieLe) + (perime ? ", à revérifier" : "") : "À compléter"], ["Édition", statut]],
+    avant: [{ box: { title: "Comment lire ce rapport", text: [`Chaque sujet est lu trois fois : **la donnée** (ce que montrent les recherches), **le ${ref}** (${legal ? "le texte ou la décision applicable" : "ce que disent les sources officielles"}), puis **le commentaire** (ce que nous en déduisons).`,
+      `Un volume de recherche mesure une curiosité ou un besoin d’information. Il ne mesure pas un nombre ${x0.unites}.`] } },
+    ...(droit ? [] : [{ box: { title: "Ce brouillon est à compléter", text: [`Les chiffres sont remplis automatiquement. Les champs entre crochets et les consignes en vert sont à remplacer par ${x0.relecteur}.`] } }])],
     blocks: blocs } };
 }
 
-module.exports = { construire, mois, jour, pct, n };
+module.exports = { construire, nomPays, mois, jour, pct, n };

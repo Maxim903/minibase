@@ -77,7 +77,9 @@ TABLES: dict[str, dict] = {
         ("cost_a5", "FLOAT64", "Coût A5 (USD)"), ("cost_total", "FLOAT64", "Coût total (USD)"),
         ("params", "STRING", "Paramètres de la collecte (JSON)"),
         ("gcs_uri", "STRING", "Dossier des réponses brutes"),
-        ("loaded_at", "TIMESTAMP", "Date de chargement dans BigQuery")]},
+        ("loaded_at", "TIMESTAMP", "Date de chargement dans BigQuery"),
+        ("secteur", "STRING", "Secteur d'activité (vide = Droit)")],
+        "added": ["secteur"]},
     "notions": {"description": "Notions juridiques de départ et mot-clé interrogé",
                 "cluster": ["notion_id"], "columns": RUN + [
         ("notion_id", "STRING", "id_notion de la taxonomie"),
@@ -285,8 +287,11 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
     scope = {r["keyword_norm"]: r for r in kw_rows if r["in_scope"]}
 
     seed_stems = {n["notion_id"]: {light_stem(t) for t in tokens(n["seed"])} for n in notions}
+    # Chinois, japonais, thaï… s'écrivent sans espaces : la notion est alors cherchée telle quelle dans le mot-clé.
+    seed_norm = {n["notion_id"]: normalize(n["seed"]) for n in notions}
     link_rows = [{**base, **l, "contains_seed": seed_stems[l["notion_id"]]
-                  <= {light_stem(t) for t in tokens(l["keyword_norm"])}}
+                  <= {light_stem(t) for t in tokens(l["keyword_norm"])}
+                  or (not seed_norm[l["notion_id"]].isascii() and seed_norm[l["notion_id"]] in l["keyword_norm"])}
                  for l in universe["links"]]
     found: dict[str, set] = {}
     strong: dict[str, set] = {}
@@ -310,7 +315,7 @@ def build_rows(store: Store) -> dict[str, list[dict]]:
                **{f"cost_{s}": to_float((steps.get(s) or {}).get("cost")) for s in ("a1", "a2", "a3", "a4", "a5")},
                "cost_total": to_float(manifest.get("total_cost")),
                "params": json.dumps(p, ensure_ascii=False), "gcs_uri": store.uri,
-               "loaded_at": bq_ts(now_iso())}
+               "loaded_at": bq_ts(now_iso()), "secteur": p.get("secteur") or "Droit"}
 
     return {"runs": [run_row], "notions": notion_rows, "keywords": kw_rows,
             "keyword_notions": link_rows, "autocomplete": ac_rows, "search_intent": intent_rows,

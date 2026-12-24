@@ -46,6 +46,14 @@ export function validate(action, raw) {
 
 // Libellé lisible de l'exécution, affiché dans le registre (run-name du workflow).
 export function describe(action, p) {
+  const base = libelle(action, p);
+  // Une étude déjà créée garde ses réglages : le secteur et le lieu du formulaire n'y changent rien.
+  if (/^releves/.test(action) || p.run_id) return base;
+  const contexte = [p.secteur && p.secteur !== "Droit" && p.secteur, p.location && p.location !== 2250 && `pays ${p.location}`].filter(Boolean);
+  return [base, ...contexte].filter(Boolean).join(", ");
+}
+
+function libelle(action, p) {
   switch (action) {
     case "keyword_360":
       return `« ${p.keyword} », profondeur ${p.depth}`;

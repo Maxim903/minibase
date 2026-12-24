@@ -57,7 +57,7 @@ const SITE_FILTERS = {
   ecart: ["Plus cités que classés", (s) => s.recherches_ia > s.recherches_google, (a, b) =>
     (b.recherches_ia - b.recherches_google) - (a.recherches_ia - a.recherches_google) || b.recherches_ia - a.recherches_ia],
   absents: ["Classés, jamais cités", (s) => s.recherches_google && !s.recherches_ia, (a, b) => b.recherches_google - a.recherches_google],
-  cabinets: ["Cabinets", (s) => s.famille === "cabinet", (a, b) =>
+  cabinets: ["Cabinets et professionnels", (s) => ["cabinet", "professionnel"].includes(s.famille), (a, b) =>
     (b.recherches_google + b.recherches_ia) - (a.recherches_google + a.recherches_ia)],
   tous: ["Tous les sites", () => true, (a, b) => b.recherches_ia - a.recherches_ia || b.recherches_google - a.recherches_google],
 };
@@ -177,7 +177,7 @@ function renderSynthese() {
   const last = d.passages.at(-1);
   $("vis-content").replaceChildren(
     kpiList([
-      ["Recherches suivies", num(d.recherches.length), etude.domaine || ""],
+      ["Recherches suivies", num(d.recherches.length), [secteurDe(etude), etude.domaine, `lieu ${etude.location_code}`].filter(Boolean).join(", ")],
       ["Passages", num(d.passages.length), last ? `dernier le ${day(last.debut)}` : ""],
       ["Aperçu IA affiché", pct(sum(d.recherches, (r) => r.google_ia), g), `des ${num(g)} relevés Google`],
       ["Mode IA répond", pct(sum(d.recherches, (r) => r.mode_ia), m), `des ${num(m)} relevés`],

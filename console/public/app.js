@@ -44,6 +44,7 @@ function showLogin(message) {
   $("visibilite").hidden = true;
   $("rapports").hidden = true;
   $("notions").hidden = true;
+  $("lieux").hidden = true;
   $("tabs").hidden = true;
   $("logout").hidden = true;
   $("login").hidden = false;
@@ -75,6 +76,15 @@ $("logout").addEventListener("click", async () => {
   showLogin();
 });
 
+/* Secteurs : propositions, un autre nom reste possible. Mêmes noms que rapports/secteurs.json (vérifié par les tests). */
+const SECTEURS = ["Droit", "Santé", "Immobilier", "Banque et assurance", "Tourisme", "Commerce", "Formation"];
+function proposerSecteurs(utilises = []) {
+  const vus = new Map([...SECTEURS, ...utilises].filter(Boolean).map((s) => [s.toLowerCase(), s]));
+  $("secteurs").replaceChildren(...[...vus.values()].map((s) => el("option", { value: s })));
+}
+/** Vide = Droit : c'est le cas de tout ce qui a été collecté avant l'ajout du secteur. */
+const secteurDe = (x) => x?.secteur || "Droit";
+
 /* Actions ----------------------------------------------------------------------- */
 function field(p) {
   const id = `f-${p.__action}-${p.name}`;
@@ -90,6 +100,7 @@ function field(p) {
     Object.assign(attrs, { type: "text", maxlength: p.max_length || 200, placeholder: p.placeholder,
       autocomplete: "off", spellcheck: "false" });
   }
+  if (p.widget === "secteur") attrs.list = "secteurs";
   if (p.default !== undefined && p.default !== null) attrs.value = p.default;
   return el("div", {}, el("label", { for: id, text: p.label }), el("input", attrs));
 }
@@ -115,7 +126,10 @@ function scopeWarning(key, params) {
   };
 }
 
-function confirmLaunch(spec, params, warning = null) {
+const valeurAffichee = (form, p, v) => (p.type === "bool" ? (v ? "oui" : "non")
+  : ["pays", "ville", "lieu"].includes(p.widget) ? window.nomLieu?.(form, v) || String(v) : String(v));
+
+function confirmLaunch(form, spec, params, warning = null) {
   const dialog = $("confirm");
   const box = $("confirm-warning");
   const ack = $("confirm-warning-ack");
@@ -132,7 +146,7 @@ function confirmLaunch(spec, params, warning = null) {
   const list = $("confirm-params");
   list.replaceChildren(...spec.params.filter((p) => p.name in params).flatMap((p) => [
     el("dt", { text: p.label }),
-    el("dd", { text: p.type === "bool" ? (params[p.name] ? "oui" : "non") : String(params[p.name]) }),
+    el("dd", { text: valeurAffichee(form, p, params[p.name]) }),
   ]));
   dialog.showModal();
   return new Promise((resolve) => {
@@ -159,14 +173,14 @@ function renderActions() {
         e.preventDefault();
         const params = collect(form, spec);
         const paid = !/^gratuit/.test(spec.cost);
-        if (paid && !(await confirmLaunch(spec, params, scopeWarning(key, params)))) return;
+        if (paid && !(await confirmLaunch(form, spec, params, scopeWarning(key, params)))) return;
         submit.disabled = true;
         message.hidden = true;
         try {
           const res = await api("/api/dispatch", { method: "POST", body: { action: key, params } });
           message.className = "form-ok";
           const sent = spec.params.filter((p) => p.name in params)
-            .map((p) => `${p.label.replace(/ \(.*\)$/, "")} : ${p.type === "bool" ? (params[p.name] ? "oui" : "non") : params[p.name]}`);
+            .map((p) => `${p.label.replace(/ \(.*\)$/, "")} : ${valeurAffichee(form, p, params[p.name])}`);
           message.textContent = `Lancée : ${res.label || spec.label}. Elle apparaît dans le registre d'ici quelques secondes.`
             + (sent.length ? ` Paramètres envoyés : ${sent.join(" · ")}.` : "");
           setTimeout(refreshRuns, 3000);
@@ -179,7 +193,8 @@ function renderActions() {
           submit.disabled = false;
         }
       });
-      return el("details", { class: "action" },
+      let branche = false;
+      return el("details", { class: "action", ontoggle: (e) => { if (e.target.open && !branche) { branche = true; window.brancherLieux?.(form, spec); } } },
         el("summary", {},
           el("span", { class: "action-name", text: spec.label }),
           el("span", { class: "action-cost", text: spec.cost }),
@@ -615,7 +630,7 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "visibilite", "rapports", "notions", "workspace"]) {
+  for (const v of ["dashboard", "data", "visibilite", "rapports", "notions", "lieux", "workspace"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
@@ -625,6 +640,7 @@ function showView(name) {
   if (name === "visibilite") window.loadVisibiliteView?.();
   if (name === "rapports") window.loadRapportsView?.();
   if (name === "notions") window.loadNotionsView?.();
+  if (name === "lieux") window.loadLieuxView?.();
 }
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
@@ -632,6 +648,7 @@ $("tab-data").addEventListener("click", () => showView("data"));
 $("tab-visibilite").addEventListener("click", () => showView("visibilite"));
 $("tab-rapports").addEventListener("click", () => showView("rapports"));
 $("tab-notions").addEventListener("click", () => showView("notions"));
+$("tab-lieux").addEventListener("click", () => showView("lieux"));
 
 /* Démarrage --------------------------------------------------------------------- */
 async function boot() {
@@ -648,6 +665,7 @@ async function boot() {
   $("login").hidden = true;
   $("tabs").hidden = false;
   $("logout").hidden = false;
+  proposerSecteurs();
   renderActions();
   showView("dashboard");
   refreshRuns();

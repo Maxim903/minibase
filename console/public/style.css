@@ -433,3 +433,14 @@ dialog h2 { font-size: var(--step-2); margin-bottom: 0.5rem; }
 .rap-files { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 .rap-files a { color: var(--greffe); font-weight: 600; white-space: nowrap; }
 .rap-run .progress { padding: 0.5rem 0 0; margin: 0; }
+
+/* Pays, villes et langues ---------------------------------------------------------------- */
+.lieu { display: grid; gap: 0.45rem; margin-bottom: 0.45rem; }
+.lieu select { font: inherit; color: var(--ink); background: #fff; border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.5rem 0.6rem; width: 100%; min-width: 0; }
+.lieu .check, .lieu .hint { margin: 0; font-size: var(--step--1); }
+input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
+.ajouter-ville { margin: 0 0 0.45rem; }
+.lieux-scroll { max-height: 26rem; overflow: auto; }
+.lieux-scroll thead th { position: sticky; top: 0; background: var(--sheet); }
+.lieux-scroll tr.choisi td { background: var(--paper); }
+#lieux-villes { margin-top: 1rem; }

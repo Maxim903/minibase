@@ -1,16 +1,17 @@
 // Référentiel des notions à collecter : table BigQuery referentiel.notions, saisie dans l'onglet « Notions ».
 //   GET  /api/notions                         toutes les notions + dernière demande mesurée (famille A)
 //   POST /api/notions {op: "create", notion}  ajout d'une notion
-//   POST /api/notions {op: "bulk", lignes, categorie, actif}  ajout en lot (une notion par ligne)
+//   POST /api/notions {op: "bulk", lignes, secteur, categorie, actif}  ajout en lot (une notion par ligne)
 //   POST /api/notions {op: "update", id, notion}
 //   POST /api/notions {op: "set_actif", ids, actif}
 //   POST /api/notions {op: "delete", ids}
 // Toutes les valeurs passent en paramètres de requête BigQuery.
+import { createHash } from "node:crypto";
 import { guard } from "../lib/auth.js";
 import { configured, execute, project, query } from "../lib/bigquery.js";
 
 const DATASET = () => process.env.NOTIONS_DATASET || "referentiel";
-const LIMITS = { libelle: 150, requete: 80, categorie: 60, description: 1000, bulk: 300 };
+const LIMITS = { libelle: 150, requete: 80, secteur: 60, categorie: 60, description: 1000, bulk: 300 };
 
 class Invalid extends Error {}
 
@@ -23,8 +24,12 @@ function text(value, label, max, { required = false } = {}) {
 }
 
 export function slug(label) {
-  return label.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  const latin = label.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
     .replace(/['’]/g, " ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
+  // Autres alphabets (arabe, cyrillique, japonais…) : identifiant tiré du libellé lui-même.
+  const texte = label.normalize("NFKC").toLowerCase().trim();
+  if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(texte)) return `n-${createHash("sha1").update(texte).digest("hex").slice(0, 16)}`;
+  return latin;
 }
 
 // Ce qui part chez DataForSEO : la requête, sinon le libellé sans parenthèses (même règle que univers_mots_cles.py).
@@ -36,10 +41,12 @@ function notion(input) {
   const n = {
     libelle: text(input?.libelle, "Libellé", LIMITS.libelle, { required: true }),
     requete: text(input?.requete, "Requête DataForSEO", LIMITS.requete),
+    secteur: text(input?.secteur, "Secteur", LIMITS.secteur) || "Droit",
     categorie: text(input?.categorie, "Catégorie", LIMITS.categorie),
     description: text(input?.description, "Description", LIMITS.description),
     actif: input?.actif !== false,
   };
+  if (/[<>*_[\]·]/.test(n.secteur) || !/\p{L}{3}/u.test(n.secteur)) throw new Invalid("Secteur : au moins trois lettres, sans signe spécial");
   const seed = seedOf(n);
   if (seed.length > 80 || seed.split(" ").length > 10) {
     throw new Invalid(`« ${n.libelle} » : le texte envoyé à DataForSEO doit faire au plus 80 caractères et 10 mots. `
@@ -84,7 +91,7 @@ export default async function handler(req, res) {
         const list = [];
         for (const line of lines) {
           const [libelle, requete = ""] = line.split(/\s*;\s*/);
-          const n = notion({ libelle, requete, categorie: body.categorie, actif: body.actif });
+          const n = notion({ libelle, requete, secteur: body.secteur, categorie: body.categorie, actif: body.actif });
           if (seen.has(slug(n.libelle))) continue;
           seen.add(slug(n.libelle));
           list.push(n);
@@ -98,7 +105,7 @@ export default async function handler(req, res) {
         const [id] = ids([body.id]);
         const n = notion(body.notion);
         const changed = await execute(`UPDATE ${T} SET libelle_notion = @libelle, requete = NULLIF(@requete, ''),
-            categorie = NULLIF(@categorie, ''), description = NULLIF(@description, ''), actif = @actif,
+            secteur = @secteur, categorie = NULLIF(@categorie, ''), description = NULLIF(@description, ''), actif = @actif,
             updated_at = CURRENT_TIMESTAMP() WHERE id_notion = @id`, { ...n, id });
         if (!changed) throw new Invalid("Notion introuvable (supprimée entre-temps ?)");
         return res.status(200).json({ ok: true, message: `Notion modifiée : ${n.libelle}` });
@@ -124,13 +131,13 @@ export default async function handler(req, res) {
 
 // Ajout sans doublon (même identifiant) : renvoie le nombre de notions réellement ajoutées.
 function insert(T, list) {
-  return execute(`INSERT INTO ${T} (id_notion, libelle_notion, requete, categorie, description, actif, created_at, updated_at)
-    SELECT id, @libelles[OFFSET(i)], NULLIF(@requetes[OFFSET(i)], ''), NULLIF(@categories[OFFSET(i)], ''),
+  return execute(`INSERT INTO ${T} (id_notion, libelle_notion, requete, secteur, categorie, description, actif, created_at, updated_at)
+    SELECT id, @libelles[OFFSET(i)], NULLIF(@requetes[OFFSET(i)], ''), @secteurs[OFFSET(i)], NULLIF(@categories[OFFSET(i)], ''),
            NULLIF(@descriptions[OFFSET(i)], ''), @actifs[OFFSET(i)] = 'true', CURRENT_TIMESTAMP(), CURRENT_TIMESTAMP()
     FROM UNNEST(@ids) AS id WITH OFFSET i
     WHERE id NOT IN (SELECT id_notion FROM ${T})`, {
     ids: list.map((n) => slug(n.libelle)), libelles: list.map((n) => n.libelle), requetes: list.map((n) => n.requete),
-    categories: list.map((n) => n.categorie), descriptions: list.map((n) => n.description),
+    secteurs: list.map((n) => n.secteur), categories: list.map((n) => n.categorie), descriptions: list.map((n) => n.description),
     actifs: list.map((n) => String(n.actif)),
   });
 }
@@ -141,7 +148,7 @@ async function list(p, T) {
       SELECT notion_id, ARRAY_AGG(STRUCT(run_id, collected_at, keywords_strong, search_volume_strong)
                                   ORDER BY collected_at DESC LIMIT 1)[OFFSET(0)] AS d
       FROM \`${p}.univers_mots_cles.notions\` GROUP BY notion_id)
-    SELECT n.id_notion, n.libelle_notion, n.requete, n.categorie, n.description, n.actif, n.created_at, n.updated_at,
+    SELECT n.id_notion, n.libelle_notion, n.requete, IFNULL(n.secteur, 'Droit') AS secteur, n.categorie, n.description, n.actif, n.created_at, n.updated_at,
            d.d.run_id AS last_run, d.d.collected_at AS last_collected_at,
            d.d.keywords_strong, d.d.search_volume_strong
     FROM ${T} n LEFT JOIN derniere d ON d.notion_id = n.id_notion

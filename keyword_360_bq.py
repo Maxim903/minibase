@@ -78,7 +78,10 @@ TABLES: dict[str, dict] = {
             ("facet_count", "INT64", "Nombre de facettes thématiques"),
             ("gcs_uri", "STRING", "Dossier des fichiers source dans GCS"),
             ("loaded_at", "TIMESTAMP", "Date de chargement dans BigQuery"),
+            ("secteur", "STRING", "Secteur d'activité (vide = Droit)"),
+            ("serp_location_code", "INT64", "Lieu des résultats Google et des suggestions (vide = le pays)"),
         ],
+        "added": ["secteur", "serp_location_code"],
         "cluster": ["seed"],
     },
     "keywords": {
@@ -268,7 +271,9 @@ def build_rows(src: RunSource, gcs_uri: str) -> dict[str, list[dict]]:
              "total_search_volume": sum(volume_of.values()),
              "facet_count": len(facets),
              "gcs_uri": gcs_uri,
-             "loaded_at": bq_ts(datetime.now(timezone.utc).isoformat())}]
+             "loaded_at": bq_ts(datetime.now(timezone.utc).isoformat()),
+             "secteur": run.get("secteur") or "Droit",
+             "serp_location_code": to_int(raw.get("serp_location_code"))}]
 
     return {"runs": runs, "keywords": keywords, "facets": facets,
             "lexical_terms": lexical, "serp_results": serp}

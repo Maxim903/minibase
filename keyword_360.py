@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import hashlib
 import json
 import os
 import re
@@ -48,6 +49,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from lieux import langue_google, verifier_labs
 from progress import progress
 
 API_BASE = "https://api.dataforseo.com/v3"
@@ -89,9 +91,23 @@ MODIFIERS = {
 # --------------------------------------------------------------------------- #
 # Utilitaires texte
 # --------------------------------------------------------------------------- #
+def _non_latine(c: str) -> bool:
+    return ord(c) >= 0x370 and unicodedata.category(c)[0] == "L" and not unicodedata.name(c, "LATIN").startswith("LATIN")
+
+
 def normalize(text: str) -> str:
-    """Minuscules, sans accents, ponctuation -> espace, espaces compactés."""
+    """Minuscules, sans accents, ponctuation -> espace, espaces compactés.
+    Les autres alphabets (arabe, cyrillique, japonais…) sont conservés : sans cela, leurs mots-clés disparaîtraient."""
     text = unicodedata.normalize("NFKD", text.lower())
+    if any(map(_non_latine, text)):
+        garde, latine = [], False
+        for c in text:
+            if unicodedata.combining(c) and latine:
+                continue  # accent d'une lettre latine
+            if not unicodedata.combining(c):
+                latine = not _non_latine(c)
+            garde.append(c if unicodedata.category(c)[0] in "LMN" else " ")
+        return re.sub(r"\s+", " ", unicodedata.normalize("NFC", "".join(garde))).strip()
     text = "".join(c for c in text if not unicodedata.combining(c))
     text = re.sub(r"[^a-z0-9]+", " ", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -103,6 +119,12 @@ def tokens(text: str) -> list[str]:
 
 def contains_phrase(norm_kw: str, phrase: str) -> bool:
     return re.search(rf"(^| ){re.escape(phrase)}( |$)", norm_kw) is not None
+
+
+def slug_of(text: str) -> str:
+    """Nom de dossier : lettres latines et chiffres ; empreinte stable pour les autres alphabets."""
+    n = normalize(text)
+    return n.replace(" ", "-") if n.isascii() and n else "mot-" + hashlib.sha1((n or text).encode()).hexdigest()[:10]
 
 
 def light_stem(tok: str) -> str:
@@ -153,9 +175,11 @@ class DataForSEO:
 # Collecte
 # --------------------------------------------------------------------------- #
 def collect(api: DataForSEO, seed: str, loc: int, lang: str, depth: int, limit: int,
-            expand: int) -> dict:
+            expand: int, serp_loc: int | None = None) -> dict:
+    # Labs ne connaît que les pays ; les résultats Google et les suggestions acceptent aussi une ville.
+    serp = {"location_code": serp_loc or loc, "language_code": langue_google(lang)}
     base = {"location_code": loc, "language_code": lang}
-    raw: dict = {"seed": seed, "location_code": loc, "language_code": lang}
+    raw: dict = {"seed": seed, "location_code": loc, "language_code": lang, "serp_location_code": serp_loc}
 
     calls = {
         "related_keywords": ("dataforseo_labs/google/related_keywords/live",
@@ -167,9 +191,9 @@ def collect(api: DataForSEO, seed: str, loc: int, lang: str, depth: int, limit: 
         "keyword_ideas": ("dataforseo_labs/google/keyword_ideas/live",
                           {**base, "keywords": [seed], "limit": limit}),
         "serp": ("serp/google/organic/live/advanced",
-                 {**base, "keyword": seed, "depth": 20}),
+                 {**serp, "keyword": seed, "depth": 20}),
         "autocomplete": ("serp/google/autocomplete/live/advanced",
-                         {**base, "keyword": seed}),
+                         {**serp, "keyword": seed}),
     }
     total = len(calls) + max(0, expand)
     for i, (name, (endpoint, task)) in enumerate(calls.items()):
@@ -467,6 +491,8 @@ def main() -> None:
     p.add_argument("keyword", help="mot-clé de départ")
     p.add_argument("--location", type=int, default=2250, help="location_code (2250 = France)")
     p.add_argument("--lang", default="fr", help="language_code (fr, en, …)")
+    p.add_argument("--ville", type=int, help="lieu des résultats Google et des suggestions (défaut : le pays)")
+    p.add_argument("--secteur", default="Droit", help="secteur d'activité, pour classer l'analyse")
     p.add_argument("--depth", type=int, default=2, choices=range(0, 5),
                    help="profondeur du graphe related_keywords (0-4, coût croissant)")
     p.add_argument("--limit", type=int, default=500, help="résultats max par endpoint Labs")
@@ -489,7 +515,7 @@ def main() -> None:
     a = p.parse_args()
 
     seed = a.keyword.strip()
-    slug = normalize(seed).replace(" ", "-") or "seed"
+    slug = slug_of(seed)
     run_id = a.run_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
         sys.exit("--run-id : lettres, chiffres, - et _ uniquement")
@@ -505,12 +531,13 @@ def main() -> None:
         login, pwd = os.getenv("DATAFORSEO_LOGIN"), os.getenv("DATAFORSEO_PASSWORD")
         if not (login and pwd):
             sys.exit("Définissez DATAFORSEO_LOGIN et DATAFORSEO_PASSWORD.")
+        verifier_labs(a.location, a.lang)
         api = DataForSEO(login, pwd)
         print(f"→ Collecte pour « {seed} »", file=sys.stderr)
-        raw = collect(api, seed, a.location, a.lang, a.depth, a.limit, a.expand)
+        raw = collect(api, seed, a.location, a.lang, a.depth, a.limit, a.expand, a.ville)
         cost = api.total_cost
         raw["run"] = {"run_id": run_id, "collected_at": datetime.now(timezone.utc).isoformat(),
-                      "depth": a.depth, "limit": a.limit, "expand": a.expand,
+                      "secteur": a.secteur, "depth": a.depth, "limit": a.limit, "expand": a.expand,
                       "api_cost_usd": round(cost, 4)}
         # Les réponses brutes (payantes) partent dans le bucket tout de suite.
         if gcs:

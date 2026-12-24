@@ -71,7 +71,10 @@ def build_load_sql(project: str, dataset: str, location: str, dataset_descriptio
         out += [f"CREATE TABLE IF NOT EXISTS {ds}.{name} (\n{cols}\n)",
                 f"PARTITION BY DATE({partition})",
                 f"CLUSTER BY {', '.join(t['cluster'])}",
-                f"OPTIONS (description = {sql_str(t['description'])});", ""]
+                f"OPTIONS (description = {sql_str(t['description'])});"]
+        # Colonnes apparues après la création de la table : les anciennes lignes restent vides.
+        out += [f"ALTER TABLE {ds}.{name} ADD COLUMN IF NOT EXISTS {c} {typ} OPTIONS (description = {sql_str(d)});"
+                for c, typ, d in t["columns"] if c in t.get("added", ())] + [""]
 
     for name, t in tables.items():
         if not uris.get(name):

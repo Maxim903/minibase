@@ -31,7 +31,7 @@ from collections import OrderedDict, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from keyword_360 import normalize
+from keyword_360 import STOPWORDS, normalize, slug_of
 from progress import progress
 
 ROOT = Path(__file__).resolve().parent
@@ -40,6 +40,8 @@ PROJECT = os.getenv("GOOGLE_CLOUD_PROJECT", "test-barometre-juridique")
 BUCKET = os.getenv("GCS_BUCKET", "minibase")
 UE = os.getenv("VANTEDGE_LOCATION") or "EU"
 THEMES = json.loads((DOSSIER / "themes.json").read_text(encoding="utf-8"))
+SECTEURS = json.loads((DOSSIER / "secteurs.json").read_text(encoding="utf-8"))
+FRANCE = 2250
 MIN_FORMULATIONS = 10
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
         "novembre", "décembre"]
@@ -53,28 +55,51 @@ class Arret(RuntimeError):
 # Thème
 # --------------------------------------------------------------------------- #
 def slug(texte: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", normalize(texte)).strip("-")[:60].strip("-")
+    n = normalize(texte)
+    return slug_of(texte) if n and not n.isascii() else re.sub(r"[^a-z0-9]+", "-", n).strip("-")[:60].strip("-")
 
 
-def definir_theme(theme: str, mots: str | None = None) -> dict:
+def definir_secteur(nom: str | None) -> dict:
+    """Profil du secteur ; un secteur inconnu emploie le profil commun, sous son propre nom."""
+    nom = (nom or "Droit").strip()
+    connu = SECTEURS.get(slug(nom), {}) if slug(nom) and not slug(nom).startswith("_") else {}
+    nom = connu.get("nom") or nom[:1].upper() + nom[1:]
+    return {**SECTEURS["_autre"], "marche": f"« {nom} »", **connu, "nom": nom, "cle": slug(nom)}
+
+
+def definir_theme(theme: str, mots: str | None = None, secteur: str | None = None) -> dict:
     """Thème connu de themes.json (« licenciement », « Le licenciement »…) ou thème libre."""
     cle = re.sub(r"^(l|la|le|les)-", "", slug(theme))
     if not cle:
         raise Arret("thème vide")
-    connu = THEMES.get(cle, {}) if not cle.startswith("_") else {}
+    profil = definir_secteur(secteur)
+    droit = profil["cle"] == "droit"
+    connu = THEMES.get(cle, {}) if droit and not cle.startswith("_") else {}
     nom = theme.strip()
     liste = [normalize(m) for m in (mots or "").split(";") if normalize(m)]
     liste = liste or connu.get("mots") or [normalize(theme)]
-    if any(len(m) < 3 for m in liste):
+    if any(m.isascii() and len(m) < 3 for m in liste):
         raise Arret("chaque mot à rechercher doit avoir au moins 3 lettres")
     return {"cle": cle, "nom": connu.get("nom") or nom[:1].upper() + nom[1:],
             "sujet": connu.get("sujet") or f"« {nom} »", "branche": connu.get("branche"),
-            "mots": liste, "sous_themes": connu.get("sous_themes") or THEMES["_defaut"]["sous_themes"]}
+            "mots": liste, "secteur": profil,
+            "sous_themes": connu.get("sous_themes") or (THEMES["_defaut"] if droit else profil)["sous_themes"]}
 
 
 def motif(mots: list[str]) -> str:
-    """Expression régulière sûre (texte littéral), en début de mot."""
-    return r"\b(" + "|".join(re.escape(m).replace(r"\ ", " ") for m in mots) + ")"
+    """Expression régulière sûre (texte littéral), en début de mot. Les textes sont normalisés : seuls des espaces
+    séparent les mots. Le chinois, le japonais et le thaï n'en mettent pas : le mot y est cherché partout."""
+    libre = [m for m in mots if SANS_ESPACES.match(m)]
+    debut = [m for m in mots if m not in libre]
+    formes = ([r"(^| )(" + "|".join(map(_litteral, debut)) + ")"] if debut else []) + [_litteral(m) for m in libre]
+    return "|".join(formes)
+
+
+SANS_ESPACES = re.compile(r"[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]")
+
+
+def _litteral(m: str) -> str:
+    return re.escape(m).replace(r"\ ", " ")
 
 
 # --------------------------------------------------------------------------- #
@@ -83,8 +108,10 @@ def motif(mots: list[str]) -> str:
 FAMILLE_A = f"`{PROJECT}.univers_mots_cles"
 VISIBILITE = f"`{PROJECT}.vantedge_etudes"
 
-SQL_COLLECTE = f"""SELECT run_id, DATE(ANY_VALUE(collected_at)) AS jour, COUNT(DISTINCT keyword_norm) AS n
-FROM {FAMILLE_A}.keywords` WHERE in_scope AND REGEXP_CONTAINS(keyword_norm, @motif)
+SQL_COLLECTE = f"""SELECT run_id, DATE(ANY_VALUE(k.collected_at)) AS jour, COUNT(DISTINCT keyword_norm) AS n, ANY_VALUE(r.language_code) AS langue
+FROM {FAMILLE_A}.keywords` k JOIN {FAMILLE_A}.runs` r USING (run_id)
+WHERE r.location_code = @pays AND LOWER(IFNULL(r.secteur, 'Droit')) = LOWER(@secteur)
+  AND in_scope AND REGEXP_CONTAINS(keyword_norm, @motif)
 GROUP BY run_id ORDER BY n DESC, run_id DESC LIMIT 1"""
 SQL_MOTS = f"""WITH k AS (SELECT keyword_norm, ANY_VALUE(keyword) AS keyword, MAX(cpc) AS cpc
   FROM {FAMILLE_A}.keywords` WHERE run_id = @run AND in_scope AND REGEXP_CONTAINS(keyword_norm, @motif) GROUP BY 1),
@@ -97,7 +124,7 @@ SQL_TERRITOIRES = f"""SELECT type_territoire, territoire, keyword_norm, ANY_VALU
 FROM {FAMILLE_A}.volumes_territoires`
 WHERE run_id = @run AND type_territoire IN ('departement', 'ville') AND REGEXP_CONTAINS(keyword_norm, @motif)
 GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"""
-SQL_REQUETES = f"""SELECT e.etude_id, e.creee_le, e.location_code, q.requete_id, q.texte
+SQL_REQUETES = f"""SELECT e.etude_id, e.creee_le, e.location_code, IFNULL(e.secteur, 'Droit') AS secteur, q.requete_id, q.texte
 FROM {VISIBILITE}.etudes` e JOIN {VISIBILITE}.requetes` q USING (etude_id) ORDER BY e.creee_le DESC, q.ordre"""
 SQL_RELEVES = f"""SELECT v.requete_id, v.type_releve, v.appareil, DATE(v.releve_le) AS jour, v.passage_id, v.ia_presente, a.texte
 FROM {VISIBILITE}.releves` v LEFT JOIN {VISIBILITE}.reponses_ia` a USING (releve_id)
@@ -112,32 +139,50 @@ FROM g FULL OUTER JOIN c USING (site) LEFT JOIN {VISIBILITE}.sites` f USING (sit
 ORDER BY ia DESC, google DESC, site"""
 
 
-def lire(theme: dict, etude: str | None = None) -> dict:
+SQL_LIEUX = f"""SELECT location_code, nom, categorie, pays_iso, pays_code, pays_nom
+FROM `{PROJECT}.referentiel.lieux_dataforseo` WHERE location_code IN UNNEST(@codes)"""
+LIEUX_CONNUS = {2250: {"nom": "France", "categorie": "pays", "pays_iso": "FR", "pays_code": 2250, "pays_nom": "France"},
+                1006410: {"nom": "Lyon", "categorie": "ville", "pays_iso": "FR", "pays_code": 2250, "pays_nom": "France"}}
+
+
+def lire(theme: dict, etude: str | None = None, pays: int = FRANCE) -> dict:
     """Toutes les lignes utiles. Les datasets US et UE ne se joignent pas : deux clients."""
+    from google.api_core.exceptions import NotFound
     from google.cloud import bigquery
 
     def requete(sql: str, lieu: str, **params) -> list[dict]:
-        types = [bigquery.ArrayQueryParameter(k, "STRING", v) if isinstance(v, list)
-                 else bigquery.ScalarQueryParameter(k, "STRING", v) for k, v in params.items()]
+        genre = lambda v: "INT64" if isinstance(v, int) else "STRING"  # noqa: E731
+        types = [bigquery.ArrayQueryParameter(k, genre(v[0]) if v else "STRING", v) if isinstance(v, list)
+                 else bigquery.ScalarQueryParameter(k, genre(v), v) for k, v in params.items()]
         job = bigquery.Client(project=PROJECT, location=lieu).query(
             sql, job_config=bigquery.QueryJobConfig(query_parameters=types, labels={"source": "rapport"}))
         return [{k: v.isoformat() if hasattr(v, "isoformat") else v for k, v in dict(r).items()} for r in job.result()]
 
     m = motif(theme["mots"])
     progress("Lecture des recherches", 0, 3)
-    collectes = requete(SQL_COLLECTE, "US", motif=m)
+    etudes = [r for r in requete(SQL_REQUETES, UE) if re.search(m, normalize(r["texte"]))
+              and r["secteur"].strip().lower() == theme["secteur"]["nom"].lower() and (not etude or r["etude_id"] == etude)]
+    lieux = dict(LIEUX_CONNUS)
+    codes = sorted({pays, *(r["location_code"] for r in etudes)} - set(lieux))
+    if codes:
+        try:
+            lieux.update({r["location_code"]: r for r in requete(SQL_LIEUX, "US", codes=codes)})
+        except NotFound:
+            raise Arret("la liste des pays n'est pas encore chargée : lancez d'abord « Pays et villes DataForSEO »") from None
+    if pays not in lieux or lieux[pays]["categorie"] != "pays":
+        raise Arret(f"le code {pays} n'est pas celui d'un pays")
+    collectes = requete(SQL_COLLECTE, "US", motif=m, pays=pays, secteur=theme["secteur"]["nom"])
     if not collectes:
-        raise Arret(f"aucune recherche collectée ne contient {' ou '.join(theme['mots'])}. "
+        raise Arret(f"secteur {theme['secteur']['nom']}, pays {lieux[pays]['pays_nom']} : aucune recherche collectée ne contient {' ou '.join(theme['mots'])}. "
                     "Collectez d'abord ce thème (Famille A), ou essayez d'autres mots")
     run = collectes[0]["run_id"]
-    lignes = {"collecte": collectes[0], "mots": requete(SQL_MOTS, "US", run=run, motif=m),
+    lignes = {"collecte": collectes[0], "pays": lieux[pays], "lieux": {str(k): v for k, v in lieux.items()}, "mots": requete(SQL_MOTS, "US", run=run, motif=m),
               "territoires": requete(SQL_TERRITOIRES, "US", run=run, motif=m)}
     progress("Lecture de la visibilité", 1, 3)
     # L'étude de visibilité est facultative : la plus récente qui contient des recherches du thème.
-    concernees = [r for r in requete(SQL_REQUETES, UE) if re.search(m, normalize(r["texte"]))
-                  and (not etude or r["etude_id"] == etude)]
+    concernees = [r for r in etudes if lieux.get(r["location_code"], {}).get("pays_code") == pays]
     if etude and not concernees:
-        raise Arret(f"l'étude « {etude} » n'existe pas ou ne contient aucune recherche sur ce thème")
+        raise Arret(f"l'étude « {etude} » n'existe pas ou ne contient aucune recherche sur ce thème, dans ce secteur et ce pays")
     if concernees:
         ident = concernees[0]["etude_id"]
         choisies = [r for r in concernees if r["etude_id"] == ident]
@@ -151,6 +196,10 @@ def lire(theme: dict, etude: str | None = None) -> dict:
 # --------------------------------------------------------------------------- #
 # Calculs
 # --------------------------------------------------------------------------- #
+# Mots outils des langues les plus fréquentes : jamais un sous-thème.
+MOTS_COURANTS = set("""de la el los las en y para con por que del al un una como se su es le il lo gli di da per che non con del della dei
+der die das und mit fur von bei ein eine ist im auf zu wie was den dem het een van voor met op te hoe wat is zijn
+o os as do da dos das em no na com como para por the and for with what how you your can are does near from about""".split())
 MOTS_VIDES = set("de du des la le les l d un une pour et a au aux en par sur dans apres".split())
 
 
@@ -185,6 +234,20 @@ def moyenne(m: dict, debut: str) -> float | None:
 
 def evolution(apres: float, avant: float) -> float | None:
     return (apres / avant - 1) * 100 if avant else None
+
+
+def sous_themes_automatiques(retenus: list[dict], theme: dict) -> list[list[str]]:
+    """Hors du français, aucun motif n'est écrit d'avance : les sous-thèmes sont les mots les plus cherchés avec le thème."""
+    propres = {w for m in theme["mots"] for w in m.split()}
+    poids: dict[str, float] = defaultdict(float)
+    emplois: dict[str, int] = defaultdict(int)
+    for u in retenus:
+        for w in set(u["keyword_norm"].split()):
+            if len(w) >= (3 if w.isascii() else 2) and w not in STOPWORDS | MOTS_COURANTS and not w.isdigit() and not any(w.startswith(p) for p in propres):
+                poids[w] += u["a"]
+                emplois[w] += 1
+    mots = [w for w in sorted(poids, key=lambda w: (-poids[w], w)) if emplois[w] >= 2][:6]
+    return [[f"mot-{i}", f"Avec « {w} »", rf"(^| ){_litteral(w)}( |$)"] for i, w in enumerate(mots, 1)]
 
 
 def calculer(theme: dict, lignes: dict) -> dict:
@@ -252,6 +315,9 @@ def calculer(theme: dict, lignes: dict) -> dict:
                          "poursuite": annees[-1]["total"] * (1 + tendance / 100) if tendance is not None else None}
 
     # Sous-thèmes : chaque formulation dans un seul, le premier dont le motif correspond.
+    langue = lignes["collecte"].get("langue") or "fr"
+    if langue != "fr":
+        theme = {**theme, "sous_themes": sous_themes_automatiques(retenus, theme)}
     groupes = {cle: {"cle": cle, "nom": nom, "a": 0.0, "p": 0.0, "clic": [], "mots": []}
                for cle, nom, _ in theme["sous_themes"]}
     groupes["autres"] = {"cle": "autres", "nom": "Autres formulations", "a": 0.0, "p": 0.0, "clic": [], "mots": []}
@@ -284,6 +350,8 @@ def calculer(theme: dict, lignes: dict) -> dict:
                if u["a"] >= 100 and u["a"] >= 1.2 * u["p"]][:7]
 
     res = {"theme": {k: theme[k] for k in ("cle", "nom", "sujet", "branche", "mots")},
+           "secteur": {k: v for k, v in theme["secteur"].items() if k != "sous_themes"},
+           "pays": lignes.get("pays") or LIEUX_CONNUS[FRANCE], "langue": langue,
            "collecte": lignes["collecte"], "fin": fin, "debut": mois[0], "formulations": len(mots), "uniques": len(uniques),
            "comparables": len(retenus), "constantes": len(constants), "serie": serie,
            "rupture": mois[rupture] if rupture is not None else None, "annees": annees, "saison": saison,
@@ -331,10 +399,12 @@ def visibilite(lignes: dict) -> dict | None:
             if cle not in reponses or r["jour"] >= reponses[cle]["jour"]:
                 reponses[cle] = {"requete": texte[r["requete_id"]], "surface": "Mode IA" if r["type_releve"] == "mode_ia" else "Aperçu IA",
                                  "jour": r["jour"], "extrait": extrait(r["texte"])}
-    lieux = {"1006410": "Lyon", "2250": "France entière"}
     code = str(lignes["requetes"][0]["location_code"])
+    lieu = (lignes.get("lieux") or {str(k): v for k, v in LIEUX_CONNUS.items()}).get(code)
+    nom_lieu = f"lieu {code}" if not lieu else lieu["nom"] if lieu["categorie"] != "pays" else (
+        "France entière" if code == str(FRANCE) else "tout le pays")
     sites = [{"site": s["site"], "famille": s["famille"], "google": int(s["google"]), "ia": int(s["ia"])} for s in lignes["sites"]]
-    return {"etude": lignes["requetes"][0]["etude_id"], "lieu": lieux.get(code, f"lieu {code}"), "recherches": list(texte.values()),
+    return {"etude": lignes["requetes"][0]["etude_id"], "lieu": nom_lieu, "recherches": list(texte.values()),
             "passages": len({r["passage_id"] for r in releves}), "jours": [min(r["jour"] for r in releves), max(r["jour"] for r in releves)],
             "sites": sites, "reponses": [reponses[k] for k in sorted(reponses, key=lambda k: (list(texte).index(k[0]), k[1]))]}
 
@@ -400,20 +470,22 @@ def pages_du_sommaire(pdf: Path, titres: list[list[str]]) -> tuple[dict, int]:
     trouve = {}
     for titre, ident in titres:
         for i, page in enumerate(pages[2:], 3):  # couverture et sommaire exclus
-            if any(net(li) == net(titre) for li in page.splitlines()):
+            # Un titre long occupe deux lignes.
+            li = [x.strip() for x in page.splitlines() if x.strip()]
+            if net(titre) in {net(x) for x in li} | {net(f"{x} {y}") for x, y in zip(li, li[1:])}:
                 trouve[ident] = i
                 break
     return trouve, len(pages)
 
 
-def fabriquer(donnees: dict | None, dossier: Path, nom: str) -> dict:
+def fabriquer(donnees: dict | None, dossier: Path, nom: str, secteur: dict | None = None) -> dict:
     """Deux passes : la première donne les numéros de page, la seconde les écrit dans le sommaire."""
     dossier.mkdir(parents=True, exist_ok=True)
     entree, docx = dossier / "donnees.json", dossier / f"{nom}.docx"
     pages: dict = {}
     for passe in (1, 2):
         progress("Mise en page", passe, 2, force=True)
-        entree.write_text(json.dumps({"donnees": donnees, "pages": pages}, ensure_ascii=False, indent=1), encoding="utf-8")
+        entree.write_text(json.dumps({"donnees": donnees, "pages": pages, "secteur": secteur or definir_secteur(None)}, ensure_ascii=False, indent=1), encoding="utf-8")
         infos = json.loads(executer(["node", str(DOSSIER / "generer.js"), str(entree), str(docx)]).splitlines()[-1])
         corriger_signets(docx)
         pages, total = pages_du_sommaire(convertir_pdf(docx), infos["titres"])
@@ -437,6 +509,8 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--theme")
     p.add_argument("--mots", help="mots à rechercher, séparés par des points-virgules (défaut : le thème)")
+    p.add_argument("--secteur", default="Droit", help="secteur des données et vocabulaire du rapport")
+    p.add_argument("--location", type=int, default=FRANCE, help="code du pays (2250 = France)")
     p.add_argument("--etude", help="étude de visibilité (défaut : la plus récente sur ce thème)")
     p.add_argument("--modele", action="store_true", help="modèle vierge, sans données")
     p.add_argument("--id", default=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S"))
@@ -446,20 +520,22 @@ def main() -> int:
     if not a.modele and not a.theme:
         p.error("--theme ou --modele")
     try:
+        secteur = definir_secteur(a.secteur)
         if a.modele:
             theme, donnees = {"cle": "modele", "nom": "Modèle vierge"}, None
-            nom = "Vantedge-Modele-de-rapport"
+            nom = "Vantedge-Modele-de-rapport" + ("" if secteur["cle"] == "droit" else f"-{secteur['cle']}")
         else:
-            theme = definir_theme(a.theme, a.mots)
+            theme = definir_theme(a.theme, a.mots, a.secteur)
             nom = f"Vantedge-Rapport-{theme['cle']}"
-            lignes = json.loads(a.lignes.read_text(encoding="utf-8")) if a.lignes else lire(theme, a.etude)
+            lignes = json.loads(a.lignes.read_text(encoding="utf-8")) if a.lignes else lire(theme, a.etude, a.location)
             donnees = calculer(theme, lignes)
             donnees["genere_le"] = date.today().isoformat()
         dossier = ROOT / "resultats" / "rapports" / theme["cle"] / a.id
         meta = {"id": a.id, "theme": theme["cle"], "nom": theme["nom"],
-                "cree_le": datetime.now(timezone.utc).isoformat(timespec="seconds"), **fabriquer(donnees, dossier, nom)}
+                "cree_le": datetime.now(timezone.utc).isoformat(timespec="seconds"), "secteur": secteur["nom"],
+                **fabriquer(donnees, dossier, nom, secteur)}
         if donnees:
-            meta.update(fin=donnees["fin"], formulations=donnees["comparables"], recherches=round(donnees["ensemble"]["mois"]),
+            meta.update(pays=donnees["pays"], langue=donnees["langue"], fin=donnees["fin"], formulations=donnees["comparables"], recherches=round(donnees["ensemble"]["mois"]),
                         evolution=round(donnees["ensemble"]["evolution"] or 0, 1),
                         etude=(donnees["visibilite"] or {}).get("etude"), ecartes=[e["mot"] for e in donnees["ecartes"]])
         (dossier / "rapport.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")

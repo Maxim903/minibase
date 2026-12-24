@@ -12,12 +12,15 @@ function downloadLink(f) {
 }
 
 function renderReports({ rapports, total }) {
-  const etat = (r) => (r.theme === "modele" ? "À remplir" : r.droit ? "Partie juridique remplie, à valider" : "Brouillon, partie juridique à rédiger");
+  const juridique = (r) => secteurDe(r) === "Droit";
+  const etat = (r) => (r.theme === "modele" ? "À remplir" : r.droit ? "Partie juridique remplie, à valider"
+    : `Brouillon, partie ${juridique(r) ? "juridique" : "de contrôle"} à rédiger`);
+  const contexte = (r) => [secteurDe(r), r.theme === "modele" ? "" : traduit(nomsPays, r.pays?.pays_iso || "FR", "France")].filter(Boolean).join(", ");
   const body = rapports.length
     ? el("div", { class: "table-wrap" }, el("table", { class: "result-table" },
-      el("thead", {}, el("tr", {}, ["Rapport", "Télécharger", "État", "Pages", "Fabriqué le"].map((c) => el("th", { scope: "col", class: c === "Pages" ? "num" : null, text: c })))),
+      el("thead", {}, el("tr", {}, ["Rapport", "Télécharger", "Secteur et pays", "État", "Pages", "Fabriqué le"].map((c) => el("th", { scope: "col", class: c === "Pages" ? "num" : null, text: c })))),
       el("tbody", {}, rapports.map((r) => el("tr", {},
-        el("td", {}, el("strong", { text: r.nom || r.theme })), el("td", {}, el("span", { class: "rap-files" }, r.fichiers.map(downloadLink))), el("td", { text: etat(r) }),
+        el("td", {}, el("strong", { text: r.nom || r.theme })), el("td", {}, el("span", { class: "rap-files" }, r.fichiers.map(downloadLink))), el("td", { text: contexte(r) }), el("td", { text: etat(r) }),
         el("td", { class: "num", text: num(r.pages) }), el("td", { text: dateFmt.format(new Date(r.cree_le)) }))))))
     : el("p", { class: "empty", text: "Aucun rapport pour l'instant. Ouvrez « Rapport sur un thème » ci-dessus, tapez un thème et lancez." });
   $("rap-list").replaceChildren(panel("Rapports à télécharger", body, true));

@@ -6,21 +6,23 @@ const fs = require("fs"), path = require("path");
 const G = require("./graphiques.js");
 const { composer } = require("./mise-en-page.js");
 
-/** Partie juridique rédigée et sourcée du thème, si elle existe. */
-function contenuJuridique(cle) {
+/** Partie de contrôle rédigée et sourcée du thème, si elle existe. */
+function contenuJuridique({ theme: { cle }, secteur, pays }) {
   if (!/^[a-z0-9-]{1,60}$/.test(cle)) throw new Error("thème invalide");
   const fichier = path.join(__dirname, "contenus", `${cle}.js`);
-  return fs.existsSync(fichier) ? require(fichier) : null;
+  const contenu = fs.existsSync(fichier) ? require(fichier) : null;
+  // Une partie rédigée ne vaut que pour son secteur et son pays (par défaut : droit, France).
+  return contenu && (contenu.secteur || "droit") === secteur.cle && (contenu.pays || 2250) === pays.pays_code ? contenu : null;
 }
 
 async function main([entree, sortie]) {
-  const { donnees, pages } = JSON.parse(fs.readFileSync(entree, "utf8"));
+  const { donnees, pages, secteur } = JSON.parse(fs.readFileSync(entree, "utf8"));
   let contenu, figures, droit = null;
   if (donnees) {
-    droit = contenuJuridique(donnees.theme.cle);
+    droit = contenuJuridique(donnees);
     ({ contenu, figures } = require("./rapport.js").construire(donnees, droit));
   } else {
-    contenu = require("./modele.js");
+    contenu = require("./modele.js")(secteur);
     figures = {
       p1: G.emplacement("Insérer ici : Courbe mensuelle sur 60 mois", "Périmètre constant de formulations, hors termes anormaux"),
       p2: G.emplacement("Insérer ici : Barres horizontales par sous-thème", "Recherches mensuelles moyennes, 12 derniers mois"),

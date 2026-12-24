@@ -46,12 +46,14 @@ TABLES_ETUDE: dict[str, dict] = {
     "etudes": {"description": "Une ligne par étude", "cluster": ["etude_id"], "columns": ETUDE + [
         ("client_no", "STRING", "Numéro de client (jamais de nom)"),
         ("offre", "STRING", "synthese, etude, diagnostic ou suivi"),
-        ("domaine", "STRING", "Domaine juridique"),
+        ("domaine", "STRING", "Domaine au sein du secteur"),
         ("location_code", "INT64", "Lieu des relevés (code DataForSEO)"),
         ("langue", "STRING", "Langue"),
         ("appareils", "ARRAY<STRING>", "Appareils simulés"),
         ("profondeur", "INT64", "Nombre de résultats Google demandés"),
-        ("nb_requetes", "INT64", "Nombre de recherches")]},
+        ("nb_requetes", "INT64", "Nombre de recherches"),
+        ("secteur", "STRING", "Secteur d'activité (vide = Droit)")],
+        "added": ["secteur"]},
     "requetes": {"description": "Une ligne par recherche d'une étude", "cluster": ["etude_id", "requete_id"],
                  "columns": ETUDE + [
         ("requete_id", "STRING", "Identifiant de la recherche, identique d'une étude à l'autre"),
@@ -97,7 +99,7 @@ PUBLICS = ("service-public.fr", "justice.fr", "conseil-etat.fr", "courdecassatio
 def famille_sql(col: str = "site") -> str:
     def dans(sites) -> str:
         return " OR ".join(f"{col} = {sql_str(s)} OR ENDS_WITH({col}, {sql_str('.' + s)})" for s in sites)
-    return (f"CASE WHEN {col} = 'gouv.fr' OR ENDS_WITH({col}, '.gouv.fr') OR {dans(PUBLICS)} THEN 'site public' "
+    return (f"CASE WHEN {col} = 'gouv.fr' OR ENDS_WITH({col}, '.gouv.fr') OR REGEXP_CONTAINS({col}, r'(^|\.)(gov|gob|gouv|govt|admin)(\.[a-z]{{2}})?$') OR {dans(PUBLICS)} THEN 'site public' "
             f"WHEN {dans(ANNUAIRES)} THEN 'annuaire' WHEN REGEXP_CONTAINS({col}, r'avocat') THEN 'cabinet' END")
 
 
@@ -105,7 +107,7 @@ def sites_sql(ds: str, passages: list[str]) -> str:
     keys = ", ".join(sql_str(p) for p in passages)
     return f"""CREATE TABLE IF NOT EXISTS {ds}.sites (
   site STRING NOT NULL OPTIONS (description = 'Domaine, sans www'),
-  famille STRING OPTIONS (description = 'cabinet, annuaire, site public, média ou autre'),
+  famille STRING OPTIONS (description = 'cabinet, professionnel, annuaire, site public, média ou autre'),
   nom STRING, ville STRING,
   verifie_le DATE OPTIONS (description = 'Date de vérification humaine (vide = famille seulement proposée)'))
 OPTIONS (description = 'Famille de chaque site, entretenue par l\\'équipe : le chargement ajoute, il ne modifie jamais');
@@ -186,7 +188,7 @@ def etude_rows(etude: dict) -> dict[str, list[dict]]:
     base = {"etude_id": etude["etude_id"], "creee_le": bq_ts(etude["creee_le"])}
     return {"etudes": [{**base, **{k: etude[k] for k in ("client_no", "offre", "domaine", "location_code", "langue",
                                                          "appareils", "profondeur")},
-                        "nb_requetes": len(etude["requetes"])}],
+                        "nb_requetes": len(etude["requetes"]), "secteur": etude.get("secteur") or "Droit"}],
             "requetes": [{**base, **{k: r[k] for k in ("requete_id", "ordre", "texte", "domaine", "theme",
                                                        "sous_theme", "validee_le")}} for r in etude["requetes"]]}
 
