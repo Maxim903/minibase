@@ -116,7 +116,7 @@
     "group": "Mots du client",
     "label": "Collecter les mots du client",
     "description": "Trouve comment le public nomme un problème sans connaître le terme professionnel. Une expression n'est gardée que si elle mène, dans Google, à des pages du thème. Le résultat remplit la partie « Les mots du client, les mots du droit » du rapport.",
-    "cost": "≈ 0,75 $ au plus",
+    "cost": "≈ 0,86 $ au plus",
     "params": [
       {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
       {"name": "theme", "label": "Thème", "type": "string", "required": true, "max_length": 60, "pattern": "^[^<>*_\\[\\]]*[A-Za-zÀ-ÿ]{3}[^<>*_\\[\\]]*$", "placeholder": "ex. : licenciement, accident du travail"},

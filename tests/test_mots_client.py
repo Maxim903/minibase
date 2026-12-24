@@ -2,7 +2,9 @@
 import argparse
 import sys
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -28,7 +30,7 @@ class FauxApi:
     def get(self, _):
         return {"result": [{"model_name": m} for m in ("gemini-3.6-flash", "gemini-3.10-flash", "gemini-4-pro", "gemini-9-flash-lite")]}
 
-    def live(self, endpoint, t):
+    def live(self, endpoint, t, prevu=0.0):
         self.spent += 0.002
         self.appels.append((endpoint, t))
         if endpoint == mc.SERP:
@@ -75,10 +77,27 @@ class Regles(unittest.TestCase):
     def test_estimation(self):
         cmd, _ = run_action.plan("mots_client_estimation", run_action.validate("mots_client_estimation", {"theme": "licenciement"}))
         self.assertIn("--dry-run", cmd[0])
-        self.assertLess(mc.estimer(9, 10, 40, True, True)["total"], 0.8)
+        self.assertLess(mc.estimer(9, 10, 40, True, True)["total"], 0.9)
 
 
 class Parcours(unittest.TestCase):
+    def test_appels_simultanes_sous_le_plafond(self):
+        api = DataForSEO("a", "b", 0.01)
+
+        def reponse(*_):
+            time.sleep(0.05)
+            api.spent += 0.004
+            return {"tasks": [{"status_code": 20000}]}
+
+        def un(_):
+            try:
+                return bool(api.live("x", {}, 0.004))
+            except mc.BudgetExceeded:
+                return False
+        with mock.patch.object(api, "_request", reponse), ThreadPoolExecutor(8) as pool:
+            self.assertEqual(sum(pool.map(un, range(8))), 2)
+        self.assertLessEqual(api.spent, 0.01)
+
     def test_adresses_masquees_par_google(self):
         cachee = {"url": "https://google.com/goto?url=CAES", "breadcrumb": "https://www.cfdt.fr › mes-droits", "title": "J'ai un entretien"}
         claire = {**cachee, "url": "https://www.cfdt.fr/mes-droits/x"}
@@ -120,7 +139,7 @@ class Parcours(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             vrai = FauxApi.live
 
-            def live(api, endpoint, x):
+            def live(api, endpoint, x, prevu=0.0):
                 if endpoint == mc.SERP and x.get("keyword") == "mis à la porte":
                     raise mc.BudgetExceeded("plafond")
                 return vrai(api, endpoint, x)

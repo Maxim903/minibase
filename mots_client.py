@@ -45,7 +45,7 @@ RANG_MAX = 20           # C2 : la page doit être dans les vingt premiers résul
 MOTS_PAR_PAGE = 300     # les expressions du public sont peu cherchées : il faut descendre dans la liste
 SUGGESTIONS = 20        # C4 : propositions complétées par Google
 WORKERS = 8
-PRIX = {"serp": 0.002, "labs_task": 0.012, "labs_item": 0.00012, "suggestion": 0.002, "volumes": 0.09,
+PRIX = {"serp": 0.004, "labs_task": 0.012, "labs_item": 0.00012, "suggestion": 0.002, "volumes": 0.09,
         "ia": 0.05}     # ia : plafond prudent par question, le coût réel est de l'ordre du centime
 
 # Première personne : signe le plus sûr que la recherche vient de celui qui vit le problème.
@@ -217,6 +217,11 @@ class Collecte:
         self.erreurs: list[str] = []
         self.laissees = 0
 
+    @staticmethod
+    def prix(endpoint: str) -> float:
+        return {SERP: PRIX["serp"], LABS: PRIX["labs_task"] + MOTS_PAR_PAGE * PRIX["labs_item"], SUGGEST: PRIX["suggestion"],
+                ADS: PRIX["volumes"]}.get(endpoint, PRIX["ia"])
+
     def appel(self, nom: str, endpoint: str, tache: dict, lieu: bool = True) -> list[dict]:
         """Une tâche payante, relue du stockage si elle a déjà réussi. Une erreur isolée n'arrête pas la collecte."""
         deja = self.store.read(f"{nom}.json")
@@ -225,7 +230,7 @@ class Collecte:
         if deja and deja.get("status_code") in (20000, 40102):
             return deja["result"]
         try:
-            t = self.api.live(endpoint, {**(self.base if lieu else {}), **tache})
+            t = self.api.live(endpoint, {**(self.base if lieu else {}), **tache}, self.prix(endpoint))
         except (ApiFatal, BudgetExceeded):
             raise
         except RuntimeError as exc:
@@ -334,7 +339,10 @@ def collecter(c: Collecte, theme: dict, a) -> dict:
     mesures = {normalize(r.get("keyword") or ""): r.get("search_volume") for f in c.store.list("c5") for r in (c.store.read(f"c5/{f}") or {}).get("result") or []}
     lot = sorted(x["expression"] for x in cands.values() if x["volume"] is None and x["norm"] not in mesures)[:1000]
     if lot:
-        mesures.update({normalize(r.get("keyword") or ""): r.get("search_volume") for r in c.appel(f"c5/{hash_stable(str(lot))}", ADS, {"keywords": lot})})
+        try:
+            mesures.update({normalize(r.get("keyword") or ""): r.get("search_volume") for r in c.appel(f"c5/{hash_stable(str(lot))}", ADS, {"keywords": lot})})
+        except BudgetExceeded:
+            c.erreurs.append(f"plafond atteint : volume de {len(lot)} expression(s) non mesuré")
     for x in cands.values():
         if x["volume"] is None:
             x["volume"] = mesures.get(x["norm"])

@@ -115,6 +115,7 @@ class DataForSEO:
         self.headers = {"Authorization": f"Basic {token}", "Content-Type": "application/json"}
         self.max_cost = max_cost
         self.spent = spent
+        self.engage = 0.0  # coût prévu des appels en cours : des appels simultanés ne dépassent pas le plafond
         self._lock = threading.Lock()
 
     def _request(self, endpoint: str, body=None, retries: int = 4) -> dict:
@@ -146,15 +147,22 @@ class DataForSEO:
         return payload
 
     def guard(self, upcoming: float = 0.0) -> None:
-        if self.spent + upcoming > self.max_cost:
+        if self.spent + self.engage + upcoming > self.max_cost:
             raise BudgetExceeded(f"plafond atteint : {self.spent:.2f} $ dépensés, "
                                  f"+{upcoming:.2f} $ prévus > --max-cost {self.max_cost:.2f} $")
 
-    def live(self, endpoint: str, task: dict) -> dict:
-        """Une tâche live ; renvoie la tâche (status_code, cost, result…). Une panne passagère est réessayée deux fois."""
+    def live(self, endpoint: str, task: dict, prevu: float = 0.0) -> dict:
+        """Une tâche live ; renvoie la tâche (status_code, cost, result…). Une panne passagère est réessayée deux fois.
+        prevu : coût maximal de l'appel, réservé sur le plafond pendant qu'il est en cours."""
         for attente in (2, 5, None):
-            self.guard()
-            t = self._request(endpoint, [task])["tasks"][0]
+            with self._lock:
+                self.guard(prevu)
+                self.engage += prevu
+            try:
+                t = self._request(endpoint, [task])["tasks"][0]
+            finally:
+                with self._lock:
+                    self.engage -= prevu
             if t.get("status_code") not in PASSAGERS or attente is None:
                 return t
             time.sleep(attente)
