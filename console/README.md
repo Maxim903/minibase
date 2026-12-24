@@ -141,6 +141,20 @@ GRANT `roles/bigquery.dataEditor` ON SCHEMA `test-barometre-juridique.referentie
   TO "serviceAccount:console-lecture@test-barometre-juridique.iam.gserviceaccount.com";
 ```
 
+Base créée avant l'ajout du secteur : ajouter les colonnes **avant** de mettre la console à jour, sinon les onglets
+*Notions*, *Données* et *Visibilité* s'arrêtent sur une erreur. Les anciennes lignes sont lues comme « Droit ».
+
+```sql
+ALTER TABLE `test-barometre-juridique.referentiel.notions` ADD COLUMN IF NOT EXISTS secteur STRING;
+ALTER TABLE `test-barometre-juridique.univers_mots_cles.runs` ADD COLUMN IF NOT EXISTS secteur STRING;
+ALTER TABLE `test-barometre-juridique.keyword_360.runs` ADD COLUMN IF NOT EXISTS secteur STRING,
+  ADD COLUMN IF NOT EXISTS serp_location_code INT64;
+-- Dataset en Europe : à lancer à part.
+ALTER TABLE `test-barometre-juridique.vantedge_etudes.etudes` ADD COLUMN IF NOT EXISTS secteur STRING;
+```
+
+Pour les collectes et les relevés, le chargement suivant dans BigQuery ajoute aussi ces colonnes.
+
 L'ancienne taxonomie (`taximonie_juridique.notions_juridiques`) reste utilisable en ligne de commande avec
 `--notions-bq`. Variable facultative : `NOTIONS_DATASET` (défaut `referentiel`).
 
