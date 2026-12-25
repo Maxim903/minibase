@@ -26,7 +26,7 @@ const AIDE_CHAMPS = {
   "famille_a_bq.target": "« all » recharge tout. Sinon, collez l'identifiant d'une collecte.",
   "releves_bq.target": "« all » recharge tout. Sinon, une étude, ou une étude et son passage.",
   "max_notions": "Limite le nombre de notions, utile pour un essai. Vide = toutes les notions actives.",
-  "match": "Un mot contenu dans le libellé des notions à prendre. Le signe | veut dire « ou » : licenciement|rupture.",
+  "match": "Tapez les premières lettres d'une notion, puis choisissez-la dans la liste. Le signe | en ajoute une autre. Une notion prend aussi celles dont le libellé la contient.",
   "min_volume": "Sous ce nombre de recherches par mois, le mot-clé n'a ni intention ni historique.",
   "run_id": "Vide pour une nouvelle collecte. Sinon, l'identifiant de la collecte à poursuivre.",
   "steps": "a1 formulations, a2 suggestions de Google, a3 intention, a4 volumes officiels, a5 historique, a6 territoires. Retirez a6 pour un petit essai : elle coûte environ 8 $.",

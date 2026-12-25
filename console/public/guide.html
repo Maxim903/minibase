@@ -32,7 +32,7 @@
   <p>Exemple avec le thème « licenciement », en France. Comptez moins de 2 $ avec trois notions, si vous suivez l'étape 3.</p>
   <ol class="g-etapes">
     <li><strong>Ajoutez trois notions</strong> dans <button type="button" data-vue="notions">Notions</button>, par exemple « Licenciement abusif », « Licenciement économique » et « Indemnité de licenciement ». Laissez-les actives.</li>
-    <li><strong>Ouvrez <button type="button" data-lancer="famille_a_estimation">Estimer le coût</button></strong>. Dans « Filtre sur le libellé », tapez <code>licenciement</code>, pour ne prendre que ces notions.</li>
+    <li><strong>Ouvrez <button type="button" data-lancer="famille_a_estimation">Estimer le coût</button></strong>. Dans « Filtre », tapez <code>lic</code> : la liste de vos notions apparaît. Choisissez-les une à une ; la ligne sous le champ dit lesquelles seront collectées.</li>
     <li><strong>Retirez l'étape a6</strong> : dans « Étapes à chiffrer », laissez <code>a1,a2,a3,a4,a5</code>. L'étape a6 mesure chaque département et coûte environ 8 $ à elle seule.</li>
     <li><strong>Lancez l'estimation</strong>, puis cliquez sur sa ligne dans le registre pour lire le prix.</li>
     <li><strong>Ouvrez <button type="button" data-lancer="famille_a_collecte">Lancer / reprendre la collecte</button></strong>, remettez exactement les mêmes réglages, et mettez un plafond juste au-dessus de l'estimation. Laissez « Charger ensuite dans BigQuery » coché.</li>
@@ -221,7 +221,7 @@
 <section class="g-partie" id="g-problemes"><h3>14. En cas de problème</h3>
   <dl class="g-liste g-large">
     <dt>« Aucune notion active du secteur… »</dt><dd>Ajoutez ou activez des notions dans ce secteur, ou vérifiez l'orthographe du secteur.</dd>
-    <dt>« Aucune notion sélectionnée »</dt><dd>Votre filtre ne correspond à aucun libellé. Essayez un mot plus court.</dd>
+    <dt>« Aucune notion sélectionnée »</dt><dd>Votre filtre ne correspond à aucune notion active du secteur. Tapez les premières lettres et choisissez dans la liste, ou ajoutez la notion dans l'onglet Notions.</dd>
     <dt>Le plafond bloque la collecte</dt><dd>Reprenez avec un plafond plus haut, ou réduisez les étapes et le nombre de notions. Un passage de visibilité trop cher ne démarre pas du tout.</dd>
     <dt>Ma collecte n'apparaît pas dans Données</dt><dd>Cliquez sur « Actualiser ». Si elle manque encore, regardez « Contenu des données » dans le tableau de bord et chargez-la.</dd>
     <dt>« Aucune recherche collectée ne contient… »</dt><dd>Le rapport ne trouve pas ce thème dans ce secteur et ce pays. Vérifiez les trois, ou collectez d'abord.</dd>
