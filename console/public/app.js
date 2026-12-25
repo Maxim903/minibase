@@ -195,7 +195,7 @@ function renderActions() {
         }
       });
       let branche = false;
-      return el("details", { class: "action", ontoggle: (e) => { if (e.target.open && !branche) { branche = true; window.brancherLieux?.(form, spec); } } },
+      return el("details", { class: "action", ontoggle: (e) => { if (e.target.open && !branche) { branche = true; window.brancherLieux?.(form, spec); window.brancherNotions?.(form, spec); } } },
         el("summary", {},
           el("span", { class: "action-name", text: spec.label }),
           el("span", { class: "action-cost", text: spec.cost }),

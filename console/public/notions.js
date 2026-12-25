@@ -349,3 +349,112 @@ editForm.addEventListener("submit", async (e) => {
     await loadNotions(true);
   } catch (err) { say(editStatus, false, err.message); }
 });
+
+/* Filtre des collectes : liste des notions dès les premières lettres ------------------------------------ */
+const sansAccents = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "'").toLowerCase();
+const litteral = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Notions à proposer : d'abord celles qui commencent par la saisie, puis celles dont un autre mot commence ainsi. */
+function proposerNotions(notions, saisie) {
+  const q = sansAccents(saisie).trim();
+  const rang = (n) => {
+    const l = sansAccents(n.libelle_notion);
+    return l.startsWith(q) ? 0 : l.split(/[^\p{L}\p{N}]+/u).some((mot, i, mots) => mots.slice(i).join(" ").startsWith(q.replace(/[^\p{L}\p{N}]+/gu, " "))) ? 1 : 2;
+  };
+  return notions.map((n) => [rang(n), n]).filter(([r]) => r < 2)
+    .sort((a, b) => a[0] - b[0] || a[1].libelle_notion.localeCompare(b[1].libelle_notion, "fr")).map(([, n]) => n);
+}
+
+function brancherNotions(form, spec) {
+  const p = spec.params.find((x) => x.widget === "notions");
+  if (!p) return;
+  const input = form.elements[p.name], secteur = form.elements.secteur;
+  const liste = el("ul", { id: `${input.id}-liste`, class: "propositions", role: "listbox", "aria-label": "Notions", hidden: true });
+  const bilan = el("p", { id: `${input.id}-bilan`, class: "hint", role: "status" });
+  const cadre = el("div", { class: "avec-propositions" });
+  input.replaceWith(cadre);
+  cadre.append(input, liste);
+  cadre.after(bilan);
+  for (const [k, v] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": liste.id, "aria-describedby": bilan.id })) input.setAttribute(k, v);
+  let actif = -1, choix = [];
+
+  const actives = () => notionsState.rows.filter((n) => n.actif && secteurDe(n).toLowerCase() === (secteur?.value.trim() || "Droit").toLowerCase());
+  // Le « | » sépare plusieurs notions : on complète celle où se trouve le curseur.
+  const morceau = () => {
+    const v = input.value, c = input.selectionStart ?? v.length;
+    const debut = v.lastIndexOf("|", c - 1) + 1, fin = v.indexOf("|", c);
+    return { debut: c ? debut : 0, fin: fin < 0 ? v.length : fin };
+  };
+
+  function fermer() {
+    liste.hidden = true;
+    actif = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function marquer(i) {
+    actif = i;
+    [...liste.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
+    input.setAttribute("aria-activedescendant", liste.children[i].id);
+    liste.children[i].scrollIntoView({ block: "nearest" });
+  }
+  function choisir(n) {
+    const { debut, fin } = morceau(), avant = input.value.slice(0, debut), texte = litteral(n.libelle_notion);
+    input.value = avant + texte + input.value.slice(fin);
+    input.focus();
+    input.setSelectionRange(debut + texte.length, debut + texte.length);
+    fermer();
+    verifier();
+  }
+  function ouvrir() {
+    const { debut, fin } = morceau();
+    const pris = new Set(input.value.split("|").filter((_, i) => i !== input.value.slice(0, debut).split("|").length - 1).map((x) => x.trim()));
+    choix = proposerNotions(actives(), input.value.slice(debut, fin).replace(/\\(.)/g, "$1")).filter((n) => !pris.has(litteral(n.libelle_notion))).slice(0, 50);
+    if (!choix.length) return fermer();
+    liste.replaceChildren(...choix.map((n, i) => el("li", { id: `${liste.id}-${i}`, role: "option", "aria-selected": "false",
+      onmousedown: (e) => { e.preventDefault(); choisir(n); } }, n.libelle_notion, n.categorie ? el("small", { text: n.categorie }) : null)));
+    actif = -1;
+    input.removeAttribute("aria-activedescendant");
+    liste.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+  /** Dit ce qui sera collecté, avec la même règle que univers_mots_cles.py, et bloque un filtre qui ne trouve rien. */
+  function verifier() {
+    input.setCustomValidity("");
+    bilan.className = "hint";
+    if (!notionsState.loadedAt) return void (bilan.textContent = "");
+    const v = input.value.trim(), toutes = actives();
+    if (!v) return void (bilan.textContent = `Sans filtre : ${num(toutes.length)} notion${toutes.length > 1 ? "s actives" : " active"} dans ce secteur.`);
+    let rx;
+    try { rx = new RegExp(v, "i"); } catch { return void (bilan.textContent = "Filtre avancé : il sera vérifié au lancement."); }
+    const prises = toutes.filter((n) => rx.test(n.libelle_notion)).map((n) => n.libelle_notion);
+    if (prises.length) {
+      bilan.textContent = `${num(prises.length)} notion${prises.length > 1 ? "s seront collectées" : " sera collectée"} : ${prises.slice(0, 6).join(", ")}${prises.length > 6 ? "…" : ""}. Pour en ajouter une, tapez | puis ses premières lettres.`;
+    } else {
+      bilan.className = "hint form-error";
+      bilan.textContent = `Aucune notion active ne correspond à « ${v} ». Choisissez dans la liste, ou ajoutez-la dans l'onglet Notions.`;
+      input.setCustomValidity("Ce filtre ne correspond à aucune notion active de ce secteur.");
+    }
+  }
+
+  const relire = () => loadNotions().then(() => { verifier(); if (document.activeElement === input) ouvrir(); });
+  input.addEventListener("focus", () => { if (notionsState.loadedAt) ouvrir(); relire(); });
+  input.addEventListener("input", () => { ouvrir(); verifier(); });
+  input.addEventListener("blur", fermer);
+  secteur?.addEventListener("input", verifier);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (liste.hidden) ouvrir();
+      if (choix.length && !liste.hidden) marquer((actif + (e.key === "ArrowDown" ? 1 : actif < 0 ? 0 : -1) + choix.length) % choix.length);
+    } else if (e.key === "Enter" && !liste.hidden && actif >= 0) {
+      e.preventDefault();
+      choisir(choix[actif]);
+    } else if (e.key === "Escape" && !liste.hidden) {
+      e.preventDefault();
+      fermer();
+    }
+  });
+  relire();
+}
+window.brancherNotions = brancherNotions;

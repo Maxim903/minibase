@@ -455,6 +455,16 @@ input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
 .action form [role="status"] { overflow-wrap: anywhere; }
 .lieux-scroll .link-button { text-align: left; }
 
+/* Notions proposées sous le filtre des collectes ------------------------------------------- */
+.avec-propositions { position: relative; }
+.propositions { position: absolute; z-index: 5; top: calc(100% + 2px); left: 0; right: 0; max-height: 15rem; overflow-y: auto; margin: 0; padding: 0.25rem 0; list-style: none;
+  background: #fff; border: 1px solid #9aa6b8; border-radius: 4px; box-shadow: 0 6px 18px rgba(27, 39, 64, 0.16); }
+.propositions[hidden] { display: none; }
+.propositions li { padding: 0.45rem 0.6rem; cursor: pointer; }
+.propositions li:hover, .propositions li[aria-selected="true"] { background: var(--paper); }
+.propositions li[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent); }
+.propositions small { color: var(--ink-soft); margin-left: 0.6rem; }
+
 /* Guide ------------------------------------------------------------------------------------ */
 .guide-corps { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
 .guide-cote { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
