@@ -13,6 +13,7 @@
       <tr><td><button type="button" data-vue="dashboard">Tableau de bord</button></td><td>Voir l'essentiel : dernières collectes, dépenses, données à charger.</td></tr>
       <tr><td><button type="button" data-vue="data">Données</button></td><td>Lire les mots-clés, les volumes et les territoires.</td></tr>
       <tr><td><button type="button" data-vue="visibilite">Visibilité</button></td><td>Voir quels sites Google affiche et lesquels l'IA cite.</td></tr>
+      <tr><td><button type="button" data-vue="opportunites">Opportunités</button></td><td>Voir ce qui peut se vendre et ce que coûterait une campagne Google Ads.</td></tr>
       <tr><td><button type="button" data-vue="rapports">Rapports</button></td><td>Fabriquer et télécharger les rapports.</td></tr>
       <tr><td><button type="button" data-vue="notions">Notions</button></td><td>Tenir la liste des sujets à collecter.</td></tr>
       <tr><td><button type="button" data-vue="lieux">Pays et villes</button></td><td>Trouver le code d'un pays ou d'une ville.</td></tr>
@@ -144,7 +145,23 @@
   <p>L'écran additionne tous les passages d'une étude. Il ne compare pas encore deux dates entre elles.</p>
 </section>
 
-<section class="g-partie" id="g-rapports"><h3>9. Rapports</h3>
+<section class="g-partie" id="g-opportunites"><h3>9. Opportunités</h3>
+  <p>L'onglet <button type="button" data-vue="opportunites">Opportunités</button> relit toutes vos collectes et montre ce qui pourrait se vendre, avec le coût d'une campagne Google Ads. C'est gratuit.</p>
+  <ol class="g-etapes">
+    <li><strong>Choisissez une opportunité</strong> dans le classement : un thème et une offre, par exemple « Rupture conventionnelle : accompagnement pas à pas ».</li>
+    <li><strong>Remplacez les hypothèses</strong> par vos chiffres : prix, marge, achats par acheteur, conversion. Tout se recalcule.</li>
+    <li><strong>Décochez les mots-clés</strong> qui ne correspondent pas à votre offre.</li>
+    <li><strong>Lisez la stratégie Google Ads</strong>, réglage par réglage, puis téléchargez les mots-clés.</li>
+  </ol>
+  <dl>
+    <dt>Coût d'acquisition (CAC)</dt><dd>Prix du clic divisé par la part des clics qui finissent en vente.</dd>
+    <dt>Valeur d'un acheteur (LTV)</dt><dd>Prix × marge × nombre d'achats. Visez au moins trois fois le coût d'acquisition.</dd>
+    <dt>Taux de conversion</dt><dd>Clics qui demandent ou achètent, multipliés par les demandes qui deviennent une vente.</dd>
+  </dl>
+  <p>Les recherches et les prix du clic sont mesurés. Le reste est une hypothèse de départ. Vos valeurs sont gardées dans votre navigateur, pas dans la console.</p>
+</section>
+
+<section class="g-partie" id="g-rapports"><h3>10. Rapports</h3>
   <ol class="g-etapes">
     <li>Ouvrez « Rapport sur un thème » et tapez un thème précis : « licenciement » plutôt que « droit du travail ».</li>
     <li>Choisissez le secteur et le pays de vos collectes. Le rapport ne lit que celles-là.</li>
@@ -163,7 +180,7 @@
   <p>« Modèle vierge » donne la même structure sans données, pour préparer un travail ou montrer le format.</p>
 </section>
 
-<section class="g-partie" id="g-secteur"><h3>10. Autre secteur, autre pays</h3>
+<section class="g-partie" id="g-secteur"><h3>11. Autre secteur, autre pays</h3>
   <ol class="g-etapes">
     <li>Dans Notions, ajoutez vos sujets avec le nouveau secteur, par exemple « Tourisme », dans la langue du pays étudié.</li>
     <li>Dans l'estimation et la collecte, choisissez ce secteur, le pays et la langue.</li>
@@ -183,7 +200,7 @@
   <p>Si un pays ou une langue n'est pas couvert, la console s'arrête avant toute dépense et le dit.</p>
 </section>
 
-<section class="g-partie" id="g-budget"><h3>11. Maîtriser le budget</h3>
+<section class="g-partie" id="g-budget"><h3>12. Maîtriser le budget</h3>
   <div class="table-wrap"><table class="result-table g-table">
     <caption>Ordres de grandeur, prix relevés en décembre 2026</caption>
     <thead><tr><th scope="col">Collecte</th><th scope="col">Coût</th></tr></thead>
@@ -204,7 +221,7 @@
   </ul>
 </section>
 
-<section class="g-partie" id="g-reprise"><h3>12. Reprendre une collecte interrompue</h3>
+<section class="g-partie" id="g-reprise"><h3>13. Reprendre une collecte interrompue</h3>
   <ol class="g-etapes">
     <li>Trouvez l'identifiant de la collecte : le résumé de l'exécution, ou « Contenu des données » dans le tableau de bord. Il ressemble à <code>20261207-204443</code>.</li>
     <li>Ouvrez de nouveau la même action et collez-le dans le champ « Reprendre ».</li>
@@ -213,12 +230,12 @@
   <p>Pour un relevé de visibilité, remettez l'identifiant de l'étude et ajoutez celui du passage.</p>
 </section>
 
-<section class="g-partie" id="g-champs"><h3>13. Toutes les actions, champ par champ</h3>
+<section class="g-partie" id="g-champs"><h3>14. Toutes les actions, champ par champ</h3>
   <p>Ouvrez une action pour savoir quoi mettre dans chaque champ.</p>
   <div id="g-actions"></div>
 </section>
 
-<section class="g-partie" id="g-problemes"><h3>14. En cas de problème</h3>
+<section class="g-partie" id="g-problemes"><h3>15. En cas de problème</h3>
   <dl class="g-liste g-large">
     <dt>« Aucune notion active du secteur… »</dt><dd>Ajoutez ou activez des notions dans ce secteur, ou vérifiez l'orthographe du secteur.</dd>
     <dt>« Aucune notion sélectionnée »</dt><dd>Votre filtre ne correspond à aucune notion active du secteur. Tapez les premières lettres et choisissez dans la liste, ou ajoutez la notion dans l'onglet Notions.</dd>
@@ -233,7 +250,7 @@
   </dl>
 </section>
 
-<section class="g-partie" id="g-regles"><h3>15. Règles à respecter</h3>
+<section class="g-partie" id="g-regles"><h3>16. Règles à respecter</h3>
   <ul>
     <li><strong>Jamais de nom de personne ou de cabinet.</strong> Utilisez un numéro, comme <code>C-014</code>, dans les champs, les notions et les identifiants d'étude.</li>
     <li><strong>Un volume de recherche n'est pas un nombre de dossiers.</strong> Il mesure un besoin d'information.</li>
@@ -242,7 +259,7 @@
   </ul>
 </section>
 
-<section class="g-partie" id="g-lexique"><h3>16. Lexique</h3>
+<section class="g-partie" id="g-lexique"><h3>17. Lexique</h3>
   <dl class="g-liste">
     <dt>BigQuery</dt><dd>La base de données de Google que la console affiche.</dd>
     <dt>Bucket</dt><dd>L'espace de stockage des fichiers collectés, sur Google Cloud.</dd>

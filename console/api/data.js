@@ -2,9 +2,12 @@
 //   GET /api/data?view=keyword_360[&run=<run_key>]
 //   GET /api/data?view=famille_a[&run=<run_id>]
 //   GET /api/data?view=territoires[&run=<run_id>]   (collecte famille A avec étape A6)
+//   GET /api/data?view=opportunites                 (toutes les collectes ; ici et non dans un nouveau fichier,
+//                                                     car l'offre Vercel limite le nombre de fonctions)
 // Sans run : la plus récente. L'identifiant passe en paramètre de requête BigQuery (@run).
 import { guard } from "../lib/auth.js";
 import { configured, project, query } from "../lib/bigquery.js";
+import { motsThemes, opportunites, sql as sqlOpportunites } from "../lib/opportunites.js";
 
 const CACHE_MS = 2 * 60_000;
 const cache = new Map();
@@ -81,10 +84,33 @@ const VIEWS = {
   },
 };
 
+const LIGNES_MAX = 15000;
+let opp = { at: 0, data: null };
+async function vueOpportunites(req, res) {
+  if (req.query?.refresh !== "1" && opp.data && Date.now() - opp.at < 10 * 60_000) return res.status(200).json(opp.data);
+  const p = project();
+  if (!/^[a-z][a-z0-9-]{4,62}$/.test(p)) return res.status(500).json({ error: "GCP_PROJECT invalide" });
+  const t = (table, dataset = "univers_mots_cles") => `\`${p}.${dataset}.${table}\``;
+  try {
+    const [lignes, [totaux]] = await Promise.all([
+      query(sqlOpportunites(t), { themes: motsThemes() }, { maxResults: LIGNES_MAX }),
+      query(`SELECT COUNT(DISTINCT keyword_norm) AS mots, COUNT(DISTINCT id) AS collectes, MAX(d) AS derniere FROM (
+        SELECT keyword_norm, run_id AS id, collected_at AS d FROM ${t("keywords")}
+        UNION ALL SELECT keyword_norm, run_key, collected_at FROM ${t("keywords", "keyword_360")})`),
+    ]);
+    const data = { ...opportunites(lignes), totaux, lus: lignes.length, tronque: lignes.length >= LIGNES_MAX, generated_at: new Date().toISOString() };
+    opp = { at: Date.now(), data };
+    return res.status(200).json(data);
+  } catch (err) {
+    return res.status(502).json({ error: err.message });
+  }
+}
+
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (!configured()) return res.status(503).json({ error: "Écran non configuré : ajoutez GCP_SA_KEY dans Vercel." });
+  if (req.query?.view === "opportunites") return vueOpportunites(req, res);
   const view = VIEWS[String(req.query?.view || "")];
   if (!view) return res.status(400).json({ error: "Vue inconnue" });
   const wanted = String(req.query?.run || "");

@@ -465,6 +465,38 @@ input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
 .propositions li[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent); }
 .propositions small { color: var(--ink-soft); margin-left: 0.6rem; }
 
+/* Opportunités ------------------------------------------------------------------------------ */
+.opp-filtres { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: center; margin-bottom: 0.9rem; }
+.opp-filtres .run-picker select { min-width: 11rem; }
+.hbars li[aria-pressed="true"] { background: var(--paper); box-shadow: inset 3px 0 0 var(--gold); }
+.hbars.signees .hbar-fill.negatif { background: var(--grenat); }
+.opp-fiche { margin-top: 2rem; scroll-margin-top: 1rem; }
+.opp-fiche > h3 { font-size: var(--step-2); }
+.opp-fiche .stamp { display: inline-block; vertical-align: middle; margin-left: 0.6rem; font-family: var(--sans); }
+.opp-sous { margin: 0.25rem 0 1rem; color: var(--ink-soft); }
+.opp-qualite { margin: 0; display: grid; gap: 0.7rem; }
+.opp-qualite dt { font-weight: 600; }
+.opp-qualite dd { margin: 0.1rem 0 0; max-width: 70ch; }
+.opp-hyp { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem 1rem; align-items: end; }
+.opp-hyp label { display: block; font-size: var(--step--1); margin-bottom: 0.25rem; }
+.opp-hyp input { width: 100%; font: inherit; border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.4rem 0.6rem; background: #fff; color: var(--ink); }
+.opp-hyp input:invalid { border-color: var(--grenat); }
+.opp-entonnoir { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.sensible td:first-child { white-space: nowrap; }
+.sensible td.num { font-weight: 600; }
+.sensible td.success { background: #e3efe9; color: var(--ok); }
+.sensible td.running { background: #f7efdd; color: var(--amber); }
+.sensible td.failure { background: #f6e7ea; color: var(--grenat); }
+.sensible td.ici { outline: 2px solid var(--ink); outline-offset: -2px; }
+.opp-reglages td:first-child { font-weight: 600; width: 22%; }
+.opp-reglages td:nth-child(2) { width: 28%; }
+.opp-reglages td { vertical-align: top; }
+.opp-reglages .stamp { display: inline-block; }
+.opp-groupe { border-top: 1px solid var(--rule); }
+.opp-groupe > summary { cursor: pointer; font-weight: 600; padding: 0.7rem 0.25rem; }
+.panel .section-note { margin: 0 0 0.75rem; }
+.panel p, .panel li { overflow-wrap: anywhere; }
+
 /* Guide ------------------------------------------------------------------------------------ */
 .guide-corps { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
 .guide-cote { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }

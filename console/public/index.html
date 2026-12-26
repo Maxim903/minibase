@@ -12,6 +12,8 @@
   <script src="/app.js" defer></script>
   <script src="/data.js" defer></script>
   <script src="/visibilite.js" defer></script>
+  <script src="/economie.js" defer></script>
+  <script src="/opportunites.js" defer></script>
   <script src="/rapports.js" defer></script>
   <script src="/notions.js" defer></script>
   <script src="/lieux.js" defer></script>
@@ -28,6 +30,7 @@
       <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
       <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
       <button type="button" class="tab" id="tab-visibilite" aria-controls="visibilite" aria-selected="false">Visibilité</button>
+      <button type="button" class="tab" id="tab-opportunites" aria-controls="opportunites" aria-selected="false">Opportunités</button>
       <button type="button" class="tab" id="tab-rapports" aria-controls="rapports" aria-selected="false">Rapports</button>
       <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
       <button type="button" class="tab" id="tab-lieux" aria-controls="lieux" aria-selected="false">Pays et villes</button>
@@ -98,6 +101,17 @@
         <label class="run-picker">Étude <select id="vis-etude"></select></label>
       </div>
       <div id="vis-content"></div>
+    </section>
+
+    <section class="data" id="opportunites" hidden aria-labelledby="opp-title">
+      <div class="dashboard-head">
+        <h2 id="opp-title">Opportunités</h2>
+        <p class="ledger-refresh"><span id="opp-status" aria-live="polite"></span>
+          <button type="button" class="link-button" id="opp-refresh">Actualiser</button></p>
+      </div>
+      <p class="section-note">Ce que les recherches collectées permettent de vendre, et ce que coûterait une campagne Google Ads.
+        Les recherches et les prix du clic viennent de vos collectes. Le prix de vente, la marge et la conversion sont des hypothèses : remplacez-les par vos chiffres.</p>
+      <div id="opp-content"></div>
     </section>
 
     <section class="data" id="rapports" hidden aria-labelledby="rapports-title">
