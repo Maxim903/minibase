@@ -129,6 +129,20 @@
       {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
     ]
   },
+  "radar_offres": {
+    "group": "Radar des marchés",
+    "label": "Étudier l'offre et les prix de plusieurs sites",
+    "description": "Pour chaque site : ses mots-clés dans Google avec leur position, ce qu'il vend et les prix écrits sur ses pages. Le plus simple est de partir de la liste des sites, dans l'onglet « Radar » : le formulaire se remplit seul.",
+    "cost": "≈ 0,03 $ par site",
+    "params": [
+      {"name": "run_id", "label": "Reprendre l'étude (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
+      {"name": "sites", "label": "Sites à étudier, séparés par des points-virgules (20 au plus)", "type": "string", "required": true, "max_length": 1000, "placeholder": "ex. : axonaut.com ; obat.fr"},
+      {"name": "location", "label": "Pays", "type": "int", "widget": "pays", "min": 1, "max": 99999999, "default": 2250, "required": true},
+      {"name": "langue", "label": "Langue des recherches", "type": "string", "widget": "langue", "max_length": 10, "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$", "default": "fr", "required": true},
+      {"name": "max_cost", "label": "Plafond de dépense ($)", "type": "float", "min": 0.05, "max": 2, "default": 0.7, "required": true},
+      {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
+    ]
+  },
   "mots_client_estimation": {
     "group": "Mots des internautes",
     "label": "Estimer le coût des mots des internautes",

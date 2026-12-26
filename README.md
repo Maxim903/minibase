@@ -239,6 +239,13 @@ environ 0,05 $ par marché. Tables `radar_sites_runs` et `radar_sites` ; le type
 python3 radar_sites.py --marche "Travaux" --recherches "serrurier ; plombier" --dry-run
 ```
 
+`radar_offres.py` étudie ensuite des sites précis : mots-clés avec position, présentation de l'offre et prix écrits sur leurs pages, pour
+environ 0,03 $ par site. Tables `radar_offres`, `radar_offres_mots`, `radar_offres_prix`. Les ventes affichées dans l'onglet sont des hypothèses.
+
+```bash
+python3 radar_offres.py --sites "axonaut.com ; obat.fr" --dry-run
+```
+
 # mots_client — Les mots des internautes, par pays et par thème
 
 Trouve comment les internautes d'un pays nomment un problème dont ils ignorent le terme professionnel, sans référentiel de départ :

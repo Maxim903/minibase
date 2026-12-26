@@ -37,6 +37,6 @@ export function sitesParMarche(lignes, runs) {
 /** Dernière collecte de chaque marché, dans chaque pays. */
 export const sqlRuns = (t) => `SELECT run_key, collected_at, location_code, marche, marche_norm, ARRAY_LENGTH(recherches) AS recherches, pages, cout
   FROM ${t("radar_sites_runs")} QUALIFY ROW_NUMBER() OVER (PARTITION BY location_code, marche_norm ORDER BY collected_at DESC) = 1`;
-export const sqlSites = (t) => `SELECT run_key, site, domaine, titre, url, ARRAY_LENGTH(recherches) AS presence, ARRAY_TO_STRING(ARRAY(SELECT r FROM UNNEST(recherches) r WITH OFFSET o ORDER BY o LIMIT 5), ', ') AS exemples,
+export const sqlSites = (t) => `SELECT run_key, site, domaine, titre, url, ARRAY_LENGTH(recherches) AS presence, ARRAY_TO_STRING(ARRAY(SELECT r FROM UNNEST(recherches) r WITH OFFSET o ORDER BY o), ', ') AS exemples,
     rang, trafic, publicite, annonce, boutique, prix, local
   FROM ${t("radar_sites")} WHERE run_key IN (SELECT run_key FROM (${sqlRuns(t)})) ORDER BY run_key, site`;
