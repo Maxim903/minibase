@@ -12,6 +12,7 @@
       {"name": "clic_min", "label": "Prix du clic minimal ($)", "type": "float", "min": 0.5, "max": 100, "default": 3, "required": true},
       {"name": "concurrence_min", "label": "Concurrence publicitaire minimale (0 à 100)", "type": "int", "min": 0, "max": 100, "default": 40, "required": true},
       {"name": "volume_min", "label": "Recherches par mois minimales", "type": "int", "min": 10, "max": 100000, "default": 200, "required": true},
+      {"name": "volume_max", "label": "Recherches par mois maximales (0 = sans limite)", "type": "int", "min": 0, "max": 10000000, "default": 10000, "required": true},
       {"name": "contient", "label": "Mot que la recherche doit contenir (facultatif)", "type": "string", "max_length": 40, "placeholder": "ex. : entreprise"},
       {"name": "max_cost", "label": "Plafond de dépense ($)", "type": "float", "min": 0.05, "max": 5, "default": 0.5, "required": true},
       {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}

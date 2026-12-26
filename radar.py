@@ -52,6 +52,8 @@ def estimer(nombre: int) -> dict:
 def filtres(a) -> list:
     f = [["keyword_info.cpc", ">=", a.clic_min], "and", ["keyword_info.competition", ">=", a.concurrence_min / 100],
          "and", ["keyword_info.search_volume", ">=", a.volume_min]]
+    if a.volume_max:
+        f += ["and", ["keyword_info.search_volume", "<=", a.volume_max]]
     if a.contient:  # % et _ sont des jokers de « like » : ils sont retirés
         f += ["and", ["keyword", "like", f"%{re.sub(r'[%_]', ' ', a.contient).strip().lower()}%"]]
     return f
@@ -110,9 +112,10 @@ def chercher(api: DataForSEO, store: Store, a) -> dict:
 CLE = [("run_key", "STRING", "Identifiant de la recherche"), ("collected_at", "TIMESTAMP", "Fin de la recherche (UTC)"),
        ("location_code", "INT64", "Code du pays"), ("language_code", "STRING", "Langue")]
 TABLES = {
-    "radar_runs": {"description": "Radar des marchés : une ligne par recherche sans mot de départ (radar.py).", "cluster": ["run_key"], "columns": [
+    "radar_runs": {"description": "Radar des marchés : une ligne par recherche sans mot de départ (radar.py).", "cluster": ["run_key"], "added": ("volume_max",), "columns": [
         *CLE, ("clic_min", "FLOAT64", "Prix du clic minimal ($)"), ("concurrence_min", "INT64", "Concurrence minimale (0 à 100)"),
-        ("volume_min", "INT64", "Recherches par mois minimales"), ("contient", "STRING", "Mot imposé, vide sinon"),
+        ("volume_min", "INT64", "Recherches par mois minimales"), ("volume_max", "INT64", "Recherches par mois maximales, vide sans limite"),
+        ("contient", "STRING", "Mot imposé, vide sinon"),
         ("gardees", "INT64", "Recherches enregistrées"), ("disponibles", "INT64", "Recherches qui passent les filtres chez DataForSEO"),
         ("cout", "FLOAT64", "Coût DataForSEO ($)"), ("gcs_uri", "STRING", "Fichiers d'origine")]},
     "radar": {"description": "Radar des marchés : recherches où des annonceurs paient déjà, sans mot de départ (radar.py).", "cluster": ["run_key"], "columns": [
@@ -126,7 +129,8 @@ TABLES = {
 
 def lignes_bq(run_id: str, a, r: dict, uri: str) -> dict[str, list[dict]]:
     tete = {"run_key": run_id, "collected_at": bq_utils.bq_ts(r["collected_at"]), "location_code": a.location, "language_code": a.lang}
-    rows = {"radar_runs": [{**tete, "clic_min": a.clic_min, "concurrence_min": a.concurrence_min, "volume_min": a.volume_min, "contient": a.contient or None,
+    rows = {"radar_runs": [{**tete, "clic_min": a.clic_min, "concurrence_min": a.concurrence_min, "volume_min": a.volume_min,
+                            "volume_max": a.volume_max or None, "contient": a.contient or None,
                             "gardees": len(r["lignes"]), "disponibles": r["disponibles"], "cout": r["cout"], "gcs_uri": uri}],
             "radar": [{**tete, **x} for x in r["lignes"]]}
     bq_utils.check_columns(TABLES, rows)
@@ -149,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--clic-min", type=float, default=3.0, help="prix du clic minimal ($)")
     p.add_argument("--concurrence-min", type=int, default=40, help="concurrence publicitaire minimale (0 à 100)")
     p.add_argument("--volume-min", type=int, default=200, help="recherches par mois minimales")
+    p.add_argument("--volume-max", type=int, default=10000, help="recherches par mois maximales : au-delà, surtout des marques (0 = sans limite)")
     p.add_argument("--contient", default="", help="mot que la recherche doit contenir (facultatif)")
     p.add_argument("--max-cost", type=float, default=0.5)
     p.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S"))
@@ -159,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         est = estimer(a.nombre)
         print(f"Coût maximal estimé : {est['total']:.2f} $ pour {a.nombre} recherches, en {est['appels']} appel(s)")
+        if a.volume_max and a.volume_max < a.volume_min:
+            raise Arret("le maximum de recherches par mois est plus petit que le minimum")
         if a.dry_run:
             return 0
         if est["total"] > a.max_cost:
@@ -172,8 +179,8 @@ def main(argv: list[str] | None = None) -> int:
             bucket = storage.Client(project=PROJECT).bucket(BUCKET)
         store = Store(Path("resultats/radar"), a.run_id, bucket, "radar")
         # Les pages payées ne valent que pour les réglages qui les ont produites.
-        reglages = {k: getattr(a, k) for k in ("location", "lang", "clic_min", "concurrence_min", "volume_min", "contient")}
-        if (anciens := store.read("reglages.json")) and anciens != reglages:
+        reglages = {k: getattr(a, k) for k in ("location", "lang", "clic_min", "concurrence_min", "volume_min", "volume_max", "contient")}
+        if (anciens := store.read("reglages.json")) and {"volume_max": 0, **anciens} != reglages:  # les premières recherches n'avaient pas de maximum
             raise Arret(f"la recherche {a.run_id} a été faite avec d'autres réglages : remettez les mêmes, ou laissez l'identifiant vide")
         store.write("reglages.json", reglages)
         api = DataForSEO(login, mdp, a.max_cost, (store.read("cout.json") or {}).get("total", 0.0))

@@ -33,6 +33,7 @@ const AIDE_CHAMPS = {
   "clic_min": "Plus il est haut, plus les annonceurs de ce marché dépensent. 3 $ est un bon départ.",
   "concurrence_min": "0 = aucun annonceur, 100 = beaucoup. À partir de 40, des entreprises se disputent déjà la recherche.",
   "volume_min": "Écarte les recherches trop rares pour vendre régulièrement.",
+  "volume_max": "Au-delà de 10 000, on trouve surtout des marques et des mots trop larges. 0 = sans limite.",
   "contient": "Laissez vide pour découvrir tous les marchés. Un mot comme « entreprise » limite la recherche.",
   "min_volume": "Sous ce nombre de recherches par mois, le mot-clé n'a ni intention ni historique.",
   "run_id": "Vide pour une nouvelle collecte. Sinon, l'identifiant de la collecte à poursuivre.",
