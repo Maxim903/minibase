@@ -13,6 +13,7 @@
       <tr><td><button type="button" data-vue="dashboard">Tableau de bord</button></td><td>Voir l'essentiel : dernières collectes, dépenses, données à charger.</td></tr>
       <tr><td><button type="button" data-vue="data">Données</button></td><td>Lire les mots-clés, les volumes et les territoires.</td></tr>
       <tr><td><button type="button" data-vue="visibilite">Visibilité</button></td><td>Voir quels sites Google affiche et lesquels l'IA cite.</td></tr>
+      <tr><td><button type="button" data-vue="radar">Radar</button></td><td>Trouver les marchés où la demande existe déjà, sans mot de départ.</td></tr>
       <tr><td><button type="button" data-vue="opportunites">Opportunités</button></td><td>Voir ce qui peut se vendre et ce que coûterait une campagne Google Ads.</td></tr>
       <tr><td><button type="button" data-vue="rapports">Rapports</button></td><td>Fabriquer et télécharger les rapports.</td></tr>
       <tr><td><button type="button" data-vue="notions">Notions</button></td><td>Tenir la liste des sujets à collecter.</td></tr>
@@ -30,6 +31,7 @@
 </section>
 
 <section class="g-partie" id="g-parcours"><h3>3. Premier parcours : de la notion au rapport</h3>
+  <p>Vous ne savez pas encore quel sujet choisir ? Passez d'abord par le <a href="#g-radar">Radar des marchés</a>.</p>
   <p>Exemple avec le thème « licenciement », en France. Comptez moins de 2 $ avec trois notions, si vous suivez l'étape 3.</p>
   <ol class="g-etapes">
     <li><strong>Ajoutez trois notions</strong> dans <button type="button" data-vue="notions">Notions</button>, par exemple « Licenciement abusif », « Licenciement économique » et « Indemnité de licenciement ». Laissez-les actives.</li>
@@ -145,7 +147,27 @@
   <p>L'écran additionne tous les passages d'une étude. Il ne compare pas encore deux dates entre elles.</p>
 </section>
 
-<section class="g-partie" id="g-opportunites"><h3>9. Opportunités</h3>
+<section class="g-partie" id="g-radar"><h3>9. Radar des marchés</h3>
+  <p>Vous cherchez quoi vendre et vous ne savez pas quel mot-clé choisir ? Commencez par le <button type="button" data-vue="radar">Radar</button>. Il part des chiffres, pas d'une intuition : il montre les recherches où des entreprises paient déjà cher pour apparaître dans Google.</p>
+  <ol class="g-etapes">
+    <li><strong>Lisez le classement.</strong> Il utilise vos collectes et ne coûte rien.</li>
+    <li><strong>Cherchez d'autres marchés</strong> avec <button type="button" data-lancer="radar">Trouver des marchés</button>, sans mot de départ (environ 0,13 $ pour 1 000 recherches). Actualisez ensuite le Radar.</li>
+    <li><strong>Choisissez deux ou trois marchés</strong> notés 60 ou plus, sans activité réglementée.</li>
+    <li><strong>Vérifiez dans Google</strong> qu'il y a au moins trois annonces, et lisez leurs offres et leurs prix.</li>
+    <li><strong>Collectez seulement ces marchés</strong>, puis chiffrez votre offre dans <button type="button" data-vue="opportunites">Opportunités</button>.</li>
+  </ol>
+  <h4>Lire la note sur 100</h4>
+  <dl class="g-liste">
+    <dt>Demande</dt><dd>Le nombre de recherches par mois.</dd>
+    <dt>Prix payé</dt><dd>Le prix du clic. Plus il est cher, plus les annonceurs y croient.</dd>
+    <dt>Besoin d'acheter</dt><dd>Les recherches parlent de prix, de devis ou d'achat, ou une obligation pousse à agir.</dd>
+    <dt>Régularité</dt><dd>La demande tient toute l'année. Une mode passagère est mal notée.</dd>
+    <dt>Accès</dt><dd>20 si la vente est libre, 10 s'il y a des conditions, 0 si l'activité est réglementée.</dd>
+  </dl>
+  <p class="g-attention"><strong>À savoir :</strong> un clic cher prouve que la demande existe, pas que vous gagnerez de l'argent. Faites toujours un petit test avant d'investir.</p>
+</section>
+
+<section class="g-partie" id="g-opportunites"><h3>10. Opportunités</h3>
   <p>L'onglet <button type="button" data-vue="opportunites">Opportunités</button> relit toutes vos collectes et montre ce qui pourrait se vendre, avec le coût d'une campagne Google Ads. C'est gratuit.</p>
   <ol class="g-etapes">
     <li><strong>Choisissez une opportunité</strong> dans le classement : un thème et une offre, par exemple « Rupture conventionnelle : accompagnement pas à pas ».</li>
@@ -161,7 +183,7 @@
   <p>Les recherches et les prix du clic sont mesurés. Le reste est une hypothèse de départ. Vos valeurs sont gardées dans votre navigateur, pas dans la console.</p>
 </section>
 
-<section class="g-partie" id="g-rapports"><h3>10. Rapports</h3>
+<section class="g-partie" id="g-rapports"><h3>11. Rapports</h3>
   <ol class="g-etapes">
     <li>Ouvrez « Rapport sur un thème » et tapez un thème précis : « licenciement » plutôt que « droit du travail ».</li>
     <li>Choisissez le secteur et le pays de vos collectes. Le rapport ne lit que celles-là.</li>
@@ -180,7 +202,7 @@
   <p>« Modèle vierge » donne la même structure sans données, pour préparer un travail ou montrer le format.</p>
 </section>
 
-<section class="g-partie" id="g-secteur"><h3>11. Autre secteur, autre pays</h3>
+<section class="g-partie" id="g-secteur"><h3>12. Autre secteur, autre pays</h3>
   <ol class="g-etapes">
     <li>Dans Notions, ajoutez vos sujets avec le nouveau secteur, par exemple « Tourisme », dans la langue du pays étudié.</li>
     <li>Dans l'estimation et la collecte, choisissez ce secteur, le pays et la langue.</li>
@@ -200,7 +222,7 @@
   <p>Si un pays ou une langue n'est pas couvert, la console s'arrête avant toute dépense et le dit.</p>
 </section>
 
-<section class="g-partie" id="g-budget"><h3>12. Maîtriser le budget</h3>
+<section class="g-partie" id="g-budget"><h3>13. Maîtriser le budget</h3>
   <div class="table-wrap"><table class="result-table g-table">
     <caption>Ordres de grandeur, prix relevés en décembre 2026</caption>
     <thead><tr><th scope="col">Collecte</th><th scope="col">Coût</th></tr></thead>
@@ -209,6 +231,7 @@
       <tr><td>Famille A, formulations (a1)</td><td>environ 0,07 $ par notion</td></tr>
       <tr><td>Famille A, volumes officiels (a4)</td><td>0,06 $ par millier de mots-clés, pour le pays et pour chaque ville ajoutée</td></tr>
       <tr><td>Famille A, territoires (a6)</td><td>environ 8 $, même avec très peu de notions</td></tr>
+      <tr><td>Radar des marchés, 1 000 recherches</td><td>environ 0,13 $</td></tr>
       <tr><td>Mots des internautes, un pays et un thème</td><td>environ 0,86 $ au plus avec les réglages proposés</td></tr>
       <tr><td>Un passage de visibilité</td><td>environ 0,50 $ pour 100 recherches sur ordinateur et mobile</td></tr>
       <tr><td>Estimations, rapports, chargements, pays et villes</td><td>gratuit</td></tr>
@@ -221,7 +244,7 @@
   </ul>
 </section>
 
-<section class="g-partie" id="g-reprise"><h3>13. Reprendre une collecte interrompue</h3>
+<section class="g-partie" id="g-reprise"><h3>14. Reprendre une collecte interrompue</h3>
   <ol class="g-etapes">
     <li>Trouvez l'identifiant de la collecte : le résumé de l'exécution, ou « Contenu des données » dans le tableau de bord. Il ressemble à <code>20261207-204443</code>.</li>
     <li>Ouvrez de nouveau la même action et collez-le dans le champ « Reprendre ».</li>
@@ -230,12 +253,12 @@
   <p>Pour un relevé de visibilité, remettez l'identifiant de l'étude et ajoutez celui du passage.</p>
 </section>
 
-<section class="g-partie" id="g-champs"><h3>14. Toutes les actions, champ par champ</h3>
+<section class="g-partie" id="g-champs"><h3>15. Toutes les actions, champ par champ</h3>
   <p>Ouvrez une action pour savoir quoi mettre dans chaque champ.</p>
   <div id="g-actions"></div>
 </section>
 
-<section class="g-partie" id="g-problemes"><h3>15. En cas de problème</h3>
+<section class="g-partie" id="g-problemes"><h3>16. En cas de problème</h3>
   <dl class="g-liste g-large">
     <dt>« Aucune notion active du secteur… »</dt><dd>Ajoutez ou activez des notions dans ce secteur, ou vérifiez l'orthographe du secteur.</dd>
     <dt>« Aucune notion sélectionnée »</dt><dd>Votre filtre ne correspond à aucune notion active du secteur. Tapez les premières lettres et choisissez dans la liste, ou ajoutez la notion dans l'onglet Notions.</dd>
@@ -250,7 +273,7 @@
   </dl>
 </section>
 
-<section class="g-partie" id="g-regles"><h3>16. Règles à respecter</h3>
+<section class="g-partie" id="g-regles"><h3>17. Règles à respecter</h3>
   <ul>
     <li><strong>Jamais de nom de personne ou de cabinet.</strong> Utilisez un numéro, comme <code>C-014</code>, dans les champs, les notions et les identifiants d'étude.</li>
     <li><strong>Un volume de recherche n'est pas un nombre de dossiers.</strong> Il mesure un besoin d'information.</li>
@@ -259,7 +282,7 @@
   </ul>
 </section>
 
-<section class="g-partie" id="g-lexique"><h3>17. Lexique</h3>
+<section class="g-partie" id="g-lexique"><h3>18. Lexique</h3>
   <dl class="g-liste">
     <dt>BigQuery</dt><dd>La base de données de Google que la console affiche.</dd>
     <dt>Bucket</dt><dd>L'espace de stockage des fichiers collectés, sur Google Cloud.</dd>

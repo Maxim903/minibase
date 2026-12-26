@@ -14,6 +14,7 @@
   <script src="/visibilite.js" defer></script>
   <script src="/economie.js" defer></script>
   <script src="/opportunites.js" defer></script>
+  <script src="/radar.js" defer></script>
   <script src="/rapports.js" defer></script>
   <script src="/notions.js" defer></script>
   <script src="/lieux.js" defer></script>
@@ -30,6 +31,7 @@
       <button type="button" class="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Tableau de bord</button>
       <button type="button" class="tab" id="tab-data" aria-controls="data" aria-selected="false">Données</button>
       <button type="button" class="tab" id="tab-visibilite" aria-controls="visibilite" aria-selected="false">Visibilité</button>
+      <button type="button" class="tab" id="tab-radar" aria-controls="radar" aria-selected="false">Radar</button>
       <button type="button" class="tab" id="tab-opportunites" aria-controls="opportunites" aria-selected="false">Opportunités</button>
       <button type="button" class="tab" id="tab-rapports" aria-controls="rapports" aria-selected="false">Rapports</button>
       <button type="button" class="tab" id="tab-notions" aria-controls="notions" aria-selected="false">Notions</button>
@@ -101,6 +103,17 @@
         <label class="run-picker">Étude <select id="vis-etude"></select></label>
       </div>
       <div id="vis-content"></div>
+    </section>
+
+    <section class="data" id="radar" hidden aria-labelledby="rad-title">
+      <div class="dashboard-head">
+        <h2 id="rad-title">Radar des marchés</h2>
+        <p class="ledger-refresh"><span id="rad-status" aria-live="polite"></span>
+          <button type="button" class="link-button" id="rad-refresh">Actualiser</button></p>
+      </div>
+      <p class="section-note">Les marchés où la demande existe déjà : beaucoup de recherches sur Google, et des annonceurs qui paient cher pour y apparaître.
+        Commencez ici, avant de choisir un mot-clé ou de payer une collecte.</p>
+      <div id="rad-content"></div>
     </section>
 
     <section class="data" id="opportunites" hidden aria-labelledby="opp-title">

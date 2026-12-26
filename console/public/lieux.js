@@ -73,7 +73,7 @@ async function brancherLieux(form, spec) {
   const possibles = d.pays.filter((p) => (labs ? p.langues_labs.length : p.services & SERVICE.google));
   const idPays = `${code.id}-pays`;
   const select = el("select", { id: idPays }, possibles.map((p) => el("option", { value: p.iso, "data-code": p.code, text: `${p.fr} (${p.iso}, ${p.code ?? "sans code"})` })));
-  select.value = "FR";
+  select.value = possibles.find((p) => String(p.code) === code.value)?.iso || "FR"; // pays déjà rempli par un autre onglet
   const courant = () => possibles.find((p) => p.iso === select.value);
 
   /** Recherche + liste de villes ; remplir() reçoit le code choisi (ou null). */
@@ -159,7 +159,7 @@ async function brancherLieux(form, spec) {
     for (const v of villes) { v.vider(); v.remplirListe(); }
     remplirLangues(true);
   });
-  remplirLangues(false);
+  remplirLangues(select.value !== "FR");
 }
 window.brancherLieux = brancherLieux;
 /** Nom d'un code choisi dans un formulaire, pour l'afficher avant de lancer. */

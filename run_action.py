@@ -162,6 +162,14 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         return [[PY, "referentiels_territoires.py", flag]], ctx
     if action == "lieux":
         return [[PY, "lieux.py", "--load"]], ctx
+    if action == "radar":
+        run_id = p.get("run_id") or new_run_id()
+        ctx.update(radar=ROOT / "resultats" / "radar" / run_id / "radar.json", run_key=run_id, run_id=run_id,
+                   gcs=f"gs://{BUCKET}/radar/{run_id}/")
+        flags = {"nombre": "nombre", "clic_min": "clic-min", "concurrence_min": "concurrence-min", "volume_min": "volume-min",
+                 "contient": "contient", "max_cost": "max-cost"}
+        return [[PY, "radar.py", f"--run-id={run_id}", *lieu_args(p), *(f"--{flag}={p[k]}" for k, flag in flags.items() if k in p),
+                 *(["--load"] if p.get("load_bq") else [])]], ctx
     if action in ("mots_client_estimation", "mots_client"):
         from rapport_theme import Arret, definir_theme
         try:
@@ -226,7 +234,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
-    "mots_client.py": "Mots des internautes", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
+    "mots_client.py": "Mots des internautes", "radar.py": "Radar des marchés", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
     "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 
@@ -427,6 +435,12 @@ def famille_a_queries(run_id: str | None) -> list[tuple[str, str]]:
     ]
 
 
+def radar_queries(run_key: str) -> list[tuple[str, str]]:
+    return [("Recherches du radar", f"SELECT keyword, volume, cpc, concurrence, intent\n"
+                                    f"FROM `{PROJECT}.univers_mots_cles.radar`\nWHERE run_key = '{run_key}'\n"
+                                    f"ORDER BY volume * cpc DESC")]
+
+
 def mots_client_queries(run_key: str) -> list[tuple[str, str]]:
     return [("Mots des internautes", f"SELECT expression, volume, registre, terme_pro, pages_theme, sources\n"
                                f"FROM `{PROJECT}.univers_mots_cles.mots_client`\nWHERE run_key = '{run_key}'\n"
@@ -556,6 +570,22 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
                 notes.append("Brouillon : la partie juridique est à rédiger et à valider par un juriste.")
             res["notes"] = notes
             res["gcs"].append(gcs_link(ctx["gcs"]))
+    elif action == "radar":
+        r = read_json(ctx.get("radar", ""))
+        if r:
+            fig("Recherche", ctx["run_id"])
+            fig("Recherches enregistrées", fmt_int(len(r["lignes"])))
+            fig("Disponibles avec ces filtres", fmt_int(r["disponibles"]))
+            fig("Coût", money(r["cout"], 3))
+            top = sorted(r["lignes"], key=lambda x: -x["volume"] * x["cpc"])[:20]
+            res["tables"].append({"title": "Là où les annonceurs dépensent le plus", "columns": ["Recherche", "Recherches/mois", "Prix du clic", "Concurrence /100"],
+                                  "rows": [[x["keyword"], fmt_int(x["volume"]), money(x["cpc"]), fmt_int(x["concurrence"])] for x in top]})
+            res["notes"] = ["Ouvrez l'onglet « Radar » et cliquez sur « Actualiser » : les recherches y sont classées par marché."
+                            if params.get("load_bq") and ok else "Non chargé dans BigQuery : l'onglet « Radar » ne montre pas encore ces recherches."]
+            res["notes"] += [e[0].upper() + e[1:] + "." for e in r["erreurs"]]
+            res["gcs"].append(gcs_link(ctx["gcs"]))
+            if params.get("load_bq") and ok:
+                res["bigquery"] = bq_block("univers_mots_cles", tails["radar.py"], radar_queries(ctx["run_key"]))
     elif action == "mots_client_estimation":
         e = read_json(ctx.get("estimate", ""))
         if e:
