@@ -90,7 +90,7 @@ class Types(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_type_de_site(self):
-        cas = [("service-public.gouv.fr", "Kbis", "public"), ("www2.amazon.fr", "", "plateforme"), ("pagesjaunes.fr", "Serrurier", "annuaire"), ("lemonde.fr", "Guide", "media"),
+        cas = [("service-public.gouv.fr", "Kbis", "public"), ("www2.amazon.fr", "", "plateforme"), ("pagesjaunes.fr", "Serrurier", "annuaire"), ("lemonde.fr", "Guide", "media"), ("leblogdudirigeant.com", "Devis", "media"),
                ("matelas-doux.fr", "Matelas pas cher, livraison offerte", "boutique"), ("serrurier-dupont.fr", "Artisan à Paris, devis", "service"),
                ("exemple.fr", "Les 10 meilleurs CRM", "annuaire"), ("exemple.fr", "Accueil", "inconnu"), ("boxing-shop.co.uk", "Gloves", "inconnu")]
         vu = self.node(f"return {json.dumps(cas)}.map(([domaine, titre]) => M.typeDe({{ domaine, titre }}));")

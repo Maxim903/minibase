@@ -72,6 +72,29 @@ class Etude(unittest.TestCase):
         for t in ("Livraison offerte dès 50 € d'achat", "Chiffre d'affaires jusqu'à 77 700 €", "Amende de 15 € par facture", "Plus de 5 millions € levés", "Économisez 200 € par an", "0 € pour toujours", "SAS au capital de 10 000 €", "300 € par client signé"):
             self.assertEqual(ro.relever_prix(t), [], t)
 
+    def test_lien_mal_ecrit_ignore(self):
+        md = ACCUEIL + "\n[Prix](https://[adresse]/tarifs) [Prix](http://[::1/tarifs) [Prix](//[/prix) [Offre](mailto:a@b.fr)"
+        abimee = page(md)
+        abimee[0]["items"][0]["page_content"]["main_topic"] = [None, {"h_title": None, "primary_content": [None, {"url": 5, "text": "Prix"}, {"url": "https://[x/prix"}], "table_content": None}]
+        abimee[0]["items"][0]["page_content"]["offers"] = [None, {"name": None, "price": "abc"}, {"name": "Pack", "price": "1 299,00 €"}]
+        s = self.etudier(FausseApi({"https://outil.fr/": abimee, "https://outil.fr/tarifs": page(TARIFS + "\nTexte " * 20)}))
+        self.assertEqual([p["prix"] for p in s["prix"]], [29, 69.99, 1299])
+
+    def test_un_site_en_panne_n_arrete_pas_les_autres(self):
+        vrai, dossier = ro.etudier, tempfile.TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(dossier.name)
+        def etudier(c, dom):
+            if dom == "casse.fr":
+                raise ValueError("Invalid IPv6 URL")
+            return vrai(c, dom)
+        api = FausseApi({"https://outil.fr/": page(ACCUEIL)})
+        with mock.patch.dict(os.environ, {"DATAFORSEO_LOGIN": "a", "DATAFORSEO_PASSWORD": "b"}), mock.patch.object(ro, "etudier", etudier), mock.patch.object(ro, "DataForSEO", lambda *a: api):
+            self.assertEqual(ro.main(["--sites", "casse.fr ; outil.fr", "--no-gcs", "--run-id", "r9"]), 0)
+        r = json.loads(Path("resultats/radar_offres/r9/offres.json").read_text())
+        self.assertEqual(([s["site"] for s in r["sites"]], len(r["erreurs"])), (["outil.fr"], 1))
+
     def test_page_sans_texte_mis_en_forme(self):
         c = {"main_topic": [{"h_title": "Formule Solo", "level": 2, "primary_content": [{"text": "Pour démarrer seul, sans engagement et sans installation sur votre poste."}, {"text": "19 € HT/mois"}],
                              "table_content": [{"body": [{"row_cells": [{"text": "Formule Équipe"}, {"text": "49 €/mois"}]}]}]}], "offers": [{"name": "Kit", "price": 12, "price_currency": "EUR"}]}

@@ -120,9 +120,10 @@ def prix_page(page: dict) -> list[dict]:
     """Prix déclarés par le site à Google (fiches produit), puis prix écrits dans le texte."""
     out = []
     for o in (page.get("page_content") or {}).get("offers") or []:
-        v = bq_utils.to_float(o.get("price")) if isinstance(o, dict) else None
+        m = re.search(NOMBRE, str(o.get("price") or "")) if isinstance(o, dict) else None  # parfois un texte : « 1 299,00 € »
+        v = nombre(m[0]) if m else None
         if v and 0 < v < 100000:
-            out.append({"offre": o.get("name"), "prix": v, "devise": (o.get("price_currency") or "EUR").upper(), "periode": None, "taxe": None, "a_partir": False, "phrase": "Prix déclaré dans la fiche de la page"})
+            out.append({"offre": o.get("name"), "prix": v, "devise": str(o.get("price_currency") or "EUR").upper(), "periode": None, "taxe": None, "a_partir": False, "phrase": "Prix déclaré dans la fiche de la page"})
     ecrits = relever_prix(page["texte"])
     return [x for x in out if x["prix"] not in {y["prix"] for y in ecrits}] + ecrits
 
@@ -132,9 +133,12 @@ def liens(page: dict, base: str, dom: str, langue: str) -> list[str]:
     trouves: dict[str, tuple] = {}
 
     def noter(url, ancre):
-        url = urljoin(base, (url or "").strip()).split("#")[0].split("?")[0]
-        u = urlsplit(url)
-        hote = (u.hostname or "").removeprefix("www.")
+        try:
+            url = urljoin(base, url.strip()).split("#")[0].split("?")[0]
+            u = urlsplit(url)
+            hote = (u.hostname or "").removeprefix("www.")
+        except (AttributeError, ValueError):
+            return  # lien mal écrit par le site, par exemple « https://[adresse] »
         if u.scheme not in ("http", "https") or not (hote == dom or hote.endswith("." + dom)) or u.path in ("", "/") or re.search(r"\.(pdf|jpe?g|png|zip|webp)$", u.path, re.I):
             return
         texte = normalize(f"{u.path} {ancre or ''}")
@@ -373,14 +377,20 @@ def main(argv: list[str] | None = None) -> int:
         api = DataForSEO(login, mdp, a.max_cost, (store.read("cout.json") or {}).get("total", 0.0))
         c, compte = CollecteOffres(api, store, a.location, a.lang), Counter("Sites étudiés", len(sites))
 
-        def un(x: str) -> dict:
-            s = etudier(c, x)
+        def un(x: str) -> dict | None:
+            try:
+                s = etudier(c, x)
+            except (ApiFatal, BudgetExceeded):
+                raise
+            except Exception as exc:  # une page inattendue ne doit pas faire perdre l'étude des autres sites
+                c.erreurs.append(f"{x} : page inattendue, site laissé de côté ({type(exc).__name__} : {exc})")
+                s = None
             compte.tick(cost=round(api.spent, 3))
             return s
 
         try:
             with ThreadPoolExecutor(4) as pool:
-                etudes = list(pool.map(un, sites))
+                etudes = [s for s in pool.map(un, sites) if s]
         finally:
             store.write("cout.json", {"total": round(api.spent, 4)})
         utiles = [s for s in etudes if s["mots"] or s["pages"]]

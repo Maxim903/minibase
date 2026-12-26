@@ -158,7 +158,7 @@ function ficheSite(m) {
     if (panier.value) radState.panier[o.site] = Number(panier.value); else delete radState.panier[o.site];
     dessinerRadar(); $("rad-panier").focus({ preventScroll: true });
   });
-  const lienPage = (u) => { let c = u; try { c = new URL(u); } catch { return u; } return ["http:", "https:"].includes(c.protocol) ? el("a", { href: c.href, target: "_blank", rel: "noopener noreferrer", text: c.pathname === "/" ? "Accueil" : decodeURI(c.pathname).slice(0, 60) }) : u; };
+  const lienPage = (u) => { let c = u, nom; try { c = new URL(u); nom = decodeURI(c.pathname); } catch { return u; } return ["http:", "https:"].includes(c.protocol) ? el("a", { href: c.href, target: "_blank", rel: "noopener noreferrer", text: c.pathname === "/" ? "Accueil" : nom.slice(0, 60) }) : u; };
   return cadre(
     el("p", { class: "section-note", text: `Étudié le ${day(o.collected_at)}, pays : ${paysDe(m.location_code)}.` }),
     kpiList([
