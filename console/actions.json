@@ -113,6 +113,22 @@
     "cost": "gratuit",
     "params": []
   },
+  "radar_sites": {
+    "group": "Radar des marchés",
+    "label": "Trouver les sites et boutiques d'un marché",
+    "description": "Liste les sites présents dans Google sur les recherches d'un marché : ceux qui paient une annonce, les boutiques qui montrent un prix, le trafic estimé. Le plus simple est de partir de la fiche du marché, dans l'onglet « Radar » : le formulaire se remplit seul.",
+    "cost": "≈ 0,05 $ par marché",
+    "params": [
+      {"name": "run_id", "label": "Reprendre la collecte (run_id, vide = nouvelle)", "type": "string", "max_length": 40, "pattern": "^[A-Za-z0-9_-]+$"},
+      {"name": "marche", "label": "Nom du marché, comme dans le Radar", "type": "string", "required": true, "max_length": 80, "pattern": "^[^<>]*[A-Za-zÀ-ÿ]{2}[^<>]*$", "placeholder": "ex. : Travaux, dépannage et nettoyage"},
+      {"name": "recherches", "label": "Recherches du marché, séparées par des points-virgules", "type": "string", "required": true, "max_length": 1500, "placeholder": "ex. : serrurier ; plombier"},
+      {"name": "location", "label": "Pays", "type": "int", "widget": "pays", "min": 1, "max": 99999999, "default": 2250, "required": true},
+      {"name": "langue", "label": "Langue des recherches", "type": "string", "widget": "langue", "max_length": 10, "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$", "default": "fr", "required": true},
+      {"name": "pages", "label": "Premières pages de Google à lire", "type": "int", "min": 1, "max": 20, "default": 5, "required": true},
+      {"name": "max_cost", "label": "Plafond de dépense ($)", "type": "float", "min": 0.05, "max": 2, "default": 0.2, "required": true},
+      {"name": "load_bq", "label": "Charger ensuite dans BigQuery", "type": "bool", "default": true}
+    ]
+  },
   "mots_client_estimation": {
     "group": "Mots des internautes",
     "label": "Estimer le coût des mots des internautes",

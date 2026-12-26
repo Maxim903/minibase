@@ -88,7 +88,7 @@ class Regles(unittest.TestCase):
     def test_vocabulaire_internaute(self):
         """« Client » est banni des textes affichés : on écrit « internaute », avec le pays et le thème."""
         racine = Path(run_action.__file__).parent
-        for f in ("console/actions.json", "console/public/guide.html", "console/public/guide.js", "console/public/economie.js", "console/public/opportunites.js", "console/public/radar.js", "console/lib/radar.js", "rapports/modele.js", "rapports/secteurs.json", "rapports/contenus/licenciement.js"):
+        for f in ("console/actions.json", "console/public/guide.html", "console/public/guide.js", "console/public/economie.js", "console/public/opportunites.js", "console/public/radar.js", "console/lib/radar.js", "console/lib/sites.js", "rapports/modele.js", "rapports/secteurs.json", "rapports/contenus/licenciement.js"):
             texte = re.sub(r"g-mots-client|mots_client\w*|client_no|//.*", "", (racine / f).read_text(encoding="utf-8"))
             self.assertIsNone(re.search(r"\bclient", texte, re.I), f)
 
