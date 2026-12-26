@@ -176,6 +176,12 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
                    gcs=f"gs://{BUCKET}/radar_sites/{run_id}/")
         return [[PY, "radar_sites.py", f"--run-id={run_id}", *lieu_args(p), *(f"--{k}={p[k]}" for k in ("marche", "recherches", "pages")),
                  f"--max-cost={p['max_cost']}", *(["--load"] if p.get("load_bq") else [])]], ctx
+    if action == "radar_offres":
+        run_id = p.get("run_id") or new_run_id()
+        ctx.update(offres=ROOT / "resultats" / "radar_offres" / run_id / "offres.json", run_key=run_id, run_id=run_id,
+                   gcs=f"gs://{BUCKET}/radar_offres/{run_id}/")
+        return [[PY, "radar_offres.py", f"--run-id={run_id}", *lieu_args(p), f"--sites={p['sites']}",
+                 f"--max-cost={p['max_cost']}", *(["--load"] if p.get("load_bq") else [])]], ctx
     if action in ("mots_client_estimation", "mots_client"):
         from rapport_theme import Arret, definir_theme
         try:
@@ -240,7 +246,7 @@ PROGRESS_PREFIX = "##progress "
 COMMAND_LABELS = {
     "keyword_360.py": "Collecte DataForSEO", "univers_mots_cles.py": "Collecte DataForSEO",
     "keyword_360_bq.py": "Chargement dans BigQuery", "univers_mots_cles_bq.py": "Chargement dans BigQuery",
-    "mots_client.py": "Mots des internautes", "radar.py": "Radar des marchés", "radar_sites.py": "Sites du marché", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
+    "mots_client.py": "Mots des internautes", "radar.py": "Radar des marchés", "radar_sites.py": "Sites du marché", "radar_offres.py": "Étude des sites", "lieux.py": "Pays et villes DataForSEO", "rapport_theme.py": "Fabrication du rapport",
     "releves_visibilite.py": "Relevés DataForSEO", "releves_visibilite_bq.py": "Chargement dans BigQuery",
 }
 
@@ -453,6 +459,13 @@ def radar_sites_queries(run_key: str) -> list[tuple[str, str]]:
                                 f"ORDER BY publicite DESC, trafic DESC")]
 
 
+def radar_offres_queries(run_key: str) -> list[tuple[str, str]]:
+    return [("Prix relevés", f"SELECT site, offre, prix, devise, periode, phrase, page\n"
+                             f"FROM `{PROJECT}.univers_mots_cles.radar_offres_prix`\nWHERE run_key = '{run_key}'\nORDER BY site, prix"),
+            ("Mots-clés des sites", f"SELECT site, mot, rang, volume, visites\n"
+                                    f"FROM `{PROJECT}.univers_mots_cles.radar_offres_mots`\nWHERE run_key = '{run_key}'\nORDER BY site, visites DESC")]
+
+
 def mots_client_queries(run_key: str) -> list[tuple[str, str]]:
     return [("Mots des internautes", f"SELECT expression, volume, registre, terme_pro, pages_theme, sources\n"
                                f"FROM `{PROJECT}.univers_mots_cles.mots_client`\nWHERE run_key = '{run_key}'\n"
@@ -615,6 +628,25 @@ def build_result(action: str, params: dict, steps: list, ctx: dict, error: str |
             res["gcs"].append(gcs_link(ctx["gcs"]))
             if params.get("load_bq") and ok:
                 res["bigquery"] = bq_block("univers_mots_cles", tails["radar_sites.py"], radar_sites_queries(ctx["run_key"]))
+    elif action == "radar_offres":
+        r = read_json(ctx.get("offres", ""))
+        if r:
+            fig("Étude", ctx["run_id"])
+            fig("Sites étudiés", fmt_int(len(r["sites"])))
+            fig("Avec un prix affiché", fmt_int(sum(bool(s["prix"]) for s in r["sites"])))
+            fig("Coût", money(r["cout"], 3))
+            res["tables"].append({"title": "Sites étudiés", "columns": ["Site", "Visites estimées/mois", "Mots-clés", "Prix relevés", "Pages lues"],
+                                  "rows": [[s["site"], "inconnu" if s["visites"] is None else fmt_int(round(s["visites"])),
+                                            "inconnu" if s["mots_total"] is None else fmt_int(s["mots_total"]), fmt_int(len(s["prix"])), fmt_int(len(s["pages"]))] for s in r["sites"]]})
+            res["notes"] = ["Ouvrez l'onglet « Radar », cliquez sur « Actualiser », puis sur le marché et sur « Voir » à côté du site."
+                            if params.get("load_bq") and ok else "Non chargé dans BigQuery : l'onglet « Radar » ne montre pas encore cette étude."]
+            if r["muets"]:
+                res["notes"].append(f"Pages impossibles à lire, le site refuse sans doute les robots : {', '.join(r['muets'])}. Ses mots-clés restent disponibles.")
+            if r["erreurs"]:
+                res["notes"].append(f"{len(r['erreurs'])} appel(s) sans réponse : {r['erreurs'][0]}")
+            res["gcs"].append(gcs_link(ctx["gcs"]))
+            if params.get("load_bq") and ok:
+                res["bigquery"] = bq_block("univers_mots_cles", tails["radar_offres.py"], radar_offres_queries(ctx["run_key"]))
     elif action == "mots_client_estimation":
         e = read_json(ctx.get("estimate", ""))
         if e:

@@ -9,6 +9,7 @@
 import { guard } from "../lib/auth.js";
 import { configured, project, query } from "../lib/bigquery.js";
 import { radar, SEUILS, sql as sqlRadar } from "../lib/radar.js";
+import { etudes, sqlMots, sqlOffres, sqlPrix } from "../lib/offres.js";
 import { sitesParMarche, sqlRuns, sqlSites } from "../lib/sites.js";
 import { motsThemes, opportunites, sql as sqlOpportunites } from "../lib/opportunites.js";
 
@@ -111,7 +112,7 @@ async function vueOpportunites(req, res) {
 
 /** Radar des marchés : ses deux tables n'existent qu'après la première recherche payante ; sans elles, seules les collectes sont lues. */
 let rad = { at: 0, data: null };
-const absente = (err) => /not found: table[^]*\bradar(_sites)?(_runs)?\b/i.test(err.message);
+const absente = (err) => /not found: table[^]*\bradar(_sites|_offres)?(_runs|_mots|_prix)?\b/i.test(err.message);
 async function vueRadar(req, res) {
   if (req.query?.refresh !== "1" && rad.data && Date.now() - rad.at < 10 * 60_000) return res.status(200).json(rad.data);
   const p = project();
@@ -120,15 +121,18 @@ async function vueRadar(req, res) {
   const lire = (avecRadar) => query(sqlRadar(t, avecRadar), SEUILS, { maxResults: LIGNES_MAX });
   try {
     const vide = (err) => { if (absente(err)) return []; throw err; };
-    const [lignes, dernieres, sites, runsSites] = await Promise.all([
+    const [lignes, dernieres, sites, runsSites, offres, mots, prix] = await Promise.all([
       lire(true).catch((err) => { if (absente(err)) return lire(false); throw err; }),
       query(`SELECT run_key, collected_at, location_code, gardees, disponibles, cout FROM ${t("radar_runs")}
         QUALIFY ROW_NUMBER() OVER (PARTITION BY location_code ORDER BY collected_at DESC) = 1`)
         .catch(vide),
       query(sqlSites(t), {}, { maxResults: LIGNES_MAX }).catch(vide),
       query(sqlRuns(t), {}, { maxResults: 500 }).catch(vide),
+      query(sqlOffres(t), {}, { maxResults: 1000 }).catch(vide),
+      query(sqlMots(t), {}, { maxResults: LIGNES_MAX }).catch(vide),
+      query(sqlPrix(t), {}, { maxResults: LIGNES_MAX }).catch(vide),
     ]);
-    const data = { ...radar(lignes), tronque: lignes.length >= LIGNES_MAX, dernieres, sites: sitesParMarche(sites, runsSites), generated_at: new Date().toISOString() };
+    const data = { ...radar(lignes), tronque: lignes.length >= LIGNES_MAX, dernieres, sites: sitesParMarche(sites, runsSites), offres: etudes(offres, mots, prix), generated_at: new Date().toISOString() };
     rad = { at: Date.now(), data };
     return res.status(200).json(data);
   } catch (err) {

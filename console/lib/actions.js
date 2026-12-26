@@ -75,6 +75,8 @@ function libelle(action, p) {
       return [p.run_id ? `reprise de ${p.run_id}` : `${p.nombre} recherches`, p.contient && `avec ${p.contient}`, `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
     case "radar_sites":
       return [p.marche, p.run_id && `reprise de ${p.run_id}`, `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
+    case "radar_offres":
+      return [p.sites, p.run_id && `reprise de ${p.run_id}`, `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
     case "mots_client_estimation":
     case "mots_client":
       return [p.theme, p.run_id && `reprise de ${p.run_id}`, p.max_cost && `plafond ${p.max_cost} $`].filter(Boolean).join(", ");
