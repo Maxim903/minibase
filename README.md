@@ -232,6 +232,13 @@ python3 radar.py --max-cost 0.5 --load    # recherche et chargement dans BigQuer
 Tables `univers_mots_cles.radar_runs` et `univers_mots_cles.radar`, créées à la première recherche. L'onglet « Radar » de la console les
 réunit avec les collectes existantes, regroupe les recherches par marché et note chaque marché sur 100 (`console/lib/radar.js`).
 
+`radar_sites.py` liste ensuite les sites présents dans Google sur les recherches d'un marché (annonces, boutiques, trafic estimé), pour
+environ 0,05 $ par marché. Tables `radar_sites_runs` et `radar_sites` ; le type de site est déduit à la lecture (`console/lib/sites.js`).
+
+```bash
+python3 radar_sites.py --marche "Travaux" --recherches "serrurier ; plombier" --dry-run
+```
+
 # mots_client — Les mots des internautes, par pays et par thème
 
 Trouve comment les internautes d'un pays nomment un problème dont ils ignorent le terme professionnel, sans référentiel de départ :

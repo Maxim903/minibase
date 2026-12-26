@@ -481,6 +481,7 @@ input.code-lieu { max-width: 10rem; font-variant-numeric: tabular-nums; }
 .opp-hyp label { display: block; font-size: var(--step--1); margin-bottom: 0.25rem; }
 .opp-hyp input { width: 100%; font: inherit; border: 1px solid #9aa6b8; border-radius: 4px; padding: 0.4rem 0.6rem; background: #fff; color: var(--ink); }
 .opp-hyp input:invalid { border-color: var(--grenat); }
+.rad-titre { display: block; color: var(--ink-soft); max-width: 48ch; overflow-wrap: anywhere; }
 #rad-conv { max-width: 12rem; }
 .opp-entonnoir { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .sensible td:first-child { white-space: nowrap; }

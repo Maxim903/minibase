@@ -2,7 +2,7 @@
 // Tri et note : console/lib/radar.js. Données : /api/data?view=radar. Lire l'onglet ne coûte rien.
 "use strict";
 
-const radState = { d: null, loadedAt: 0, loading: null, pays: 2250, liste: null, acces: "ouvert", tri: "note", id: null, conversion: 2 };
+const radState = { d: null, loadedAt: 0, loading: null, pays: 2250, liste: null, acces: "ouvert", tri: "note", id: null, conversion: 2, typeSite: "", tousSites: false };
 const ACCES = {
   libre: ["success", "Accès libre"], verifier: ["running", "Conditions à remplir"],
   inconnu: ["cancelled", "Conditions à vérifier"], reglemente: ["failure", "Activité réglementée"],
@@ -50,7 +50,7 @@ function choixPays() {
   const s = el("select", { id: "rad-pays" }, el("optgroup", { label: "Déjà collectés" }, connus.map(option)),
     autres.length ? el("optgroup", { label: "Pas encore de données" }, autres.map((p) => option([p.code, p.fr]))) : null);
   s.value = String(radState.pays);
-  s.addEventListener("change", () => { radState.pays = Number(s.value); radState.id = null; dessinerRadar(); $("rad-pays").focus({ preventScroll: true }); });
+  s.addEventListener("change", () => { radState.pays = Number(s.value); radState.id = null; radState.typeSite = ""; dessinerRadar(); $("rad-pays").focus({ preventScroll: true }); });
   return el("label", { class: "run-picker" }, "Pays", s);
 }
 
@@ -65,11 +65,52 @@ function constatsRadar(d, liste) {
   ].filter(Boolean).map((t) => el("li", { text: t })));
 }
 
+/* Sites d'un marché --------------------------------------------------------------------------- */
+const TYPES_SITE = { boutique: "Boutique", service: "Entreprise de service", inconnu: "À préciser", annuaire: "Comparateur ou annuaire", plateforme: "Grande plateforme", media: "Média ou information", public: "Site public" };
+const nomSimple = (t) => sansAccents(t).replace(/[^a-z0-9]+/g, " ").trim();
+const sitesDe = (m) => radState.d.sites.find((s) => s.location_code === m.location_code && nomSimple(s.marche) === nomSimple(m.nom));
+
+function lienSite(s) {
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s.domaine || "")) return el("span", { text: s.site });
+  return el("a", { href: `https://${s.domaine}`, target: "_blank", rel: "noopener noreferrer", text: s.site });
+}
+
+/** Recherches les plus chères du marché, dans la limite du champ du formulaire. */
+function recherchesDe(m) {
+  const garde = [];
+  for (const x of m.mots.slice(0, 50)) if ([...garde, x.keyword].join(" ; ").length <= 1400) garde.push(x.keyword);
+  return garde.join(" ; ");
+}
+
+function panneauSites(m) {
+  const c = sitesDe(m), lancer = (texte) => el("button", { type: "button", class: "secondary more", text: texte, onclick: () => preparer("radar_sites", { marche: m.nom, recherches: recherchesDe(m), location: m.location_code }) });
+  if (!c) return panel("Sites et boutiques de ce marché", el("div", {},
+    el("p", { text: "Pas encore de liste pour ce marché. La console peut chercher quels sites apparaissent dans Google sur ces recherches, lesquels paient une annonce et lesquels montrent un prix. Comptez environ 0,05 $." }), lancer("Préparer la liste des sites")), true);
+  const types = Object.keys(TYPES_SITE).filter((k) => c.liste.some((s) => s.type === k)), choisis = c.liste.filter((s) => !radState.typeSite || (radState.typeSite === "modele" ? s.modele : s.type === radState.typeSite));
+  const montres = radState.tousSites ? choisis : choisis.slice(0, 25), pubs = c.liste.filter((s) => s.publicite).length, modeles = c.liste.filter((s) => s.modele);
+  return panel("Sites et boutiques de ce marché", el("div", { id: "rad-sites" },
+    el("p", { class: "section-note", text: `${num(c.liste.length)} sites vus le ${day(c.collected_at)} sur ${num(c.recherches)} recherches, avec ${num(c.pages)} premières pages de Google lues. ${pubs ? `${num(pubs)} payaient une annonce à ce moment.` : "Aucune annonce vue à ce moment : elles varient selon l'heure et le lieu."}` }),
+    modeles.length ? el("p", {}, el("strong", { text: "À lire en premier : " }), modeles.slice(0, 5).flatMap((s, i) => [i ? ", " : "", lienSite(s)]), ". Ils vendent eux-mêmes, et paient une annonce ou montrent leurs prix.") : null,
+    el("div", { class: "opp-filtres" }, choixListe("Type de site", radState.typeSite, [["", "Tous"], ...(modeles.length ? [["modele", "À lire en premier"]] : []), ...types.map((k) => [k, TYPES_SITE[k]])], (v) => { radState.typeSite = v; radState.tousSites = false; dessinerRadar(); document.querySelector("#rad-sites select")?.focus({ preventScroll: true }); })),
+    texteTableau([["Site"], ["Type"], ["Présence", true], ["Annonce ou prix vu"], ["Visites/mois estimées", true]], montres.map((s) => [
+      el("span", {}, lienSite(s), s.titre ? el("small", { class: "rad-titre", text: s.titre }) : null), TYPES_SITE[s.type],
+      el("span", { title: s.exemples, text: `${num(s.presence)} / ${num(c.recherches)}` }),
+      [s.publicite ? "Annonce" : null, s.prix ? `Prix : ${s.prix}` : s.boutique ? "Produit affiché" : null].filter(Boolean).join(" · ") || "–",
+      s.trafic === null ? "–" : num(Math.round(s.trafic))])),
+    el("div", { class: "opp-filtres" },
+      choisis.length > montres.length ? el("button", { type: "button", class: "secondary more", text: `Afficher tout (${num(choisis.length)})`, onclick: () => { radState.tousSites = true; dessinerRadar(); } }) : null,
+      el("button", { type: "button", class: "secondary more", text: "Télécharger la liste (tableur)", onclick: () => telecharger(`sites-${nomSimple(m.nom).replace(/ /g, "-")}.csv`, [
+        ["Site", "Adresse", "Type", "Titre", "Recherches où il apparaît", "Exemples", "Annonce", "Prix vu", "Visites/mois estimées"],
+        ...choisis.map((s) => [s.site, s.domaine ? `https://${s.domaine}` : "", TYPES_SITE[s.type], s.titre, s.presence, s.exemples, s.publicite ? "oui" : "non", s.prix, s.trafic === null ? "" : Math.round(s.trafic)])]) }),
+      lancer("Refaire la liste")),
+    el("p", { class: "result-note", text: "Les visites sont estimées sur ces recherches seulement. Le type est déduit du nom et du titre : ouvrez le site pour vérifier. La liste ne montre ni les ventes, ni les boutiques absentes de Google." })), true);
+}
+
 function etapesAvant(m, test, clic) {
   const mot = m.mots[0]?.keyword;
   return el("ol", { class: "g-etapes" }, [
     `Cherchez « ${mot} » dans Google${m.location_code === 2250 ? "" : `, réglé sur le pays ${paysDe(m.location_code)}`}. S'il y a au moins trois annonces, des entreprises vendent déjà ici.`,
-    "Ouvrez les trois premières annonces. Notez ce qu'elles vendent, leur prix et ce qui manque.",
+    sitesDe(m) ? "Ouvrez les sites « À lire en premier » ci-dessus. Notez ce qu'ils vendent, leur prix et ce qui manque." : "Ouvrez les trois premières annonces. Notez ce qu'elles vendent, leur prix et ce qui manque.",
     m.condition || m.acces === "inconnu" ? "Vérifiez que vous avez le droit de vendre cette offre." : null,
     "Choisissez une offre simple, avec un prix clair, livrable en quelques jours.",
     `Faites une page de vente et achetez ${num(test)} clics, environ ${EUR(test * clic, 0)}. Sans aucune vente, changez d'offre ou de marché.`,
@@ -95,6 +136,7 @@ function ficheMarche(m) {
         m.mois.length < 12 ? el("p", { class: "result-note", text: "Pas assez d'historique : la régularité vaut 10 par défaut." }) : null)),
       panel("Ce qu'on peut y vendre", m.vendre ? el("dl", { class: "opp-qualite" }, [["Qui achète", m.acheteur], ["Offre rapide à lancer", m.vendre], ["Conditions", m.condition || "Aucune autorisation particulière pour ces offres, à notre connaissance."]].map(([t, x]) => el("div", {}, el("dt", { text: t }), el("dd", { text: x }))))
         : el("p", { text: "Ce groupe a été formé automatiquement, par un mot commun. Lisez les recherches ci-dessous pour juger s'il s'agit d'un vrai marché, et vérifiez les conditions pour y vendre." })),
+      panneauSites(m),
       panel("Avant d'investir", el("div", {}, etapesAvant(m, test, clic),
         el("div", { class: "opp-hyp" }, el("div", {}, el("label", { for: "rad-conv", text: "Hypothèse : clics sur 100 qui achètent" }), conv)),
         el("p", { class: "result-note", text: "2 sur 100 est une hypothèse de départ, pas une mesure. Seul votre test donnera le vrai chiffre." })), true),
@@ -131,7 +173,7 @@ function dessinerRadar() {
         label: (m) => m.nom, value: valeur, fmt,
         sub: (m) => `${num(m.volume)} recherches/mois · clic à ${EUR(m.cpc * HYP_COMMUNES.change)} · ${ACCES[m.acces][1].toLowerCase()}${m.nb < 3 ? " · peu de données" : ""}`,
         tipLines: (m) => [m.nom, ...SIGNES.map(([k, nom]) => `${nom} : ${m.points[k]} sur 20`)],
-        onPick: (m) => { radState.id = m.id; dessinerRadar(); $("rad-fiche").scrollIntoView({ block: "start" }); $("rad-fiche").focus({ preventScroll: true }); }, picked: (m) => m.id === radState.id,
+        onPick: (m) => { radState.id = m.id; radState.typeSite = ""; radState.tousSites = false; dessinerRadar(); $("rad-fiche").scrollIntoView({ block: "start" }); $("rad-fiche").focus({ preventScroll: true }); }, picked: (m) => m.id === radState.id,
         empty: "Aucun marché avec ce filtre.",
       }), true),
       panel("Ce que dit le radar", constatsRadar(d, liste), true)),
