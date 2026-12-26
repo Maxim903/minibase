@@ -631,7 +631,7 @@ async function loadInventory(refresh = false) {
 $("inventory-refresh").addEventListener("click", () => loadInventory(true));
 
 function showView(name) {
-  for (const v of ["dashboard", "data", "visibilite", "rapports", "notions", "lieux", "workspace", "guide"]) {
+  for (const v of ["dashboard", "data", "visibilite", "opportunites", "rapports", "notions", "lieux", "workspace", "guide"]) {
     $(v).hidden = v !== name;
     $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
   }
@@ -640,6 +640,7 @@ function showView(name) {
   if (name === "dashboard" && (!state.inventoryAt || Date.now() - state.inventoryAt > 300000)) loadInventory();
   if (name === "data") window.loadDataView?.();
   if (name === "visibilite") window.loadVisibiliteView?.();
+  if (name === "opportunites") window.loadOpportunitesView?.();
   if (name === "rapports") window.loadRapportsView?.();
   if (name === "notions") window.loadNotionsView?.();
   if (name === "lieux") window.loadLieuxView?.();
@@ -649,6 +650,7 @@ $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-workspace").addEventListener("click", () => showView("workspace"));
 $("tab-data").addEventListener("click", () => showView("data"));
 $("tab-visibilite").addEventListener("click", () => showView("visibilite"));
+$("tab-opportunites").addEventListener("click", () => showView("opportunites"));
 $("tab-rapports").addEventListener("click", () => showView("rapports"));
 $("tab-notions").addEventListener("click", () => showView("notions"));
 $("tab-lieux").addEventListener("click", () => showView("lieux"));
