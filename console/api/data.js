@@ -2,11 +2,13 @@
 //   GET /api/data?view=keyword_360[&run=<run_key>]
 //   GET /api/data?view=famille_a[&run=<run_id>]
 //   GET /api/data?view=territoires[&run=<run_id>]   (collecte famille A avec étape A6)
+//   GET /api/data?view=radar                        (marchés où des annonceurs paient déjà)
 //   GET /api/data?view=opportunites                 (toutes les collectes ; ici et non dans un nouveau fichier,
 //                                                     car l'offre Vercel limite le nombre de fonctions)
 // Sans run : la plus récente. L'identifiant passe en paramètre de requête BigQuery (@run).
 import { guard } from "../lib/auth.js";
 import { configured, project, query } from "../lib/bigquery.js";
+import { radar, SEUILS, sql as sqlRadar } from "../lib/radar.js";
 import { motsThemes, opportunites, sql as sqlOpportunites } from "../lib/opportunites.js";
 
 const CACHE_MS = 2 * 60_000;
@@ -106,11 +108,35 @@ async function vueOpportunites(req, res) {
   }
 }
 
+/** Radar des marchés : ses deux tables n'existent qu'après la première recherche payante ; sans elles, seules les collectes sont lues. */
+let rad = { at: 0, data: null };
+const absente = (err) => /not found: table[^]*\bradar(_runs)?\b/i.test(err.message);
+async function vueRadar(req, res) {
+  if (req.query?.refresh !== "1" && rad.data && Date.now() - rad.at < 10 * 60_000) return res.status(200).json(rad.data);
+  const p = project();
+  if (!/^[a-z][a-z0-9-]{4,62}$/.test(p)) return res.status(500).json({ error: "GCP_PROJECT invalide" });
+  const t = (table, dataset = "univers_mots_cles") => `\`${p}.${dataset}.${table}\``;
+  const lire = (avecRadar) => query(sqlRadar(t, avecRadar), SEUILS, { maxResults: LIGNES_MAX });
+  try {
+    const [lignes, [derniere]] = await Promise.all([
+      lire(true).catch((err) => { if (absente(err)) return lire(false); throw err; }),
+      query(`SELECT run_key, collected_at, location_code, gardees, disponibles, cout FROM ${t("radar_runs")} ORDER BY collected_at DESC LIMIT 1`)
+        .catch((err) => { if (absente(err)) return []; throw err; }),
+    ]);
+    const data = { ...radar(lignes), lues: lignes.length, tronque: lignes.length >= LIGNES_MAX, derniere: derniere || null, generated_at: new Date().toISOString() };
+    rad = { at: Date.now(), data };
+    return res.status(200).json(data);
+  } catch (err) {
+    return res.status(502).json({ error: err.message });
+  }
+}
+
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (!configured()) return res.status(503).json({ error: "Écran non configuré : ajoutez GCP_SA_KEY dans Vercel." });
   if (req.query?.view === "opportunites") return vueOpportunites(req, res);
+  if (req.query?.view === "radar") return vueRadar(req, res);
   const view = VIEWS[String(req.query?.view || "")];
   if (!view) return res.status(400).json({ error: "Vue inconnue" });
   const wanted = String(req.query?.run || "");

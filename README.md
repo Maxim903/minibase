@@ -219,6 +219,19 @@ comparés à l'annuaire service-public ; la table légale prévaut (l'annuaire r
 Hautes-Pyrénées et le Vaucluse selon la région). Paris, Lyon et Marseille sont regroupés à partir de leurs
 arrondissements. Outre-mer : Google traite les DOM comme des pays, ils n'ont donc pas de zone A6.
 
+# radar — Les marchés où la demande existe déjà
+
+`radar.py` part des chiffres et non d'un mot : DataForSEO Labs (`top_searches`) liste les recherches les plus demandées d'un pays,
+filtrées par prix du clic (3 $), concurrence publicitaire (40 sur 100) et volume (200 recherches par mois). Environ 0,13 $ pour 1 000 recherches.
+
+```bash
+python3 radar.py --dry-run                # coût maximal, gratuit
+python3 radar.py --max-cost 0.5 --load    # recherche et chargement dans BigQuery
+```
+
+Tables `univers_mots_cles.radar_runs` et `univers_mots_cles.radar`, créées à la première recherche. L'onglet « Radar » de la console les
+réunit avec les collectes existantes, regroupe les recherches par marché et note chaque marché sur 100 (`console/lib/radar.js`).
+
 # mots_client — Les mots des internautes, par pays et par thème
 
 Trouve comment les internautes d'un pays nomment un problème dont ils ignorent le terme professionnel, sans référentiel de départ :
