@@ -33,7 +33,7 @@ class FausseApi(DataForSEO):
 
 
 def args(**k):
-    return mock.Mock(**{"location": 2250, "lang": "fr", "nombre": 2000, "clic_min": 3.0, "concurrence_min": 40, "volume_min": 200, "contient": "", **k})
+    return mock.Mock(**{"location": 2250, "lang": "fr", "nombre": 2000, "clic_min": 3.0, "concurrence_min": 40, "volume_min": 200, "volume_max": 10000, "contient": "", **k})
 
 
 class Recherche(unittest.TestCase):
@@ -63,7 +63,8 @@ class Recherche(unittest.TestCase):
         self.assertEqual(api.appels, [])
 
     def test_filtres(self):
-        self.assertEqual(len(radar.filtres(args())), 5)
+        self.assertEqual(len(radar.filtres(args(volume_max=0))), 5)
+        self.assertEqual(radar.filtres(args())[-1], ["keyword_info.search_volume", "<=", 10000])
         self.assertEqual(radar.filtres(args(contient="50%_Off"))[-1], ["keyword", "like", "%50  off%"])
 
     def test_lignes_conformes_aux_tables(self):
@@ -99,19 +100,33 @@ console.log(JSON.stringify((() => {{ {code} }})()));"""], capture_output=True, t
                "contrat obsèque": "assurance", "avocat droit du travail": "avocat", "demande de kbis": "officiel", "formation vtc": "formation",
                "logiciel de paie": "gestion", "domiciliation d'entreprise": "creation", "étude de marché": "etudes", "goodies personnalisés": "evenement",
                "punaise de lit comment traiter": "travaux", "axa mutuelle santé": None, "bilan de compétences gratuit": None, "formation en alternance": None}
-        vu = self.node(f"return Object.fromEntries({json.dumps(list(cas))}.map((k) => [k, M.radar([mot(k)]).marches[0]?.marche ?? null]));")
+        vu = self.node(f"return Object.fromEntries({json.dumps(list(cas))}.map((k) => [k, M.radar([mot(k)]).pays[0].marches[0]?.marche ?? null]));")
         self.assertEqual(vu, cas)
 
     def test_marche_inconnu_regroupe_sans_inventer_de_conditions(self):
-        vu = self.node("return M.radar(['cercueil bois', 'cercueil blanc', 'prix cercueil', 'xylophone'].map((k) => mot(k))).marches.map((m) => [m.nom, m.nb, m.acces, m.condition ?? null]);")
-        self.assertEqual(sorted(vu), [["Autour de « cercueil »", 3, "inconnu", None], ["Recherches isolées", 1, "inconnu", None]])
+        vu = self.node("return M.radar(['cercueil bois', 'cercueil blanc', 'prix cercueil', 'xylophone'].map((k) => mot(k))).pays[0].marches.map((m) => [m.nom, m.nb, m.acces, m.condition ?? null]);")
+        self.assertEqual(sorted(vu), [["Autour de « cercueil »", 3, "inconnu", None]])
+        self.assertEqual(self.node("return M.radar([mot('xylophone')]).pays[0].isolees.nb;"), 1)
+
+    def test_pays_jamais_melanges(self):
+        vu = self.node("""return M.radar([mot('étude de marché'), mot('finance for a car', { location_code: 2826 }), mot('invisalign', { location_code: 2826 }), mot('market research', { location_code: 2826 })])
+          .pays.map((p) => [p.location_code, p.lues, p.marches.map((m) => [m.marche, m.acces]).sort()]);""")
+        self.assertEqual(vu, [[2826, 3, [["credit", "reglemente"], ["etudes", "inconnu"], ["sante", "inconnu"]]], [2250, 1, [["etudes", "libre"]]]])
+
+    def test_orthographe_lisible_et_marques(self):
+        serie = " ".join(f"2026-{m:02d}:5" for m in range(1, 13))
+        vu = self.node(f"""const v = (k) => mot(k, {{ volume: 9000, serie: '{serie}' }});
+          const p = M.radar([v('insurance q'), v('car insurance quote'), v('car insurance quotes gocompare'), v('insurance car quote'), mot('car insurance'), mot('car insurance uk'), mot('abritel')]).pays[0];
+          return [p.marches[0].mots.map((x) => x.keyword), p.ecartes[0].exemples];""")
+        self.assertIn("car insurance quote", vu[0])
+        self.assertEqual(vu[1], ["abritel"])
 
     def test_note(self):
         stable, pic = " ".join(f"2026-{m:02d}:1000" for m in range(1, 13)), " ".join(f"2026-{m:02d}:{12000 if m == 6 else 10}" for m in range(1, 13))
-        a, b, c = self.node(f"return ['{stable}', '{pic}', null].map((serie) => M.radar([mot('étude de marché', {{ serie }})]).marches[0]);")
+        a, b, c = self.node(f"return ['{stable}', '{pic}', null].map((serie) => M.radar([mot('étude de marché', {{ serie }})]).pays[0].marches[0]);")
         self.assertEqual([x["points"]["regularite"] for x in (a, b, c)], [20, 0, 10])
         self.assertEqual(a["note"], sum(a["points"].values()))
-        self.assertEqual(self.node("return M.radar([mot('assurance habitation')]).marches[0].points.acces;"), 0)
+        self.assertEqual(self.node("return M.radar([mot('assurance habitation')]).pays[0].marches[0].points.acces;"), 0)
 
     def test_requete_avec_et_sans_table_radar(self):
         avec, sans = self.node("const t = (n, d = 'u') => `${d}.${n}`; return [M.sql(t, true), M.sql(t, false)];")

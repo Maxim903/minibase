@@ -222,7 +222,7 @@ arrondissements. Outre-mer : Google traite les DOM comme des pays, ils n'ont don
 # radar — Les marchés où la demande existe déjà
 
 `radar.py` part des chiffres et non d'un mot : DataForSEO Labs (`top_searches`) liste les recherches les plus demandées d'un pays,
-filtrées par prix du clic (3 $), concurrence publicitaire (40 sur 100) et volume (200 recherches par mois). Environ 0,13 $ pour 1 000 recherches.
+filtrées par prix du clic (3 $), concurrence publicitaire (40 sur 100) et volume (200 à 10 000 recherches par mois : au-delà, surtout des marques). Environ 0,13 $ pour 1 000 recherches.
 
 ```bash
 python3 radar.py --dry-run                # coût maximal, gratuit

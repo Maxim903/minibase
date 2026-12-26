@@ -118,12 +118,13 @@ async function vueRadar(req, res) {
   const t = (table, dataset = "univers_mots_cles") => `\`${p}.${dataset}.${table}\``;
   const lire = (avecRadar) => query(sqlRadar(t, avecRadar), SEUILS, { maxResults: LIGNES_MAX });
   try {
-    const [lignes, [derniere]] = await Promise.all([
+    const [lignes, dernieres] = await Promise.all([
       lire(true).catch((err) => { if (absente(err)) return lire(false); throw err; }),
-      query(`SELECT run_key, collected_at, location_code, gardees, disponibles, cout FROM ${t("radar_runs")} ORDER BY collected_at DESC LIMIT 1`)
+      query(`SELECT run_key, collected_at, location_code, gardees, disponibles, cout FROM ${t("radar_runs")}
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY location_code ORDER BY collected_at DESC) = 1`)
         .catch((err) => { if (absente(err)) return []; throw err; }),
     ]);
-    const data = { ...radar(lignes), lues: lignes.length, tronque: lignes.length >= LIGNES_MAX, derniere: derniere || null, generated_at: new Date().toISOString() };
+    const data = { ...radar(lignes), tronque: lignes.length >= LIGNES_MAX, dernieres, generated_at: new Date().toISOString() };
     rad = { at: Date.now(), data };
     return res.status(200).json(data);
   } catch (err) {

@@ -17,6 +17,7 @@ function traduit(noms, code, defaut) {
 function lirePays() {
   lieuxState.pays ??= api("/api/rapports?lieux=pays").then((d) => {
     d.pays = d.pays.map((p) => ({ ...p, fr: traduit(nomsPays, p.iso, p.nom) })).sort((a, b) => a.fr.localeCompare(b.fr, "fr"));
+    lieuxState.noms = new Map(d.pays.map((p) => [p.code, p.fr]));
     d.langues = d.langues.map(([code, nom]) => [code, traduit(nomsLangues, code, nom)]);
     return d;
   }).catch((err) => { lieuxState.pays = null; throw err; });

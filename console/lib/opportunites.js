@@ -77,9 +77,10 @@ export function sansVariantes(lignes) {
     vues.add(base + q);
     const cles = [`${base}m|${r.volume}|${radicaux(q)}`];
     if (r.serie) cles.push(`${base}s|${[r.volume, r.cpc, r.enchere_basse, r.enchere_haute, r.serie].join("|")}`);
-    const g = cles.map((c) => groupes.get(c)).find(Boolean) || { ...r, variantes: 0 };
+    const g = cles.map((c) => groupes.get(c)).find(Boolean) || { ...r, variantes: 0, formes: [] };
     for (const c of cles) if (!groupes.has(c)) groupes.set(c, g);
     g.variantes += 1;
+    g.formes.push(r.keyword);
     if (g.variantes > 1) {
       if (r.keyword.length < g.keyword.length) g.keyword = r.keyword;
       if (!g.theme && r.theme) g.theme = r.theme;

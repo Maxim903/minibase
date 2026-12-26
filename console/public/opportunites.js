@@ -6,7 +6,7 @@ const oppState = { d: null, loadedAt: 0, loading: null, secteur: "", offre: "", 
 const CLE_HYP = "vantedge-hypotheses";
 const nb1 = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
 const pc = (n) => `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(n * 100)} %`;
-const paysDe = (code) => (code === 2250 ? "France" : `pays ${code}`);
+const paysDe = (code) => (code === 2250 ? "France" : lieuxState.noms?.get(code) || `pays ${code}`);
 const ETATS = { oui: ["success", "À régler"], "plus tard": ["running", "Plus tard"], non: ["cancelled", "Non"] };
 
 /* Hypothèses : gardées dans ce navigateur, une série par opportunité modifiée. */

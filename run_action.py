@@ -166,7 +166,7 @@ def plan(action: str, p: dict) -> tuple[list[list[str]], dict]:
         run_id = p.get("run_id") or new_run_id()
         ctx.update(radar=ROOT / "resultats" / "radar" / run_id / "radar.json", run_key=run_id, run_id=run_id,
                    gcs=f"gs://{BUCKET}/radar/{run_id}/")
-        flags = {"nombre": "nombre", "clic_min": "clic-min", "concurrence_min": "concurrence-min", "volume_min": "volume-min",
+        flags = {"nombre": "nombre", "clic_min": "clic-min", "concurrence_min": "concurrence-min", "volume_min": "volume-min", "volume_max": "volume-max",
                  "contient": "contient", "max_cost": "max-cost"}
         return [[PY, "radar.py", f"--run-id={run_id}", *lieu_args(p), *(f"--{flag}={p[k]}" for k, flag in flags.items() if k in p),
                  *(["--load"] if p.get("load_bq") else [])]], ctx
